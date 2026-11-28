@@ -28,11 +28,16 @@ jobs:
       - name: Auditoría de vulnerabilidades en dependencias de producción (0 tolerancia)
         run: pnpm audit --prod
       - name: Verificar integridad de migraciones y snapshots Drizzle
+        env:
+          DATABASE_URL: postgres://ruiz:ci@localhost:5432/ruiz_ci
         run: pnpm --filter @ruiz/db exec drizzle-kit check
       - name: Validar manifiestos Docker Compose (prod + scale + minio + tls)
-        run: >-
-          POSTGRES_PASSWORD=ci-pg-pass
-          MINIO_ROOT_USER=ci-minio
-          MINIO_ROOT_PASSWORD=ci-minio-pass
-          docker compose -f docker-compose.prod.yml -f docker-compose.scale.yml
-          --profile tls --profile scale --profile minio --profile ops config --quiet
+        run: |
+          cp .env.example .env
+          trap 'rm -f .env' EXIT
+          DATABASE_URL=postgres://ruiz:ci-pg-pass@db:5432/ruiz \
+          POSTGRES_PASSWORD=ci-pg-pass \
+          MINIO_ROOT_USER=ci-minio \
+          MINIO_ROOT_PASSWORD=ci-minio-pass \
+          docker compose -f docker-compose.prod.yml -f docker-compose.scale.yml \
+            --profile tls --profile scale --profile minio --profile ops config --quiet
