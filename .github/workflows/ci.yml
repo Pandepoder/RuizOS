@@ -33,9 +33,9 @@ jobs:
       DATABASE_URL: postgres://ruiz:ruiz@localhost:5432/ruiz_ci
       DATABASE_URL_TEST: postgres://ruiz:ruiz@localhost:5432/ruiz_ci   # si existe, las pruebas no levantan Testcontainers
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -96,9 +96,9 @@ jobs:
       ALLOW_CONSOLE_EMAIL: "true"
       AVISO_PRIVACIDAD_VERSION: JU-FO-001 REV 1
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -113,7 +113,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Playwright (compila, siembra datos ficticios y levanta el admin y el portal)
         run: pnpm test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
