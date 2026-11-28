@@ -28,6 +28,7 @@ const REGLAS_RUTA_PROHIBIDA = [
   { patron: /(^|\/)\.storage(\/|$)/, motivo: 'Bóveda privada de documentos (.storage)' },
   { patron: /(^|\/)\.backups(\/|$)/, motivo: 'Carpeta de respaldos (.backups)' },
   { patron: /\.ruizbackup\.enc(\.sha256)?$/i, motivo: 'Paquete cifrado de respaldo (.ruizbackup.enc)' },
+  { patron: /\.bundle(\.sha256)?$/i, motivo: 'Respaldo Git bundle (.bundle) fuera de control de versiones' },
   { patron: /\.(key|pem|p12|pfx|jks)$/i, motivo: 'Archivo de llave privada o certificado con clave' },
   { patron: /(^|\/)(id_rsa|id_ed25519|id_ecdsa)(\.pub)?$/i, motivo: 'Llave SSH' },
   { patron: /\.dump$|\.sql\.gz$/i, motivo: 'Volcado de base de datos' },

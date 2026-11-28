@@ -30,6 +30,7 @@
     "prod:check": "dotenv -e .env -- node scripts/verificar-pre-salida.mjs",
     "git:check": "node scripts/verificar-higiene-git.mjs",
     "git:hooks": "git config core.hooksPath .githooks",
+    "git:bundle": "node scripts/respaldo-repo-git.mjs",
     "privacidad:recifrar": "dotenv -e .env -- pnpm --filter @ruiz/operaciones recifrar",
     "docs:recifrar": "dotenv -e .env -- pnpm --filter @ruiz/operaciones recifrar -- --solo-docs",
     "quentli:mock": "dotenv -e .env -- pnpm --filter @ruiz/quentli mock",

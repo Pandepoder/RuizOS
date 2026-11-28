@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de **RuizOS** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.0.1] - 2026-11-28
+
+### CI/CD, seguridad de cadena de suministro y repositorio
+- Fijadas todas las GitHub Actions (`checkout`, `setup-node`, `upload-artifact`, `cache`, `pnpm/action-setup`) por **commit SHA completo** en versiones nativas Node 24 (`ci.yml`, `security.yml` y `release.yml`).
+- Añadido workflow `release.yml` en etiquetas `v*.*.*` que verifica `git:check`, `pnpm audit --prod`, compilación de imágenes `Dockerfile` (`migrator` y `runner`) y publica automáticamente el GitHub Release.
+- Añadida caché de Chromium para Playwright en `ci.yml`, healthchecks de PostgreSQL explícitos (`-d ruiz_ci` / `-d ruiz_e2e`) y espera determinista de hidratación SSR en `e2e/fases-cierre.spec.ts`.
+- Configurado `.github/dependabot.yml` con agrupación de actualizaciones menores/parches y bloqueo de saltos mayores de Node (`24 → 26`).
+- Añadido `pnpm git:bundle` (`scripts/respaldo-repo-git.mjs`) para generar respaldos soberanos offline verificados del repositorio Git completo (`.bundle` + `.sha256`).
+- Optimizadas las imágenes `.jpg` públicas (JPEG progresivo sin metadatos EXIF manteniendo rutas intactas) y excluidos `apps/*/AGENTS.md` autogenerados por Next.js.
+
 ## [1.0.0] - 2026-11-28
 
 ### Plataforma y dominio financiero

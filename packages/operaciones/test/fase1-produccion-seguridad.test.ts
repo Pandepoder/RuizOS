@@ -425,8 +425,19 @@ describe('Fase 1 — Endurecimiento de producción, Caddyfile, Docker Compose y 
     expect(mod.validarRutaArchivoGit('.env.production')).not.toBeNull()
     expect(mod.validarRutaArchivoGit('.env.example')).toBeNull()
     expect(mod.validarRutaArchivoGit('respaldo.ruizbackup.enc')).not.toBeNull()
+    expect(mod.validarRutaArchivoGit('copia.bundle')).not.toBeNull()
     expect(mod.validarRutaArchivoGit('llaves/servidor.pem')).not.toBeNull()
     expect(mod.validarRutaArchivoGit('src/index.ts')).toBeNull()
+
+    // Todos los workflows de GitHub Actions deben fijar `uses:` por SHA completo de 40 hex (cadena de suministro)
+    for (const wf of ['ci.yml', 'security.yml', 'release.yml']) {
+      const yml = await readFile(path.join(RAIZ, '.github/workflows', wf), 'utf8')
+      const lineasUses = yml.match(/^\s*-?\s*uses:\s*.+$/gm) ?? []
+      expect(lineasUses.length).toBeGreaterThan(0)
+      for (const linea of lineasUses) {
+        expect(linea).toMatch(/@[0-9a-f]{40}\b/)
+      }
+    }
 
     const conSecreto = mod.auditarContenidoArchivoGit({
       ruta: 'config/fuga.txt',

@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/Pandepoder/RuizOS/actions/workflows/ci.yml/badge.svg)](https://github.com/Pandepoder/RuizOS/actions/workflows/ci.yml)
 [![Security Audit](https://github.com/Pandepoder/RuizOS/actions/workflows/security.yml/badge.svg)](https://github.com/Pandepoder/RuizOS/actions/workflows/security.yml)
+[![Release](https://github.com/Pandepoder/RuizOS/actions/workflows/release.yml/badge.svg)](https://github.com/Pandepoder/RuizOS/actions/workflows/release.yml)
 ![Node 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![pnpm 11](https://img.shields.io/badge/pnpm-11.9-F69220?logo=pnpm&logoColor=white)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
@@ -115,8 +116,9 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml --profile tls up -d --build
 # Escalabilidad horizontal 100 % propia (múltiples réplicas sin colisión de puertos detrás de Caddy + PgBouncer + MinIO):
 ADMIN_REPLICAS=2 PORTAL_REPLICAS=3 docker compose -f docker-compose.prod.yml -f docker-compose.scale.yml --profile tls --profile scale --profile minio up -d --build
-# Activar hooks anti-filtración de Git al clonar el repositorio y auditar higiene:
+# Activar hooks anti-filtración de Git al clonar el repositorio, auditar higiene y crear respaldo offline (.bundle):
 pnpm git:hooks && pnpm git:check
+pnpm git:bundle
 # Verificación automática pre-salida en servidor productivo:
 pnpm prod:check -- --estricto
 # Rotación/cifrado en sitio de PII y documentos legados hacia RUIZDOC1 (o --dry-run):

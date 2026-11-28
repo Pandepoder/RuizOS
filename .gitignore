@@ -12,11 +12,14 @@ playwright-report
 test-results
 *.tsbuildinfo
 next-env.d.ts
+apps/*/AGENTS.md
 e2e/.estado
 .storage
 .backups
 *.ruizbackup.enc
 *.ruizbackup.enc.sha256
+*.bundle
+*.bundle.sha256
 *.key
 *.pem
 *.p12
