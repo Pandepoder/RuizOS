@@ -14,7 +14,7 @@
     "recifrar": "tsx --conditions=react-server seed/recifrar.ts"
   },
   "dependencies": {
-    "@react-pdf/renderer": "^4.9.0",
+    "@react-pdf/renderer": "^4.9.1",
     "@ruiz/auth": "workspace:*",
     "@ruiz/config": "workspace:*",
     "@ruiz/db": "workspace:*",
