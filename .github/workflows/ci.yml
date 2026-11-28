@@ -33,7 +33,7 @@ jobs:
       DATABASE_URL: postgres://ruiz:ruiz@localhost:5432/ruiz_ci
       DATABASE_URL_TEST: postgres://ruiz:ruiz@localhost:5432/ruiz_ci   # si existe, las pruebas no levantan Testcontainers
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -93,7 +93,7 @@ jobs:
       ALLOW_CONSOLE_EMAIL: "true"
       AVISO_PRIVACIDAD_VERSION: JU-FO-001 REV 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
