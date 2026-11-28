@@ -110,7 +110,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Playwright (compila, siembra datos ficticios y levanta el admin y el portal)
         run: pnpm test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
