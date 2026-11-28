@@ -7,7 +7,12 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "America/Mexico_City"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
     commit-message:
       prefix: "chore(deps)"
     labels:
@@ -21,7 +26,11 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "America/Mexico_City"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 2
+    groups:
+      actions-updates:
+        patterns:
+          - "*"
     commit-message:
       prefix: "chore(ci)"
     labels:
@@ -35,7 +44,12 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "America/Mexico_City"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 2
+    ignore:
+      # Mantener rama LTS Node 24 fijada en .nvmrc y package.json (engines >=24)
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
     commit-message:
       prefix: "chore(docker)"
     labels:

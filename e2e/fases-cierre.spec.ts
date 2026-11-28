@@ -117,11 +117,17 @@ test('Fase 3 y 4: embudo comercial visitante→cliente completo y /mi-cuenta en 
   const ctxVis = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const vis = await ctxVis.newPage()
 
-  await vis.goto(`${PORTAL}/desarrollos/1`)
+  await vis.goto(`${PORTAL}/desarrollos/1`, { waitUntil: 'networkidle' })
   await expect(vis.getByRole('link', { name: 'Cotizar / Apartar →' }).first()).toBeVisible()
   await vis.locator('svg[role="img"] path[data-estado="disponible"]').first().click()
-  await vis.getByRole('button', { name: 'Solicitar apartado con asesor' }).click()
-  await vis.getByLabel('Nombre completo para apartado').fill('Carlos Prospecto Prueba')
+  const campoNombreApartado = vis.getByLabel('Nombre completo para apartado')
+  await expect(async () => {
+    if (!(await campoNombreApartado.isVisible())) {
+      await vis.getByRole('button', { name: 'Solicitar apartado con asesor' }).click()
+    }
+    await expect(campoNombreApartado).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
+  await campoNombreApartado.fill('Carlos Prospecto Prueba')
   await vis.getByLabel('Teléfono de contacto').fill('33 4455 6677')
   await vis.getByLabel('Correo electrónico para apartado').fill('carlos.prospecto@ruiz.test')
   await vis.getByRole('checkbox', { name: 'Acepto el Aviso de Privacidad Integral.' }).check()

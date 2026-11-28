@@ -25,7 +25,7 @@ jobs:
           POSTGRES_DB: ruiz_ci
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U ruiz"
+          --health-cmd "pg_isready -U ruiz -d ruiz_ci"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       NODE_ENV: test
@@ -78,7 +78,7 @@ jobs:
           POSTGRES_DB: ruiz_e2e
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U ruiz"
+          --health-cmd "pg_isready -U ruiz -d ruiz_e2e"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       # Valores ficticios, solo para este trabajo: no son secretos de ningún entorno.
