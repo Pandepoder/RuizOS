@@ -1,0 +1,19 @@
+# Responsables obligatorios de revisión por ruta crítica en RuizOS.
+# Activa "Require review from Code Owners" en la protección de rama `main`.
+
+# Esquema SQL, migraciones, triggers y roles de mínimo privilegio
+/packages/db/                           @Pandepoder
+/scripts/hardening-roles-db.sql         @Pandepoder
+
+# Autenticación, RBAC, cifrado AES-GCM y anti-filtración
+/packages/auth/                         @Pandepoder
+/packages/operaciones/src/privacidad/   @Pandepoder
+/packages/config/src/env.ts             @Pandepoder
+
+# Infraestructura productiva, TLS, crons, respaldos y CI/CD
+/Dockerfile                             @Pandepoder
+/docker-compose*.yml                    @Pandepoder
+/deploy/                                @Pandepoder
+/scripts/                               @Pandepoder
+/.github/                               @Pandepoder
+/.githooks/                             @Pandepoder

@@ -1,0 +1,111 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794446886114,
+      "tag": "0000_fundaciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794446887554,
+      "tag": "0001_bitacora",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794447697818,
+      "tag": "0002_limites",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794491369239,
+      "tag": "0003_catalogo",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794491385248,
+      "tag": "0004_catalogo_bitacora",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794493386438,
+      "tag": "0005_clientes_ventas",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794493387984,
+      "tag": "0006_clientes_ventas_bitacora",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794885607670,
+      "tag": "0007_fases_3_a_8",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794885620950,
+      "tag": "0008_fases_3_a_8_bitacora",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794909291447,
+      "tag": "0009_soporte",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794909293605,
+      "tag": "0010_soporte_bitacora",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795230000000,
+      "tag": "0011_prospectos_y_seguridad_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795300000000,
+      "tag": "0012_cotizaciones_y_blindaje_pagos",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795648143662,
+      "tag": "0013_endurecimiento_integridad_y_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795754306320,
+      "tag": "0014_rainy_the_phantom",
+      "breakpoints": true
+    }
+  ]
+}

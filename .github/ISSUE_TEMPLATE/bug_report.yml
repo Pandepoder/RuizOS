@@ -1,0 +1,53 @@
+name: Reporte de bug
+description: Reportar un error funcional, financiero, de interfaz o de infraestructura en RuizOS.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Aviso de privacidad:** nunca pegues datos personales reales (CURP, RFC, INE, teléfonos), tokens, cookies ni variables `.env` en un issue.
+
+  - type: dropdown
+    id: modulo
+    attributes:
+      label: Módulo afectado
+      options:
+        - "@ruiz/admin (Panel interno)"
+        - "@ruiz/portal (Portal público / clientes)"
+        - "@ruiz/operaciones (Casos de uso / PDF / Privacidad)"
+        - "@ruiz/dominio (Reglas financieras)"
+        - "@ruiz/db (Esquema / Migraciones / Triggers)"
+        - "@ruiz/auth (Autenticación / 2FA / RBAC)"
+        - "@ruiz/quentli (Pasarela / Webhooks)"
+        - "@ruiz/migracion (Migrador legado)"
+        - "Infraestructura / Docker / Caddy / Respaldos"
+    validations:
+      required: true
+
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Descripción clara del problema
+      placeholder: Qué ocurrió y qué esperabas que ocurriera.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduccion
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Ir a...
+        2. Ejecutar acción...
+        3. Resultado observado...
+    validations:
+      required: true
+
+  - type: input
+    id: entorno
+    attributes:
+      label: Entorno
+      placeholder: "Ej. Desarrollo local Windows / Staging Ubuntu 24.04 Docker"
+    validations:
+      required: true

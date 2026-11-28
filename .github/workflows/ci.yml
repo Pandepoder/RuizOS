@@ -1,0 +1,118 @@
+# CI de Ruiz Inmobiliaria v2. Ningún cambio se integra sin esto en verde.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ruiz
+          POSTGRES_PASSWORD: ruiz
+          POSTGRES_DB: ruiz_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ruiz"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NODE_ENV: test
+      TZ: UTC                      # a propósito: las reglas deben usar hoyMx(), no la zona de la máquina
+      DATABASE_URL: postgres://ruiz:ruiz@localhost:5432/ruiz_ci
+      DATABASE_URL_TEST: postgres://ruiz:ruiz@localhost:5432/ruiz_ci   # si existe, las pruebas no levantan Testcontainers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verificar higiene Git (secretos, archivos prohibidos, CRLF y tamaño)
+        run: pnpm git:check
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - name: Verificar integridad de migraciones Drizzle
+        run: pnpm --filter @ruiz/db exec drizzle-kit check
+      - name: Validar manifiestos Docker Compose (prod + scale + minio + tls)
+        run: >-
+          POSTGRES_PASSWORD=ci-pg-pass
+          MINIO_ROOT_USER=ci-minio
+          MINIO_ROOT_PASSWORD=ci-minio-pass
+          docker compose -f docker-compose.prod.yml -f docker-compose.scale.yml
+          --profile tls --profile scale --profile minio --profile ops config --quiet
+      - name: Migraciones sobre una base vacía
+        run: pnpm db:migrate
+      - name: Pruebas (dominio, integración, permisos)
+        run: pnpm test
+      - run: pnpm build
+        env:
+          NODE_ENV: production
+      - name: Auditoría de dependencias de producción (0 vulnerabilidades)
+        run: pnpm audit --prod
+
+  e2e:
+    needs: verificar
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ruiz
+          POSTGRES_PASSWORD: ruiz
+          POSTGRES_DB: ruiz_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ruiz"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Valores ficticios, solo para este trabajo: no son secretos de ningún entorno.
+      DATABASE_URL: postgres://ruiz:ruiz@localhost:5432/ruiz_e2e
+      BETTER_AUTH_SECRET: secreto-ficticio-de-ci-de-al-menos-32-caracteres
+      ADMIN_URL: http://localhost:3000
+      PORTAL_URL: http://localhost:3001
+      SEED_ADMIN_EMAIL: admin@ruiz.test
+      SEED_ADMIN_PASSWORD: solo-ci-admin-ficticio-2026
+      QUENTLI_API_URL: http://127.0.0.1:8787
+      QUENTLI_API_KEY: llave-ficticia-ci
+      QUENTLI_WEBHOOK_SECRET: secreto-webhook-ci-ficticio-1234
+      STORAGE_PROVIDER: local
+      STORAGE_LOCAL_DIR: .storage
+      ALLOW_CONSOLE_EMAIL: "true"
+      AVISO_PRIVACIDAD_VERSION: JU-FO-001 REV 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Llaves de un solo uso para este trabajo
+        run: |
+          echo "LLAVES_CIFRADO=v1:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "LLAVE_HMAC=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "CRON_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "STORAGE_URL_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright (compila, siembra datos ficticios y levanta el admin y el portal)
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

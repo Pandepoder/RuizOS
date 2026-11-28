@@ -1,0 +1,30 @@
+name: Solicitud de mejora / cambio
+description: Proponer una nueva funcionalidad, ajuste de negocio o mejora técnica en RuizOS.
+title: "[Mejora]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Problema o necesidad de negocio
+      placeholder: Qué necesidad operativa o técnica resuelve esta propuesta.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solucion
+    attributes:
+      label: Propuesta de solución
+      placeholder: Cambios esperados en UI, reglas de dominio, permisos RBAC o base de datos.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: impacto
+    attributes:
+      label: Impacto arquitectónico estimado
+      options:
+        - label: Requiere migración SQL en `@ruiz/db`
+        - label: Cambia permisos RBAC (`docs/matriz-permisos.md`)
+        - label: Toca PII, cifrado o privacidad LFPDPPP
+        - label: Afecta despliegue Docker / variables de entorno

@@ -1,0 +1,5 @@
+{
+  "extends": "@ruiz/config/tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "jsx": "react-jsx", "types": [] },
+  "include": ["src"]
+}

@@ -1,0 +1,38 @@
+# Auditoría continua de seguridad, higiene Git y manifiestos de infraestructura.
+# Compatible con repositorios privados de GitHub sin depender de complementos pagos.
+name: Security Audit
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 13 * * 1" # Lunes 07:00 CDMX (13:00 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seguridad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Auditoría de higiene Git (secretos, archivos prohibidos, CRLF y tamaño)
+        run: pnpm git:check
+      - name: Auditoría de vulnerabilidades en dependencias de producción (0 tolerancia)
+        run: pnpm audit --prod
+      - name: Verificar integridad de migraciones y snapshots Drizzle
+        run: pnpm --filter @ruiz/db exec drizzle-kit check
+      - name: Validar manifiestos Docker Compose (prod + scale + minio + tls)
+        run: >-
+          POSTGRES_PASSWORD=ci-pg-pass
+          MINIO_ROOT_USER=ci-minio
+          MINIO_ROOT_PASSWORD=ci-minio-pass
+          docker compose -f docker-compose.prod.yml -f docker-compose.scale.yml
+          --profile tls --profile scale --profile minio --profile ops config --quiet

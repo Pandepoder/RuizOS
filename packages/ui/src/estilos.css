@@ -1,0 +1,560 @@
+/*
+ * Tokens de diseño corporativo y animaciones compartidas (Tailwind v4).
+ * Alineado al lenguaje arquitectónico de Tierra y Armonía / Plenares para Ruiz Inmobiliaria.
+ * Cumple CSP estricta (sin estilos inline en JS y con fuentes locales optimizadas por next/font).
+ */
+@theme {
+  --color-fondo: #ffffff;
+  --color-superficie: #ffffff;
+  --color-superficie-tenue: #eeeeee;
+  --color-oscuro: #292c36;
+  --color-oscuro-suave: #363a47;
+  --color-borde: #e2e8f0;
+  --color-borde-fuerte: #b8c0cc;
+  --color-texto: #000000;
+  --color-tenue: #5c5c5c;
+  --color-marca: #000000;
+  --color-marca-fuerte: #22507f;
+  --color-marca-suave: #eef3ea;
+  --color-sobre-marca: #ffffff;
+  --color-acento: #b3cd94;
+  --color-acento-fondo: #f3f7ee;
+  --color-lujo: #c5b88e;
+  --color-botanico: #3b5e5b;
+  --color-editorial: #093c71;
+  --color-peligro: #b91c1c;
+  --color-peligro-fondo: #fef2f2;
+  --color-exito: #2f5e41;
+  --color-exito-fondo: #eef6f0;
+  --color-aviso: #92600a;
+  --color-aviso-fondo: #fdf8ec;
+  --color-lote-disponible: #b3cd94;
+  --color-lote-apartado: #e2c574;
+  --color-lote-vendido: #c96b6b;
+  --color-lote-inactivo: #d1d5db;
+  --radius-control: 0.125rem;
+  --radius-tarjeta: 0.125rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans-ruiz), 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: var(--font-serif-ruiz), 'Cormorant Garamond', Georgia, serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: var(--color-acento);
+    color: var(--color-texto);
+  }
+}
+
+@keyframes ruiz-subir {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ruiz-revelar-abajo {
+  0% {
+    opacity: 0.02;
+    transform: translateY(-28px) scale(0.98);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ruiz-bajar-producto {
+  0% {
+    opacity: 0.05;
+    transform: translateY(-20px) scale(0.98);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(2px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ruiz-foto-abajo {
+  0% {
+    opacity: 0.12;
+    transform: translateY(-10%) scale(1.04);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1.055);
+  }
+}
+
+@keyframes ruiz-deslizar-x {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ruiz-kenburns {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.075) translate3d(-0.8%, -0.5%, 0);
+  }
+}
+
+@keyframes ruiz-flotar {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ruiz-latido {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes ruiz-trazo-mapa {
+  0% {
+    stroke-dashoffset: 32;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ruiz-pulso-anillo {
+  0% {
+    box-shadow: 0 0 0 0 rgba(179, 205, 148, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(179, 205, 148, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(179, 205, 148, 0);
+  }
+}
+
+@keyframes ruiz-pulso-whatsapp {
+  0% {
+    box-shadow: 0 0 0 0 rgba(39, 211, 103, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 22px rgba(39, 211, 103, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(39, 211, 103, 0);
+  }
+}
+
+.animar-entrada {
+  animation: ruiz-subir 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.escalon-1 {
+  animation-delay: 60ms;
+}
+
+.escalon-2 {
+  animation-delay: 120ms;
+}
+
+.escalon-3 {
+  animation-delay: 180ms;
+}
+
+.escalon-4 {
+  animation-delay: 240ms;
+}
+
+.escalon-5 {
+  animation-delay: 300ms;
+}
+
+.pleca-arquitectonica {
+  background-image:
+    radial-gradient(640px circle at 92% -10%, rgba(179, 205, 148, 0.14), transparent 58%),
+    linear-gradient(125deg, rgba(255, 255, 255, 0.045) 0%, transparent 45%);
+}
+
+.superficie-calma {
+  background-color: #f5f6f7;
+  background-image:
+    radial-gradient(960px circle at 10% 0%, rgba(179, 205, 148, 0.11), transparent 58%),
+    radial-gradient(840px circle at 95% 15%, rgba(59, 94, 91, 0.05), transparent 52%);
+}
+
+.enlace-menu-sereno {
+  position: relative;
+  transition:
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.enlace-menu-sereno::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--color-acento);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.enlace-menu-sereno:hover::after,
+.enlace-menu-sereno[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+.tarjeta-funcion {
+  position: relative;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tarjeta-funcion:hover,
+.tarjeta-funcion:focus-within {
+  transform: translateY(-2px);
+  border-color: rgba(59, 94, 91, 0.45);
+  box-shadow:
+    0 12px 26px -14px rgba(41, 44, 54, 0.2),
+    0 2px 6px rgba(41, 44, 54, 0.05);
+}
+
+.tarjeta-funcion-indicador {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tarjeta-funcion:hover .tarjeta-funcion-indicador,
+.tarjeta-funcion:focus-within .tarjeta-funcion-indicador {
+  transform: translateX(3px);
+}
+
+.pulso-anillo {
+  animation: ruiz-pulso-anillo 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.tarjeta-interactiva {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
+}
+
+.tarjeta-interactiva:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 18px rgba(41, 44, 54, 0.08),
+    0 16px 32px -12px rgba(41, 44, 54, 0.14);
+}
+
+.mapa-parcela {
+  transition:
+    fill 180ms ease,
+    fill-opacity 180ms ease,
+    stroke 180ms ease,
+    stroke-width 180ms ease,
+    opacity 180ms ease;
+}
+
+.mapa-parcela:focus-visible {
+  outline: none;
+  stroke: var(--color-marca-fuerte);
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 3px rgba(34, 80, 127, 0.75));
+}
+
+.lienzo-plano-oscuro .mapa-parcela:focus-visible {
+  stroke: var(--color-acento);
+  stroke-width: 3px;
+}
+
+.lienzo-plano-oscuro {
+  background-color: #1d2028;
+  background-image:
+    linear-gradient(rgba(179, 205, 148, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(179, 205, 148, 0.06) 1px, transparent 1px),
+    radial-gradient(rgba(197, 184, 142, 0.14) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px, 16px 16px;
+}
+
+.lienzo-plano-oscuro svg text {
+  fill: #e2e8f0;
+  opacity: 0.85;
+}
+
+.lienzo-plano-oscuro svg path[data-cad-fondo='linea'] {
+  stroke: #94a3b8;
+}
+
+.animar-revelar-abajo {
+  animation: ruiz-revelar-abajo 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animar-producto-abajo {
+  animation: ruiz-bajar-producto 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animar-foto-abajo {
+  animation: ruiz-foto-abajo 5.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animar-lateral {
+  animation: ruiz-deslizar-x 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animar-kenburns {
+  animation: ruiz-kenburns 6.5s ease-out forwards;
+}
+
+.animar-flotar {
+  animation: ruiz-flotar 6s ease-in-out infinite;
+}
+
+.estado-latido {
+  animation: ruiz-latido 2.2s ease-in-out infinite;
+}
+
+.lote-seleccionado-animado {
+  stroke-dasharray: 6 4;
+  animation: ruiz-trazo-mapa 1.6s linear infinite;
+}
+
+/* Botones rectilíneos corporativos (CSP-safe sin style inline) */
+.boton-animado {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    background-color 220ms ease-in-out,
+    border-color 220ms ease-in-out,
+    color 220ms ease-in-out;
+}
+
+.boton-animado:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.cabecera-hero-tya {
+  background: linear-gradient(0deg, rgba(251, 251, 251, 0) 0%, rgba(8, 18, 19, 0.26) 39%, rgba(0, 10, 11, 0.58) 100%);
+}
+
+.sombra-texto-hero {
+  text-shadow: 4px 4px 12px rgba(15, 7, 4, 0.56);
+}
+
+.btn-tya {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0;
+  background-color: #000000;
+  color: #ffffff;
+  font-weight: 700;
+  transition: background-color 250ms ease-in-out, color 250ms ease-in-out, transform 150ms ease;
+}
+
+.btn-tya:hover:not(:disabled) {
+  background-color: #22507f;
+  color: #ffffff;
+}
+
+.btn-tya-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0;
+  border: 1.5px solid #3b5e5b;
+  background-color: transparent;
+  color: #3b5e5b;
+  font-weight: 500;
+  transition: background-color 250ms ease-in-out, color 250ms ease-in-out;
+}
+
+.btn-tya-outline:hover:not(:disabled) {
+  background-color: #3b5e5b;
+  color: #ffffff;
+}
+
+.input-tya {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #000000;
+  border-radius: 0;
+  background-color: transparent;
+  padding: 0.625rem 0;
+  color: #000000;
+  transition: border-color 200ms ease;
+}
+
+.input-tya:focus-visible {
+  border-bottom-width: 2px;
+  border-bottom-color: #22507f;
+  outline: 2px solid var(--color-marca-fuerte);
+  outline-offset: 2px;
+}
+
+.btn-whatsapp-tya {
+  background-color: #009740;
+  color: #ffffff;
+  border-radius: 9999px;
+  animation: ruiz-pulso-whatsapp 2.2s infinite;
+  transition: transform 200ms ease, background-color 200ms ease;
+}
+
+.btn-whatsapp-tya:hover {
+  transform: scale(1.06);
+  background-color: #008236;
+}
+
+.glass-claro {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.glass-oscuro {
+  background: rgba(41, 44, 54, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.cifra {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sombra-tarjeta {
+  box-shadow: 0 2px 10px rgba(41, 44, 54, 0.05);
+}
+
+.sombra-elevada {
+  box-shadow: 0 12px 30px -8px rgba(41, 44, 54, 0.16);
+}
+
+.fondo-reticula {
+  background-color: #ffffff;
+}
+
+.degradado-hero {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f6f7 100%);
+}
+
+.degradado-oscuro {
+  background: linear-gradient(160deg, #292c36 0%, #1f222a 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animar-entrada,
+  .animar-revelar-abajo,
+  .animar-producto-abajo,
+  .animar-foto-abajo,
+  .animar-lateral,
+  .animar-kenburns,
+  .animar-flotar,
+  .estado-latido,
+  .pulso-anillo,
+  .btn-whatsapp-tya,
+  .lote-seleccionado-animado {
+    animation: none;
+  }
+
+  .escalon-1,
+  .escalon-2,
+  .escalon-3,
+  .escalon-4,
+  .escalon-5 {
+    animation-delay: 0ms;
+  }
+
+  .boton-animado,
+  .btn-tya,
+  .btn-tya-outline,
+  .tarjeta-interactiva,
+  .tarjeta-funcion,
+  .tarjeta-funcion-indicador,
+  .enlace-menu-sereno,
+  .enlace-menu-sereno::after,
+  .mapa-parcela {
+    transition: none;
+  }
+
+  .tarjeta-interactiva:hover,
+  .tarjeta-funcion:hover,
+  .tarjeta-funcion:focus-within,
+  .tarjeta-funcion:hover .tarjeta-funcion-indicador,
+  .tarjeta-funcion:focus-within .tarjeta-funcion-indicador,
+  .btn-whatsapp-tya:hover {
+    transform: none;
+  }
+}
+
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid var(--color-marca-fuerte);
+    outline-offset: 2px;
+  }
+
+  .bg-oscuro :focus-visible,
+  .degradado-oscuro :focus-visible {
+    outline-color: var(--color-acento);
+  }
+}

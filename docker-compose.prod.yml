@@ -1,0 +1,312 @@
+# Despliegue 100 % autoalojado en servidor/VPS propio (Opción A) con Docker Compose.
+# Requiere `.env` previamente configurado (`pnpm setup:server`) con `POSTGRES_PASSWORD`,
+# `DATABASE_URL` apuntando a `@db:5432` y credenciales reales de producción.
+# Perfiles opcionales:
+#   - `tls`: levanta Caddy con HTTPS automático (`ADMIN_DOMAIN` / `PORTAL_DOMAIN`).
+#   - `minio`: levanta almacenamiento S3 propio autoalojado compatible con `STORAGE_PROVIDER=s3`.
+#   - `scale`: levanta PgBouncer propio (`pgbouncer:6432`) para escalar conexiones concurrentes sin terceros (`DB_PREPARE=false`).
+
+x-logging: &logging-defecto
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-seguridad-app: &seguridad-app
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+networks:
+  ruiz_interna:
+    driver: bridge
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging-defecto
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 256mb
+    mem_limit: 1g
+    networks:
+      - ruiz_interna
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ruiz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:-ruiz}
+    command:
+      - postgres
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - statement_timeout=30000
+      - -c
+      - idle_in_transaction_session_timeout=60000
+    volumes:
+      - ruiz_v2_prod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ruiz} -d ${POSTGRES_DB:-ruiz}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *seguridad-app
+    logging: *logging-defecto
+    mem_limit: 512m
+    build:
+      context: .
+      target: migrator
+    env_file:
+      - .env
+    networks:
+      - ruiz_interna
+    environment:
+      NODE_ENV: production
+      POSTGRES_USER: ${POSTGRES_USER:-ruiz}
+      DATABASE_URL: ${DATABASE_URL_MIGRACIONES:-${DATABASE_URL}}
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - >
+        pnpm --filter @ruiz/db exec drizzle-kit migrate &&
+        pnpm --filter @ruiz/operaciones init-admin &&
+        if [ -n "$$APP_DB_PASSWORD" ]; then
+          psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -v app_pass="$$APP_DB_PASSWORD" -v migrator_role="$${POSTGRES_USER:-ruiz}" -f scripts/hardening-roles-db.sql;
+        fi
+    restart: "no"
+
+  admin:
+    <<: *seguridad-app
+    logging: *logging-defecto
+    mem_limit: 1g
+    build:
+      context: .
+      target: runner
+    user: node
+    env_file:
+      - .env
+    networks:
+      - ruiz_interna
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3000}:3000"
+    volumes:
+      - ${STORAGE_HOST_DIR:-./.storage}:/app/.storage
+      - ${BACKUP_HOST_DIR:-./.backups}:/app/.backups
+    command:
+      - pnpm
+      - --filter
+      - "@ruiz/admin"
+      - exec
+      - next
+      - start
+      - --hostname
+      - 0.0.0.0
+      - --port
+      - "3000"
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/salud').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  portal:
+    <<: *seguridad-app
+    logging: *logging-defecto
+    mem_limit: 768m
+    build:
+      context: .
+      target: runner
+    user: node
+    env_file:
+      - .env
+    networks:
+      - ruiz_interna
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-3001}:3001"
+    volumes:
+      - ${STORAGE_HOST_DIR:-./.storage}:/app/.storage
+    command:
+      - pnpm
+      - --filter
+      - "@ruiz/portal"
+      - exec
+      - next
+      - start
+      - --hostname
+      - 0.0.0.0
+      - --port
+      - "3001"
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/salud').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  cron:
+    <<: *seguridad-app
+    logging: *logging-defecto
+    mem_limit: 384m
+    build:
+      context: .
+      target: runner
+    user: node
+    env_file:
+      - .env
+    networks:
+      - ruiz_interna
+    environment:
+      NODE_ENV: production
+      ADMIN_INTERNAL_URL: http://admin:3000
+      DATABASE_URL_MIGRACIONES: ${DATABASE_URL_MIGRACIONES:-${DATABASE_URL}}
+      BACKUP_AUTO_ENABLED: ${BACKUP_AUTO_ENABLED:-true}
+      BACKUP_AUTO_EXPORT: ${BACKUP_AUTO_EXPORT:-false}
+      BACKUP_HORA_UTC: ${BACKUP_HORA_UTC:-9}
+      BACKUP_RETENCION_DIAS: ${BACKUP_RETENCION_DIAS:-14}
+    volumes:
+      - ${STORAGE_HOST_DIR:-./.storage}:/app/.storage:ro
+      - ${BACKUP_HOST_DIR:-./.backups}:/app/.backups
+    depends_on:
+      admin:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    command: [ "node", "deploy/cron-runner.mjs" ]
+    restart: unless-stopped
+
+  backup:
+    <<: *seguridad-app
+    logging: *logging-defecto
+    mem_limit: 512m
+    build:
+      context: .
+      target: runner
+    profiles: [ "ops" ]
+    user: node
+    env_file:
+      - .env
+    networks:
+      - ruiz_interna
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_MIGRACIONES: ${DATABASE_URL_MIGRACIONES:-${DATABASE_URL}}
+    volumes:
+      - ${STORAGE_HOST_DIR:-./.storage}:/app/.storage
+      - ${BACKUP_HOST_DIR:-./.backups}:/app/.backups
+    depends_on:
+      db:
+        condition: service_healthy
+    command: [ "node", "scripts/respaldo-sistema.mjs", "--verificar" ]
+    restart: "no"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [ "tls" ]
+    restart: unless-stopped
+    logging: *logging-defecto
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 256m
+    networks:
+      - ruiz_interna
+    environment:
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN:-portal.localhost}
+    depends_on:
+      admin:
+        condition: service_healthy
+      portal:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ruiz_v2_caddy_data:/data
+      - ruiz_v2_caddy_config:/config
+
+  minio:
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    profiles: [ "minio" ]
+    restart: unless-stopped
+    logging: *logging-defecto
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    networks:
+      - ruiz_interna
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Define MINIO_ROOT_USER para habilitar MinIO}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Define MINIO_ROOT_PASSWORD para habilitar MinIO}
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - ruiz_v2_minio_data:/data
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p3
+    profiles: [ "scale" ]
+    restart: unless-stopped
+    logging: *logging-defecto
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    networks:
+      - ruiz_interna
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-ruiz}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      DB_NAME: ${POSTGRES_DB:-ruiz}
+      LISTEN_PORT: "6432"
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: "500"
+      DEFAULT_POOL_SIZE: "25"
+
+# Nota de permisos locales: los contenedores admin, portal, cron y backup corren como usuario `node` (UID 1000).
+# Asegura que ${STORAGE_HOST_DIR:-./.storage} y ${BACKUP_HOST_DIR:-./.backups} en el host pertenezcan a UID 1000 (chown -R 1000:1000 .storage .backups).
+volumes:
+  ruiz_v2_prod_pgdata:
+  ruiz_v2_caddy_data:
+  ruiz_v2_caddy_config:
+  ruiz_v2_minio_data:

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["DATABASE_URL", "DATABASE_URL_TEST", "NODE_ENV", "TZ"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**"] },
+    "start": { "dependsOn": ["build"], "cache": false, "persistent": true },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": { "cache": false },
+    "dev": { "cache": false, "persistent": true }
+  }
+}

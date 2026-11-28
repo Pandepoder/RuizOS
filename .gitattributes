@@ -1,0 +1,18 @@
+# Fin de línea LF en todos los sistemas: el CI y los servidores corren en Linux
+# y las migraciones/scripts shell fallan si entran con CRLF desde Windows.
+* text=auto eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+.githooks/* text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sql text eol=lf
+*.svg text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff2 binary
+*.pdf binary

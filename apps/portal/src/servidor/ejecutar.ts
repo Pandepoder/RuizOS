@@ -1,0 +1,26 @@
+/**
+ * @module portal/servidor/ejecutar
+ * Envoltorio seguro de Server Actions del portal que filtra errores no controlados (`A-13`)
+ * dejando pasar únicamente mensajes de reglas de negocio y permisos.
+ */
+
+import 'server-only'
+import { ErrorDePermiso } from '@ruiz/auth'
+import { ErrorDeNegocio } from '@ruiz/dominio'
+import { logger } from '@ruiz/operaciones'
+import { unstable_rethrow } from 'next/navigation'
+
+export type Resultado<T> = { ok: true; datos: T } | { ok: false; mensaje: string }
+
+export async function ejecutar<T>(fn: () => Promise<T>): Promise<Resultado<T>> {
+  try {
+    return { ok: true, datos: await fn() }
+  } catch (e) {
+    unstable_rethrow(e)
+    if (e instanceof ErrorDeNegocio) return { ok: false, mensaje: e.message }
+    if (e instanceof ErrorDePermiso) return { ok: false, mensaje: e.message }
+    if (e instanceof Error && e.name === 'ZodError') return { ok: false, mensaje: 'Revisa los datos capturados.' }
+    logger.error({ err: e instanceof Error ? `${e.name}: ${e.message}` : 'error desconocido' }, 'Error inesperado en operación portal')
+    return { ok: false, mensaje: 'No se pudo completar la solicitud. Intenta de nuevo.' }
+  }
+}

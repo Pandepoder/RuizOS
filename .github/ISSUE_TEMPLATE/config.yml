@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar vulnerabilidad de seguridad (canal privado)
+    url: https://github.com/Pandepoder/RuizOS/blob/main/SECURITY.md
+    about: Nunca publiques secretos, PII ni vulnerabilidades de seguridad en issues. Consulta SECURITY.md.

@@ -1,0 +1,39 @@
+{
+  "name": "@ruiz/operaciones",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed": "tsx --import ./seed/server-only-hook.mjs seed/seed.ts",
+    "init-admin": "tsx --conditions=react-server seed/init-admin.ts",
+    "recifrar": "tsx --conditions=react-server seed/recifrar.ts"
+  },
+  "dependencies": {
+    "@react-pdf/renderer": "^4.9.0",
+    "@ruiz/auth": "workspace:*",
+    "@ruiz/config": "workspace:*",
+    "@ruiz/db": "workspace:*",
+    "@ruiz/dominio": "workspace:*",
+    "@ruiz/quentli": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "fast-xml-parser": "^5.12.0",
+    "nodemailer": "^10.6.0",
+    "pino": "^10.4.0",
+    "react": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

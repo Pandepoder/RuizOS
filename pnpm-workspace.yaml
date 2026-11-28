@@ -1,0 +1,36 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Scripts de instalación: solo los que hacen falta. Los opcionales de
+# testcontainers quedan bloqueados a propósito.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
+
+# Versiones publicadas hace muy poco que pnpm dejó pasar al crear el proyecto.
+# Revisar y vaciar esta lista en la siguiente actualización de dependencias.
+minimumReleaseAgeExclude:
+  - '@turbo/darwin-64@2.11.11'
+  - '@turbo/darwin-arm64@2.11.11'
+  - '@turbo/linux-64@2.11.11'
+  - '@turbo/linux-arm64@2.11.11'
+  - '@turbo/windows-64@2.11.11'
+  - '@turbo/windows-arm64@2.11.11'
+  - turbo@2.11.11
+  - '@better-auth/core@1.7.21'
+  - '@better-auth/drizzle-adapter@1.7.21'
+  - '@better-auth/kysely-adapter@1.7.21'
+  - '@better-auth/memory-adapter@1.7.21'
+  - '@better-auth/mongo-adapter@1.7.21'
+  - '@better-auth/prisma-adapter@1.7.21'
+  - '@better-auth/telemetry@1.7.21'
+  - better-auth@1.7.21
+
+# Sustituye únicamente esbuild@0.18.20 (transitivo de drizzle-kit -> @esbuild-kit/core-utils,
+# GHSA-67mh-4wv8-2f99) por la versión ya presente en el lockfile sin afectar otras herramientas.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': '^0.25.12'

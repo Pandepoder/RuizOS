@@ -1,0 +1,14 @@
+# Postgres local con datos ficticios. Puerto 5433 para no chocar con otros proyectos.
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_USER: ruiz, POSTGRES_PASSWORD: ruiz, POSTGRES_DB: ruiz }
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["ruiz_v2_pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ruiz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  ruiz_v2_pgdata:

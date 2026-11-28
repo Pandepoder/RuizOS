@@ -1,0 +1,26 @@
+{
+  "name": "@ruiz/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./servidor": "./src/servidor.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ruiz/db": "workspace:*",
+    "better-auth": "^1.7.21",
+    "drizzle-orm": "^0.45.4",
+    "server-only": "^0.0.1",
+    "@ruiz/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

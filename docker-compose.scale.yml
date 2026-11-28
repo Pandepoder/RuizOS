@@ -1,0 +1,47 @@
+# Override de escalabilidad horizontal multi-réplica (100 % autoalojado).
+# Quita los puertos fijos en loopback de `admin` y `portal` para evitar colisión al escalar
+# múltiples réplicas detrás de Caddy (`--profile tls`), PgBouncer (`--profile scale`) y MinIO (`--profile minio`).
+#
+# Uso:
+#   ADMIN_REPLICAS=2 PORTAL_REPLICAS=3 docker compose \
+#     -f docker-compose.prod.yml -f docker-compose.scale.yml \
+#     --profile tls --profile scale --profile minio up -d --build
+#
+# Requisitos en `.env` para este modo:
+#   - DATABASE_URL=postgres://ruiz_app:<clave>@pgbouncer:6432/ruiz
+#   - DATABASE_URL_MIGRACIONES=postgres://ruiz:<clave>@db:5432/ruiz
+#   - DB_PREPARE=false
+#   - STORAGE_PROVIDER=s3 (apuntando a MinIO propio `http://minio:9000` + `STORAGE_ENCRYPT_AT_REST=true`)
+
+services:
+  admin:
+    ports: !reset []
+    environment:
+      DB_PREPARE: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_started
+    deploy:
+      replicas: ${ADMIN_REPLICAS:-2}
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+
+  portal:
+    ports: !reset []
+    environment:
+      DB_PREPARE: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_started
+    deploy:
+      replicas: ${PORTAL_REPLICAS:-2}
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback

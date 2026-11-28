@@ -1,0 +1,92 @@
+# Proxy inverso y TLS automático con Caddy para despliegue 100 % autoalojado (Opción A).
+# Define ADMIN_DOMAIN (ej. admin.tudominio.mx) y PORTAL_DOMAIN (ej. tudominio.mx) en .env.
+# Nota: docker-compose.prod.yml publica puertos 80 y 443 (TCP + UDP/HTTP3);
+# para desarrollo local usa dominios *.localhost sin puertos extra.
+#
+# Endurecimiento activo por defecto (topología recomendada: VPS directo con Caddy TLS y TRUST_CLOUDFLARE=false):
+# 1. Bloquea externamente `/api/cron/*` en ADMIN_DOMAIN (las tareas cron corren solo por red interna Docker).
+# 2. Elimina `CF-Connecting-IP` entrante y fija `X-Real-IP` / `X-Forwarded-For` con `{remote_host}` para
+#    impedir falsificación de IP contra el rate limiting de Better Auth y `audit_log`.
+#    (Si colocas Cloudflare Proxy delante de Caddy, define TRUST_CLOUDFLARE=true en .env, restringe el
+#     firewall del VPS en 80/443 únicamente a los rangos IP de Cloudflare y retira `-CF-Connecting-IP`.)
+# 3. Logs estructurados en JSON con redacción de Authorization, Cookie, Set-Cookie y query `?token=`.
+
+{$ADMIN_DOMAIN:admin.localhost} {
+	encode zstd gzip
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				resp_headers>Set-Cookie delete
+				request>uri query {
+					replace token REDACTED
+				}
+			}
+		}
+	}
+
+	request_body {
+		max_size 15MB
+	}
+
+	# Bloquear acceso externo a endpoints cron (solo invocables desde la red interna `ruiz_interna`).
+	@cron path /api/cron/*
+	respond @cron 403
+
+	# Opcional recomendado si el personal se conecta por VPN (Tailscale / WireGuard) o IP fija de oficina:
+	# @bloqueado not remote_ip 100.64.0.0/10 10.0.0.0/8 192.168.0.0/16 127.0.0.1/8 ::1
+	# respond @bloqueado 403
+
+	reverse_proxy admin:3000 {
+		lb_policy least_conn
+		health_uri /api/salud
+		health_interval 15s
+		health_timeout 5s
+		fail_duration 30s
+		max_fails 3
+		header_up -CF-Connecting-IP
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+{$PORTAL_DOMAIN:portal.localhost} {
+	encode zstd gzip
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				resp_headers>Set-Cookie delete
+				request>uri query {
+					replace token REDACTED
+				}
+			}
+		}
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	reverse_proxy portal:3001 {
+		lb_policy least_conn
+		health_uri /api/salud
+		health_interval 15s
+		health_timeout 5s
+		fail_duration 30s
+		max_fails 3
+		header_up -CF-Connecting-IP
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

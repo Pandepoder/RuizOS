@@ -1,0 +1,30 @@
+/**
+ * @module admin/servidor/ejecutar
+ * Envoltorio seguro de Server Actions administrativas que distingue errores de negocio
+ * y permisos de fallos internos opacos (`A-13`), propagando `redirect`/`notFound`.
+ */
+
+import 'server-only'
+import { ErrorDePermiso } from '@ruiz/auth'
+import { ErrorDeNegocio } from '@ruiz/dominio'
+import { logger } from '@ruiz/operaciones'
+import { unstable_rethrow } from 'next/navigation'
+
+export type Resultado<T> = { ok: true; datos: T } | { ok: false; mensaje: string }
+
+/**
+ * Corre una operación y traduce los errores: solo las reglas de negocio llevan su
+ * mensaje al usuario; todo lo demás se registra y se responde genérico (A-13).
+ */
+export async function ejecutar<T>(fn: () => Promise<T>): Promise<Resultado<T>> {
+  try {
+    return { ok: true, datos: await fn() }
+  } catch (e) {
+    unstable_rethrow(e) // redirect() y notFound() deben seguir su camino
+    if (e instanceof ErrorDeNegocio) return { ok: false, mensaje: e.message }
+    if (e instanceof ErrorDePermiso) return { ok: false, mensaje: e.message }
+    if (e instanceof Error && e.name === 'ZodError') return { ok: false, mensaje: 'Revisa los datos capturados.' }
+    logger.error({ err: e instanceof Error ? `${e.name}: ${e.message}` : 'error desconocido' }, 'Error inesperado en operación admin')
+    return { ok: false, mensaje: 'No se pudo completar la operación. Intenta de nuevo.' }
+  }
+}
