@@ -98,6 +98,11 @@ export function compararFotos(antes: FotoEstadosCuenta, despues: FotoEstadosCuen
   return difs
 }
 
+/** `pnpm --filter` cambia el cwd al paquete; las rutas relativas se resuelven contra donde se lanzó el comando. */
+function resolverRuta(ruta: string): string {
+  return path.resolve(process.env.INIT_CWD ?? process.cwd(), ruta)
+}
+
 function valorDeArg(argv: readonly string[], nombre: string): string | undefined {
   const i = argv.indexOf(nombre)
   return i >= 0 ? argv[i + 1] : undefined
@@ -153,12 +158,12 @@ async function main(): Promise<void> {
     const rutaA = argv[comparar + 1]
     const rutaB = argv[comparar + 2]
     if (!rutaA || !rutaB) throw new Error('Uso: --comparar <antes.json> <despues.json>')
-    process.exitCode = compararArchivos(rutaA, rutaB) > 0 ? 1 : 0
+    process.exitCode = compararArchivos(resolverRuta(rutaA), resolverRuta(rutaB)) > 0 ? 1 : 0
     return
   }
   const salida = valorDeArg(argv, '--salida')
   if (!salida) throw new Error('Uso: --salida <ruta.json> [--fecha AAAA-MM-DD]  ó  --comparar <antes.json> <despues.json>')
-  await generarFoto(path.resolve(salida), valorDeArg(argv, '--fecha'))
+  await generarFoto(resolverRuta(salida), valorDeArg(argv, '--fecha'))
 }
 
 if (Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1]!)).href) {
