@@ -15,7 +15,7 @@ import { exigirDentroDeLimite } from '../infra/limites'
 import { type EstadoCuentaVenta, cargarEstadoCuentaEnDb, cargarEstadosCuentaEnLote } from '../pagos/estado-cuenta'
 import { enTransaccion } from '../transaccion'
 
-const { beneficiarios, clientes, cobros, contratos, desarrollos, documentos, lotes, pagos, traspasos, ventas } = esquema
+const { beneficiarios, clientes, cobros, contratos, desarrollos, documentos, lotes, traspasos, ventas } = esquema
 
 function exigirCliente(ctx: Contexto): number {
   if (ctx.actor.tipo !== 'cliente') throw new ErrorDePermiso('ver_ventas')
@@ -45,6 +45,8 @@ export interface LoteDeCliente {
   engancheVenceFecha: string | null
   cobroPendienteId: number | null
   cobroPendienteUrl: string | null
+  cobroPendienteTipo: (typeof cobros.$inferSelect)['tipo'] | null
+  cobroPendienteMontoCentavos: number | null
   primeraCuotaPendiente: { cuotaId: number; tipo: string; montoCentavos: number } | null
   resumen: EstadoCuentaVenta['resumen']
 }
@@ -119,6 +121,8 @@ export async function listarMisLotesPortal(ctx: Contexto): Promise<LoteDeCliente
       engancheVenceFecha: f.venta.engancheVenceFecha,
       cobroPendienteId: cp?.id ?? null,
       cobroPendienteUrl: cp?.urlPago ?? null,
+      cobroPendienteTipo: cp?.tipo ?? null,
+      cobroPendienteMontoCentavos: cp?.montoCentavos ?? null,
       primeraCuotaPendiente: pend ? { cuotaId: pend.cuotaId, tipo: pend.tipo, montoCentavos: pend.pendienteTotalCentavos } : null,
       resumen: cuenta.resumen,
     })
@@ -131,26 +135,54 @@ export async function obtenerMiVentaPortal(ctx: Contexto, entrada: unknown): Pro
   const ventaId = id.parse(entrada)
   const cuenta = await cargarEstadoCuentaEnDb(ctx.db, ventaId, ctx.ahora)
   if (cuenta.venta.clienteId !== clienteId) throw new ErrorDePermiso('ver_estado_cuenta')
-  return cuenta
+  return { ...cuenta, pagos: cuenta.pagos.filter((p) => p.clienteId === clienteId) }
+}
+
+export interface CobroPendientePortal {
+  id: number
+  ventaId: number
+  cuotaId: number | null
+  tipo: (typeof cobros.$inferSelect)['tipo']
+  montoCentavos: number
+  urlPago: string | null
+  createdAt: Date
 }
 
 export async function listarMisPagosPortal(ctx: Contexto) {
   const clienteId = exigirCliente(ctx)
   const misVentas = await ctx.db.select({ id: ventas.id }).from(ventas).where(eq(ventas.clienteId, clienteId)).orderBy(desc(ventas.id))
   const ids = misVentas.map((v) => v.id)
-  const [cuentas, pagosPropios] = await Promise.all([
+  const [cuentas, cobrosPendientes] = await Promise.all([
     cargarEstadosCuentaEnLote(ctx.db, ids, ctx.ahora),
     ids.length > 0
       ? ctx.db
-        .select({ id: pagos.id })
-        .from(pagos)
-        .where(and(inArray(pagos.ventaId, ids), eq(pagos.clienteId, clienteId)))
+        .select({
+          id: cobros.id,
+          ventaId: cobros.ventaId,
+          cuotaId: cobros.cuotaId,
+          tipo: cobros.tipo,
+          montoCentavos: cobros.montoCentavos,
+          urlPago: cobros.urlPago,
+          createdAt: cobros.createdAt,
+        })
+        .from(cobros)
+        .where(and(eq(cobros.clienteId, clienteId), eq(cobros.estado, 'pendiente'), inArray(cobros.ventaId, ids)))
+        .orderBy(desc(cobros.id))
       : Promise.resolve([]),
   ])
-  const idsPagosPropios = new Set(pagosPropios.map((p) => p.id))
+  const cobrosPorVenta = new Map<number, CobroPendientePortal[]>()
+  for (const cp of cobrosPendientes) {
+    const lista = cobrosPorVenta.get(cp.ventaId) ?? []
+    lista.push(cp)
+    cobrosPorVenta.set(cp.ventaId, lista)
+  }
   return {
     fechaMexico: hoyMx(ctx.ahora),
-    cuentas: cuentas.map((c) => ({ ...c, pagos: c.pagos.filter((p) => idsPagosPropios.has(p.id)) })),
+    cuentas: cuentas.map((c) => ({
+      ...c,
+      pagos: c.pagos.filter((p) => p.clienteId === clienteId),
+      cobrosPendientes: cobrosPorVenta.get(c.venta.id) ?? [],
+    })),
   }
 }
 
@@ -202,7 +234,7 @@ export async function obtenerResumenPortal(ctx: Contexto) {
   const clienteId = exigirCliente(ctx)
   const misLotes = await listarMisLotesPortal(ctx)
   const vigentes = misLotes.filter((l) => l.estadoVenta !== 'cancelada')
-  const saldoTotal = vigentes.reduce((s, l) => s + l.resumen.saldoTotalRestanteCentavos, 0)
+  const saldoTotal = vigentes.reduce((s, l) => s + l.resumen.saldoTotalOperacionCentavos, 0)
   const exigibleHoy = vigentes.reduce((s, l) => s + l.resumen.saldoExigibleHoyCentavos, 0)
   const vencidas = vigentes.reduce((s, l) => s + l.resumen.cuotasVencidas, 0)
   const contratosDisponibles = await listarMisContratosPortal(ctx)

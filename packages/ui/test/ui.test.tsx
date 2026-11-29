@@ -115,7 +115,7 @@ describe('@ruiz/ui · CSP estricto (sin atributo style= inline)', () => {
           subtitulo="lotes"
           segmentos={[
             { etiqueta: 'Disponibles', valor: 8, claseRelleno: 'stroke-lote-disponible', clasePunto: 'bg-lote-disponible' },
-            { etiqueta: 'Vendidos', valor: 4, claseRelleno: 'stroke-lote-vendido', clasePunto: 'bg-lote-vendido' },
+            { etiqueta: 'Vendidos', valor: 4, textoValor: '$400.00', claseRelleno: 'stroke-lote-vendido', clasePunto: 'bg-lote-vendido' },
           ]}
         />
         <GraficaBarras
@@ -139,6 +139,8 @@ describe('@ruiz/ui · CSP estricto (sin atributo style= inline)', () => {
     )
 
     expect(html).not.toContain('style=')
+    expect(html).toContain('$400.00')
+    expect(html).not.toContain('>4</span></li>')
   })
 })
 

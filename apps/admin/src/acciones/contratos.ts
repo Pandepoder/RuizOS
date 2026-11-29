@@ -5,7 +5,7 @@
  * Server Actions para creación de plantillas versionadas de contratos y activación/desactivación.
  */
 
-import { alternarPlantillaContrato, crearPlantillaContrato } from '@ruiz/operaciones'
+import { alternarPlantillaContrato, clonarPlantillaContrato, crearPlantillaContrato } from '@ruiz/operaciones'
 import { revalidatePath } from 'next/cache'
 import type { EstadoForm } from '@/componentes/formulario-accion'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
@@ -56,4 +56,20 @@ export async function alternarPlantillaContratoAccion(form: FormData): Promise<E
   if (!r.ok) return r
   revalidatePath('/contratos')
   return { ok: true, mensaje: r.datos.activa ? 'Plantilla activada.' : 'Plantilla desactivada.' }
+}
+
+export async function clonarPlantillaContratoAccion(form: FormData): Promise<EstadoForm> {
+  const c = await ctx()
+  const nombreRaw = String(form.get('nombre') ?? '').trim()
+  const devRaw = String(form.get('desarrolloId') ?? '').trim()
+  const r = await ejecutar(() =>
+    clonarPlantillaContrato(c, {
+      plantillaOrigenId: form.get('plantillaOrigenId'),
+      nombre: nombreRaw || null,
+      ...(devRaw === '__mantener__' ? {} : { desarrolloId: devRaw || null }),
+    }),
+  )
+  if (!r.ok) return r
+  revalidatePath('/contratos')
+  return { ok: true, mensaje: `Plantilla clonada como "${r.datos.nombre}" v${r.datos.version}.` }
 }

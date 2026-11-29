@@ -47,13 +47,15 @@ export default async function PaginaVentas() {
               <th scope="col" className="px-4 py-3 font-medium">Cliente</th>
               <th scope="col" className="px-4 py-3 font-medium">Lote</th>
               <th scope="col" className="px-4 py-3 text-right font-medium">Precio</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Pagado</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Saldo restante</th>
               <th scope="col" className="px-4 py-3 font-medium">Estado</th>
             </tr>
           </thead>
           <tbody>
             {ventas.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-tenue">
+                <td colSpan={7} className="px-4 py-6 text-center text-tenue">
                   Aún no hay ventas.
                 </td>
               </tr>
@@ -74,6 +76,8 @@ export default async function PaginaVentas() {
                   {v.desarrollo} · {v.lote}
                 </td>
                 <td className="cifra px-4 py-2.5 text-right">{formatearMxn(v.precioCentavos)}</td>
+                <td className="cifra px-4 py-2.5 text-right text-exito">{formatearMxn(v.totalPagadoCentavos)}</td>
+                <td className="cifra px-4 py-2.5 text-right font-semibold">{formatearMxn(v.saldoRestanteCentavos)}</td>
                 <td className="px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Insignia punto tono={v.estado === 'cancelada' ? 'peligro' : v.estado === 'liquidada' ? 'exito' : 'neutro'}>

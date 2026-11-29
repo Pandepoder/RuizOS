@@ -16,7 +16,7 @@ import type { Contexto } from '../contexto'
 import { type ServicioAlmacenamiento, verificarIntegridadBytes } from './almacenamiento'
 import { logger } from './logger'
 
-const { clientes, contratos, documentos, lotes } = esquema
+const { clientes, contratos, documentos, lotes, mediosPublicos } = esquema
 
 /** Triggers de PostgreSQL que garantizan inmutabilidad contable, forense y candados de integridad. */
 export const TRIGGERS_INMUTABLES_REQUERIDOS = [
@@ -39,6 +39,10 @@ export const TRIGGERS_INMUTABLES_REQUERIDOS = [
   'pagos_suma_aplicaciones_chk',
   'aplicaciones_pago_suma_chk',
   'aplicaciones_sin_sobrepago_capital_chk',
+  'avisos_privacidad_texto_inmutable',
+  'avisos_privacidad_sin_borrado',
+  'medios_publicos_sin_borrado',
+  'configuracion_sistema_sin_borrado',
 ] as const
 
 export interface DocumentoCorrupto {
@@ -99,6 +103,8 @@ export interface ReporteIntegridadSistema {
   }
   documentosVerificados: number
   documentosCorruptos: DocumentoCorrupto[]
+  mediosPublicosVerificados: number
+  mediosPublicosCorruptos: DocumentoCorrupto[]
   contratosVerificados: number
   contratosFaltantes: ContratoFaltante[]
   verificadoAt: string
@@ -142,6 +148,11 @@ export async function auditarIntegridadSistema(
     'contratos_auditar',
     'cotizaciones_auditar',
     'documentos_auditar',
+    'medios_publicos_auditar',
+    'configuracion_sistema_auditar',
+    'noticias_portal_auditar',
+    'bloques_portal_auditar',
+    'avisos_privacidad_auditar',
   ]
   const todosTriggers = [...TRIGGERS_INMUTABLES_REQUERIDOS, ...triggersAuditoriaRequeridos]
   const crudoTriggers = await ctx.db.execute(sql`
@@ -403,6 +414,35 @@ export async function auditarIntegridadSistema(
     }
   }
 
+  const mediosActivos = await ctx.db
+    .select({
+      id: mediosPublicos.id,
+      storageKey: mediosPublicos.storageKey,
+      tamanoBytes: mediosPublicos.tamanoBytes,
+      sha256: mediosPublicos.sha256,
+    })
+    .from(mediosPublicos)
+    .where(eq(mediosPublicos.estado, 'activo'))
+    .orderBy(asc(mediosPublicos.id))
+
+  const mediosPublicosCorruptos: DocumentoCorrupto[] = []
+  for (const m of mediosActivos) {
+    let bytes: Uint8Array
+    try {
+      bytes = await almacenamiento.leer(m.storageKey)
+    } catch {
+      mediosPublicosCorruptos.push({ id: m.id, storageKey: m.storageKey, motivo: 'no_encontrado' })
+      continue
+    }
+    if (bytes.byteLength !== m.tamanoBytes) {
+      mediosPublicosCorruptos.push({ id: m.id, storageKey: m.storageKey, motivo: 'tamano_distinto' })
+      continue
+    }
+    if (!verificarIntegridadBytes(bytes, m.sha256)) {
+      mediosPublicosCorruptos.push({ id: m.id, storageKey: m.storageKey, motivo: 'hash_invalido' })
+    }
+  }
+
   const cts = await ctx.db
     .select({
       id: contratos.id,
@@ -439,6 +479,7 @@ export async function auditarIntegridadSistema(
     lotesConAnomalia.length === 0 &&
     clientesCorruptos.length === 0 &&
     documentosCorruptos.length === 0 &&
+    mediosPublicosCorruptos.length === 0 &&
     contratosFaltantes.length === 0
 
   if (!ok) {
@@ -450,6 +491,7 @@ export async function auditarIntegridadSistema(
         lotesConAnomaliaCount: lotesConAnomalia.length,
         clientesCorruptosCount: clientesCorruptos.length,
         documentosCorruptosCount: documentosCorruptos.length,
+        mediosPublicosCorruptosCount: mediosPublicosCorruptos.length,
         contratosFaltantesCount: contratosFaltantes.length,
       },
       'Auditoría de integridad del sistema detectó anomalías',
@@ -479,6 +521,8 @@ export async function auditarIntegridadSistema(
     },
     documentosVerificados: docs.length,
     documentosCorruptos,
+    mediosPublicosVerificados: mediosActivos.length,
+    mediosPublicosCorruptos,
     contratosVerificados: cts.length,
     contratosFaltantes,
     verificadoAt: ctx.ahora.toISOString(),

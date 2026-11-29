@@ -289,7 +289,7 @@ test('Fase 5: proceso completo en /cotizador, PDF con sello HMAC, conversión a 
   // Consola forense /integridad: 6 auditorías en verde + verificador HMAC positivo y negativo + registro en bitácora
   await adm.goto(`${ADMIN}/integridad`)
   await expect(adm.getByText('Sistema íntegro (6/6 auditorías)')).toBeVisible()
-  await expect(adm.getByText('19 / 19 activos')).toBeVisible()
+  await expect(adm.getByText('23 / 23 activos')).toBeVisible()
 
   await adm.getByLabel('Documento').selectOption('cotizacion')
   await adm.getByLabel('Folio #').fill(folioId)

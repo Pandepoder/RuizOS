@@ -41,6 +41,9 @@ const ETIQUETAS_CAPACIDAD: Record<Capacidad, string> = {
   importar_lotes: 'Importar lotes por CSV',
   atender_soporte: 'Atender tickets y prospectos',
   gestionar_cotizaciones: 'Usar cotizador y cartera comercial',
+  gestionar_configuracion_sistema: 'Configurar identidad, avisos, correos y políticas (solo admin)',
+  gestionar_contenido_portal: 'Gestionar contenido editorial, noticias y medios del portal',
+  ver_auditoria_catalogo: 'Consultar auditoría e historial de desarrollos y lotes',
 }
 
 export default async function PaginaMiCuentaStaff() {

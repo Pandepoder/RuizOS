@@ -24,6 +24,7 @@ import { z } from 'zod'
 import { id, opcional, pesos, texto, textoLargo } from '../catalogo/esquemas'
 import { restriccionDe } from '../catalogo/lotes'
 import { type ClienteEnLista, listarClientes } from '../clientes/clientes'
+import { obtenerConfiguracionPublica } from '../configuracion/sistema'
 import { type Contexto, idDelActor } from '../contexto'
 import { generarPdfCotizacionLote } from '../infra/pdf/cotizacion-lote'
 import { calcularSelloComprobante } from '../pagos/caja'
@@ -757,6 +758,7 @@ export async function generarCotizacionPdf(ctx: Contexto, entrada: unknown): Pro
     estado: String(c.engancheCentavos),
   })
 
+  const cfg = await obtenerConfiguracionPublica(ctx.db)
   const pdf = await generarPdfCotizacionLote({
     cotizacionId: c.id,
     fechaEmision: hoyMx(c.createdAt),
@@ -785,7 +787,8 @@ export async function generarCotizacionPdf(ctx: Contexto, entrada: unknown): Pro
     asesorNombre: fila.asesorNombre,
     notas: c.notas,
     primerasMensualidades: plan.mensualidades.slice(0, 12),
-    contacto: { telefono: '33 3502 1654', email: 'ventas@ruizinmobiliaria.com' },
+    contacto: { telefono: cfg.contacto.telefonoPrincipal, email: cfg.contacto.correoVentas },
+    marca: { nombreComercial: cfg.identidad.nombreComercial, razonSocial: cfg.identidad.razonSocial },
     selloDigital,
     marcaCustodia: construirMarcaCustodiaPdf(ctx),
   })

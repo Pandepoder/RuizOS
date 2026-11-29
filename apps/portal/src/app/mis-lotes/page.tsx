@@ -3,10 +3,11 @@ import { formatearMxn } from '@ruiz/dominio'
 import { listarMisContratosPortal, listarMisLotesPortal } from '@ruiz/operaciones'
 import { Alerta, BarraProgreso, CuentaRegresiva, Insignia, LineaTiempoPasos, type PasoLineaTiempo, SelloSeguridad, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
-import { iniciarPagoCuotaAccion } from '@/acciones/portal'
+import { iniciarPagoCuotaAccion, verificarCobroPortalAccion } from '@/acciones/portal'
 import { BotonPagoOnline } from '@/componentes/boton-pago-online'
+import { FormularioAccion } from '@/componentes/formulario-accion'
 import { contextoDe, requerirCliente } from '@/servidor/auth'
-import { verificarCobroDesdeQuery } from '@/servidor/verificacion-cobro'
+import { autoConciliarCobrosPendientesPortal, verificarCobroDesdeQuery } from '@/servidor/verificacion-cobro'
 
 export const metadata: Metadata = {
   title: 'Mis lotes',
@@ -21,7 +22,7 @@ const ETIQUETA_VENTA = {
   cancelada: 'Cancelada',
 } as const
 
-function pasosDeVentaPortal(estado: keyof typeof ETIQUETA_VENTA, formalizada: boolean): PasoLineaTiempo[] {
+function pasosDeVentaPortal(estado: keyof typeof ETIQUETA_VENTA): PasoLineaTiempo[] {
   if (estado === 'cancelada') {
     return [
       { clave: 'apartado', etiqueta: 'Apartado', estado: 'completado' },
@@ -31,11 +32,11 @@ function pasosDeVentaPortal(estado: keyof typeof ETIQUETA_VENTA, formalizada: bo
     ]
   }
   return [
-    { clave: 'apartado', etiqueta: 'Apartado', estado: estado === 'apartada' && !formalizada ? 'actual' : 'completado' },
+    { clave: 'apartado', etiqueta: 'Apartado', estado: estado === 'apartada' ? 'actual' : 'completado' },
     {
       clave: 'enganche',
       etiqueta: 'Enganche',
-      estado: estado === 'en_enganche' ? 'actual' : formalizada || estado === 'activa' || estado === 'liquidada' ? 'completado' : 'pendiente',
+      estado: estado === 'en_enganche' ? 'actual' : estado === 'activa' || estado === 'liquidada' ? 'completado' : 'pendiente',
     },
     {
       clave: 'activa',
@@ -54,7 +55,7 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
   const { actor } = await requerirCliente()
   const ctx = await contextoDe(actor)
   const { cobro } = await searchParams
-  const aviso = await verificarCobroDesdeQuery(ctx, cobro)
+  const aviso = (await verificarCobroDesdeQuery(ctx, cobro)) ?? (await autoConciliarCobrosPendientesPortal(ctx))
 
   const [lotes, contratos] = await Promise.all([
     listarMisLotesPortal(ctx),
@@ -91,7 +92,7 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
         <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
           <p className="text-xs font-medium text-tenue uppercase">Con saldo por cubrir</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">
-            {lotes.filter((l) => l.resumen.saldoTotalRestanteCentavos > 0 && l.estadoVenta !== 'cancelada').length}
+            {lotes.filter((l) => l.resumen.saldoTotalOperacionCentavos > 0 && l.estadoVenta !== 'cancelada').length}
           </p>
         </Tarjeta>
       </div>
@@ -157,7 +158,7 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
           {lotes.map((l) => {
             const pend = l.primeraCuotaPendiente
             const contratosVenta = contratos.filter((c) => c.ventaId === l.ventaId)
-            const porcentajePagado = l.precioCentavos > 0 ? (l.resumen.totalPagadoVigenteCentavos * 100) / l.precioCentavos : 0
+            const porcentajePagado = l.precioCentavos > 0 ? (l.resumen.capitalCubiertoPrecioCentavos * 100) / l.precioCentavos : 0
             return (
               <Tarjeta key={l.ventaId} className="grid gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -182,7 +183,7 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
                   </div>
                 </div>
 
-                <LineaTiempoPasos pasos={pasosDeVentaPortal(l.estadoVenta, l.formalizada)} />
+                <LineaTiempoPasos pasos={pasosDeVentaPortal(l.estadoVenta)} />
 
                 {l.estadoVenta !== 'cancelada' && l.estadoVenta !== 'liquidada' ? (
                   <p className="text-xs text-tenue">
@@ -192,8 +193,8 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
 
                 <BarraProgreso
                   porcentaje={porcentajePagado}
-                  etiqueta="Avance patrimonial cubierto"
-                  detalle={`${formatearMxn(l.resumen.totalPagadoVigenteCentavos)} de ${formatearMxn(l.precioCentavos)}`}
+                  etiqueta="Capital cubierto"
+                  detalle={`${formatearMxn(l.resumen.capitalCubiertoPrecioCentavos)} de ${formatearMxn(l.precioCentavos)}`}
                 />
 
                 <dl className="grid gap-3 rounded-control border border-borde bg-superficie-tenue/55 p-3.5 text-sm sm:grid-cols-4">
@@ -207,15 +208,61 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
                   </div>
                   <div>
                     <dt className="text-xs text-tenue">Exigible hoy</dt>
-                    <dd className={`cifra font-semibold ${l.resumen.saldoExigibleHoyCentavos > 0 ? 'text-peligro' : ''}`}>
+                    <dd
+                      className={`cifra font-semibold ${
+                        l.resumen.saldoVencidoHoyCentavos > 0
+                          ? 'text-peligro'
+                          : l.resumen.saldoExigibleHoyCentavos > 0
+                            ? 'text-marca-fuerte'
+                            : ''
+                      }`}
+                    >
                       {formatearMxn(l.resumen.saldoExigibleHoyCentavos)}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-tenue">Saldo restante</dt>
-                    <dd className="cifra font-semibold">{formatearMxn(l.resumen.saldoTotalRestanteCentavos)}</dd>
+                    <dd className="cifra font-semibold">
+                      {formatearMxn(l.estadoVenta === 'cancelada' ? 0 : l.resumen.saldoTotalOperacionCentavos)}
+                    </dd>
+                    {l.resumen.saldoPendientePorFormalizarCentavos > 0 ? (
+                      <p className="mt-0.5 text-[11px] text-tenue">
+                        Incluye {formatearMxn(l.resumen.saldoPendientePorFormalizarCentavos)} por formalizar
+                      </p>
+                    ) : null}
                   </div>
                 </dl>
+
+                {l.cobroPendienteId && l.estadoVenta !== 'cancelada' && l.estadoVenta !== 'liquidada' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-aviso/40 bg-aviso/10 px-3.5 py-2.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-texto">
+                        Cobro en línea pendiente #{l.cobroPendienteId}
+                        {l.cobroPendienteMontoCentavos ? ` · ${formatearMxn(l.cobroPendienteMontoCentavos)}` : ''}
+                      </p>
+                      <p className="text-tenue">Si ya realizaste el pago en Quentli, pulsa verificar para reflejarlo de inmediato.</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {l.cobroPendienteUrl ? (
+                        <a
+                          href={l.cobroPendienteUrl}
+                          className="inline-flex items-center border border-oscuro bg-oscuro px-3 py-1.5 text-xs font-semibold text-sobre-marca hover:bg-oscuro-suave"
+                        >
+                          Continuar pago en Quentli
+                        </a>
+                      ) : null}
+                      <FormularioAccion
+                        accion={verificarCobroPortalAccion}
+                        textoBoton="Ya pagué · Verificar"
+                        textoEnviando="Verificando…"
+                        variante="secundario"
+                        className="flex flex-wrap items-center gap-2"
+                      >
+                        <input type="hidden" name="cobroId" value={l.cobroPendienteId} />
+                      </FormularioAccion>
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="grid gap-3 rounded-control border border-borde bg-superficie p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borde pb-2">

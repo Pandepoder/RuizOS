@@ -54,11 +54,12 @@ test('caja, recibo PDF, contrato PDF y reporte CSV en la venta de Ana', async ()
 
   await expect(page.getByTestId('estado-cuenta-cuotas')).toBeVisible()
 
-  // Registrar pago en caja de $500.00
+  // Registrar pago en caja de $500.00 (con llaveIdempotencia automática)
   await page.getByLabel('Monto (pesos)').fill('500.00')
   await page.getByRole('button', { name: 'Registrar pago' }).click()
   await expect(page.getByText(/Pago #\d+ registrado\./)).toBeVisible()
   await expect(alerta(page)).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'Aplicado a' })).toBeVisible()
 
   // Descargar recibo PDF y verificar bytes %PDF-
   const reciboHref = await page.getByRole('link', { name: 'Recibo PDF' }).first().getAttribute('href')
@@ -76,6 +77,15 @@ test('caja, recibo PDF, contrato PDF y reporte CSV en la venta de Ana', async ()
   const contratoRes = await page.request.get(contratoHref!)
   expect(contratoRes.status()).toBe(200)
   expect((await contratoRes.body()).subarray(0, 5).toString('ascii')).toBe('%PDF-')
+
+  // Verificar reflejo en /ventas (columnas Pagado y Saldo restante) y en /pagos (Referencia y filtros)
+  await page.goto('/ventas')
+  await expect(page.getByRole('columnheader', { name: 'Pagado' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Saldo restante' })).toBeVisible()
+
+  await page.goto('/pagos?origen=caja')
+  await expect(page.getByRole('columnheader', { name: 'Referencia' })).toBeVisible()
+  await expect(page.getByText('$500.00').first()).toBeVisible()
 
   // Reporte CSV seguro (sin datos sensibles)
   const csvRes = await page.request.get('/api/reportes/pagos')

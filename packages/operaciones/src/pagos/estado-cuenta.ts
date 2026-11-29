@@ -25,15 +25,18 @@ import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { id } from '../catalogo/esquemas'
 import type { Contexto } from '../contexto'
 
-const { ajustes, aplicacionesPago, cargosExtra, clientes, cuotas, desarrollos, lotes, pagos, ventas } = esquema
+const { ajustes, aplicacionesPago, cargosExtra, clientes, cuentasBancarias, cuotas, desarrollos, lotes, pagos, ventas } = esquema
 
 export interface PagoConAplicaciones {
   id: number
+  clienteId: number
   fechaPago: string
   montoCentavos: Centavos
   formaPago: (typeof pagos.$inferSelect)['formaPago']
   origen: (typeof pagos.$inferSelect)['origen']
   referenciaExterna: string | null
+  cuentaBancariaNombre: string | null
+  cuentaBanco: string | null
   notas: string | null
   estado: (typeof pagos.$inferSelect)['estado']
   canceladoMotivo: string | null
@@ -59,11 +62,16 @@ export interface EstadoCuentaVenta {
   resumen: {
     precioCentavos: Centavos
     totalPagadoVigenteCentavos: Centavos
+    capitalPagadoVigenteCentavos: Centavos
+    capitalCubiertoPrecioCentavos: Centavos
     capitalPendienteCentavos: Centavos
     cargosPendientesCentavos: Centavos
     recargoPendienteCentavos: Centavos
     saldoExigibleHoyCentavos: Centavos
+    saldoVencidoHoyCentavos: Centavos
     saldoTotalRestanteCentavos: Centavos
+    saldoPendientePorFormalizarCentavos: Centavos
+    saldoTotalOperacionCentavos: Centavos
     cuotasVencidas: number
   }
 }
@@ -97,11 +105,17 @@ interface FilaAplicacionConPago {
   pagoEstado: (typeof pagos.$inferSelect)['estado']
 }
 
+interface FilaPagoConCuenta {
+  pago: typeof pagos.$inferSelect
+  cuentaBancariaNombre: string | null
+  cuentaBanco: string | null
+}
+
 function construirEstadoCuenta(p: {
   rel: DatosRelacionadosVenta
   filasCuotas: (typeof cuotas.$inferSelect)[]
   filasCargos: (typeof cargosExtra.$inferSelect)[]
-  filasPagos: (typeof pagos.$inferSelect)[]
+  filasPagos: FilaPagoConCuenta[]
   appsFilas: FilaAplicacionConPago[]
   filasAjustes: (typeof ajustes.$inferSelect)[]
   ahora: Date
@@ -162,6 +176,7 @@ function construirEstadoCuenta(p: {
       cargosExtra: cargosDom,
       aplicaciones: appsVigentesDom,
       ajustes: ajustesDom,
+      politicaFinanciera: venta.politicaSnapshot ?? undefined,
     }),
   )
 
@@ -172,13 +187,16 @@ function construirEstadoCuenta(p: {
     appsPorPago.set(a.pagoId, lista)
   }
 
-  const pagosConApps: PagoConAplicaciones[] = filasPagos.map((pg) => ({
+  const pagosConApps: PagoConAplicaciones[] = filasPagos.map(({ pago: pg, cuentaBancariaNombre, cuentaBanco }) => ({
     id: pg.id,
+    clienteId: pg.clienteId,
     fechaPago: pg.fechaPago,
     montoCentavos: pg.montoCentavos,
     formaPago: pg.formaPago,
     origen: pg.origen,
     referenciaExterna: pg.referenciaExterna,
+    cuentaBancariaNombre,
+    cuentaBanco,
     notas: pg.notas,
     estado: pg.estado,
     canceladoMotivo: pg.canceladoMotivo,
@@ -186,14 +204,29 @@ function construirEstadoCuenta(p: {
     aplicaciones: appsPorPago.get(pg.id) ?? [],
   }))
 
-  const totalPagadoVigenteCentavos = filasPagos.filter((pg) => pg.estado === 'vigente').reduce((s, pg) => s + pg.montoCentavos, 0)
+  const totalPagadoVigenteCentavos = filasPagos
+    .filter(({ pago: pg }) => pg.estado === 'vigente')
+    .reduce((s, { pago: pg }) => s + pg.montoCentavos, 0)
+  const capitalPagadoVigenteCentavos = appsVigentesDom
+    .filter((a) => a.concepto === 'apartado' || a.concepto === 'enganche' || a.concepto === 'capital')
+    .reduce((s, a) => s + a.montoCentavos, 0)
   const capitalPendienteCentavos = saldos.reduce((s, c) => s + c.capitalPendienteCentavos, 0)
   const cargosPendientesCentavos = saldos.reduce((s, c) => s + c.cargosPendientesCentavos, 0)
   const recargoPendienteCentavos = saldos.reduce((s, c) => s + c.recargoPendienteCentavos, 0)
   const saldoExigibleHoyCentavos = saldos
     .filter((c) => c.estaVencida || c.estado === 'por_vencer' || c.fechaVencimiento <= hoy)
     .reduce((s, c) => s + c.pendienteTotalCentavos, 0)
+  const saldoVencidoHoyCentavos = saldos.filter((c) => c.estaVencida).reduce((s, c) => s + c.pendienteTotalCentavos, 0)
   const saldoTotalRestanteCentavos = saldos.reduce((s, c) => s + c.pendienteTotalCentavos, 0)
+  const sinFormalizarActiva = venta.estado !== 'cancelada' && venta.formalizadaAt === null
+  const capitalCubiertoPrecioCentavos =
+    venta.estado === 'cancelada' || venta.formalizadaAt === null
+      ? Math.min(venta.precioCentavos, capitalPagadoVigenteCentavos)
+      : Math.max(0, Math.min(venta.precioCentavos, venta.precioCentavos - Math.min(venta.precioCentavos, capitalPendienteCentavos)))
+  const saldoPendientePorFormalizarCentavos = sinFormalizarActiva
+    ? Math.max(0, venta.precioCentavos - Math.min(venta.precioCentavos, capitalPagadoVigenteCentavos) - capitalPendienteCentavos)
+    : 0
+  const saldoTotalOperacionCentavos = saldoTotalRestanteCentavos + saldoPendientePorFormalizarCentavos
   const cuotasVencidas = saldos.filter((c) => c.estaVencida).length
 
   return {
@@ -208,11 +241,16 @@ function construirEstadoCuenta(p: {
     resumen: {
       precioCentavos: venta.precioCentavos,
       totalPagadoVigenteCentavos,
+      capitalPagadoVigenteCentavos,
+      capitalCubiertoPrecioCentavos,
       capitalPendienteCentavos,
       cargosPendientesCentavos,
       recargoPendienteCentavos,
       saldoExigibleHoyCentavos,
+      saldoVencidoHoyCentavos,
       saldoTotalRestanteCentavos,
+      saldoPendientePorFormalizarCentavos,
+      saldoTotalOperacionCentavos,
       cuotasVencidas,
     },
   }
@@ -266,7 +304,16 @@ export async function cargarEstadoCuentaEnDb(
     .from(cargosExtra)
     .where(and(eq(cargosExtra.loteId, venta.loteId), eq(cargosExtra.estado, 'activo'), or(isNull(cargosExtra.ventaId), eq(cargosExtra.ventaId, venta.id))))
 
-  const filasPagos = await db.select().from(pagos).where(eq(pagos.ventaId, venta.id)).orderBy(desc(pagos.fechaPago), desc(pagos.id))
+  const filasPagos = await db
+    .select({
+      pago: pagos,
+      cuentaBancariaNombre: cuentasBancarias.nombre,
+      cuentaBanco: cuentasBancarias.banco,
+    })
+    .from(pagos)
+    .leftJoin(cuentasBancarias, eq(cuentasBancarias.id, pagos.cuentaBancariaId))
+    .where(eq(pagos.ventaId, venta.id))
+    .orderBy(desc(pagos.fechaPago), desc(pagos.id))
 
   const appsFilas = await db
     .select({
@@ -346,7 +393,16 @@ export async function cargarEstadosCuentaEnLote(
     loteIds.length > 0
       ? db.select().from(cargosExtra).where(and(inArray(cargosExtra.loteId, loteIds), eq(cargosExtra.estado, 'activo')))
       : Promise.resolve([]),
-    db.select().from(pagos).where(inArray(pagos.ventaId, idsUnicos)).orderBy(desc(pagos.fechaPago), desc(pagos.id)),
+    db
+      .select({
+        pago: pagos,
+        cuentaBancariaNombre: cuentasBancarias.nombre,
+        cuentaBanco: cuentasBancarias.banco,
+      })
+      .from(pagos)
+      .leftJoin(cuentasBancarias, eq(cuentasBancarias.id, pagos.cuentaBancariaId))
+      .where(inArray(pagos.ventaId, idsUnicos))
+      .orderBy(desc(pagos.fechaPago), desc(pagos.id)),
     db
       .select({
         id: aplicacionesPago.id,
@@ -378,7 +434,7 @@ export async function cargarEstadosCuentaEnLote(
 
   const cuotasPorVenta = agrupar(todasCuotas, (c) => c.ventaId)
   const cargosPorLote = agrupar(todosCargos, (c) => c.loteId)
-  const pagosPorVenta = agrupar(todosPagos, (pg) => pg.ventaId)
+  const pagosPorVenta = agrupar(todosPagos, (pg) => pg.pago.ventaId)
   const appsPorVenta = agrupar(todasApps, (a) => a.ventaId)
   const ajustesPorVenta = agrupar(todosAjustes, (a) => a.ventaId)
 
@@ -411,7 +467,8 @@ export async function obtenerEstadoCuentaVenta(ctx: Contexto, entrada: unknown):
 
   if (ctx.actor.tipo === 'cliente') {
     if (estado.venta.clienteId !== ctx.actor.clienteId) throw new ErrorDePermiso('ver_estado_cuenta')
-    return estado
+    const clienteId = ctx.actor.clienteId
+    return { ...estado, pagos: estado.pagos.filter((p) => p.clienteId === clienteId) }
   }
   autorizar(ctx.actor, 'ver_estado_cuenta', { propietarioUsuarioId: estado.venta.vendedorUsuarioId })
   return estado

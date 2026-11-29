@@ -67,6 +67,8 @@ export default async function PaginaCliente({
                 <th scope="col" className="px-4 py-3 font-medium">Venta</th>
                 <th scope="col" className="px-4 py-3 font-medium">Lote</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Precio</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Pagado</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Saldo restante</th>
                 <th scope="col" className="px-4 py-3 font-medium">Estado</th>
                 <th scope="col" className="px-4 py-3 font-medium">Contrato PDF</th>
               </tr>
@@ -74,7 +76,7 @@ export default async function PaginaCliente({
             <tbody>
               {ventas.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-tenue">
+                  <td colSpan={7} className="px-4 py-6 text-center text-tenue">
                     Este cliente no tiene ventas.
                   </td>
                 </tr>
@@ -93,8 +95,12 @@ export default async function PaginaCliente({
                       {v.desarrollo} · {v.lote}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{formatearMxn(v.precioCentavos)}</td>
+                    <td className="px-4 py-2 text-right text-exito tabular-nums">{formatearMxn(v.totalPagadoCentavos)}</td>
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">{formatearMxn(v.saldoRestanteCentavos)}</td>
                     <td className="px-4 py-2">
-                      <Insignia tono={v.estado === 'cancelada' ? 'peligro' : 'neutro'}>{ETIQUETA_ESTADO_VENTA[v.estado]}</Insignia>
+                      <Insignia tono={v.estado === 'cancelada' ? 'peligro' : v.estado === 'liquidada' || v.estado === 'activa' ? 'exito' : 'neutro'}>
+                        {ETIQUETA_ESTADO_VENTA[v.estado]}
+                      </Insignia>
                       {v.formalizada ? null : v.estado === 'cancelada' ? null : <span className="ml-2 text-xs text-tenue">sin formalizar</span>}
                     </td>
                     <td className="px-4 py-2">

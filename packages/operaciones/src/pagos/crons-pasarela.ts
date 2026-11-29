@@ -9,8 +9,9 @@ import { ErrorDePermiso } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { hoyMx, sumarDias } from '@ruiz/dominio'
 import { type ClienteQuentli, validarIdQuentli } from '@ruiz/quentli'
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, like, lt, lte, or } from 'drizzle-orm'
 import { type Contexto } from '../contexto'
+import type { ServicioCorreo } from '../infra/correo'
 import { logger } from '../infra/logger'
 import { enTransaccion } from '../transaccion'
 import { cargarEstadoCuentaEnDb } from './estado-cuenta'
@@ -95,7 +96,13 @@ export async function prepararCobrosProximos(ctx: Contexto, quentli: ClienteQuen
         const yaExiste = await tx
           .select({ id: cobros.id })
           .from(cobros)
-          .where(and(eq(cobros.cuotaId, c.cuotaId), eq(cobros.estado, 'pendiente')))
+          .where(
+            and(
+              eq(cobros.ventaId, c.ventaId),
+              eq(cobros.estado, 'pendiente'),
+              or(eq(cobros.cuotaId, c.cuotaId), isNull(cobros.cuotaId)),
+            ),
+          )
           .limit(1)
         if (yaExiste.length > 0) return false
 
@@ -160,7 +167,11 @@ export async function prepararCobrosProximos(ctx: Contexto, quentli: ClienteQuen
  * Para facturas individuales (`inv_*`) actualiza el monto o registra el pago (N-01); para sesiones
  * multi-cuota (`ps_*`, `cuotaId = null`) reconcilia si ya están pagadas o las cancela si su monto quedó desfasado.
  */
-export async function actualizarCobrosVencidos(ctx: Contexto, quentli: ClienteQuentli): Promise<{ actualizados: number; registrados: number; errores: number }> {
+export async function actualizarCobrosVencidos(
+  ctx: Contexto,
+  quentli: ClienteQuentli,
+  correo?: ServicioCorreo,
+): Promise<{ actualizados: number; registrados: number; errores: number }> {
   exigirCron(ctx)
   const pendientes = await ctx.db
     .select()
@@ -179,7 +190,7 @@ export async function actualizarCobrosVencidos(ctx: Contexto, quentli: ClienteQu
         const ses = await quentli.obtenerSesionPago(cobro.pasarelaObjetoId)
         if (!ses) continue
         if (ses.pagada) {
-          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id)
+          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
           if (r.resultado === 'registrado') registrados++
         } else if (ses.status === 'CANCELED' || ses.status === 'EXPIRED') {
           await ctx.db
@@ -195,7 +206,7 @@ export async function actualizarCobrosVencidos(ctx: Contexto, quentli: ClienteQu
         const ses = await quentli.obtenerSesionPago(cobro.pasarelaObjetoId)
         if (!ses) continue
         if (ses.pagada) {
-          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id)
+          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
           if (r.resultado === 'registrado') registrados++
           continue
         }
@@ -233,7 +244,7 @@ export async function actualizarCobrosVencidos(ctx: Contexto, quentli: ClienteQu
       const fac = await quentli.obtenerFactura(cobro.pasarelaObjetoId)
       if (!fac) continue
       if (fac.isPaid) {
-        const r = await registrarPagoDePasarela(ctx, quentli, cobro.id)
+        const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
         if (r.resultado === 'registrado') registrados++
         continue
       }
@@ -321,7 +332,17 @@ export async function conciliarQuentli(ctx: Contexto, quentli: ClienteQuentli): 
     ctx.db
       .select({ id: cobros.id, objetoId: cobros.pasarelaObjetoId })
       .from(cobros)
-      .where(or(eq(cobros.estado, 'en_revision'), eq(cobros.estado, 'reembolsado'), eq(cobros.revisarReembolso, true))),
+      .where(
+        or(
+          eq(cobros.estado, 'en_revision'),
+          eq(cobros.estado, 'reembolsado'),
+          eq(cobros.revisarReembolso, true),
+          and(
+            eq(cobros.estado, 'cancelado'),
+            or(like(cobros.motivoRevision, '[Cancelado tras revisión]%'), like(cobros.motivoRevision, '[Revisión cerrada]%')),
+          ),
+        ),
+      ),
   ])
 
   const cobroRevisionPorObj = new Map<string, number>()
@@ -384,7 +405,12 @@ export async function conciliarQuentli(ctx: Contexto, quentli: ClienteQuentli): 
   }
 }
 
-export async function reprocesarEventosPasarela(ctx: Contexto, quentli: ClienteQuentli, secretoWebhook: string): Promise<{ procesados: number; errores: number }> {
+export async function reprocesarEventosPasarela(
+  ctx: Contexto,
+  quentli: ClienteQuentli,
+  secretoWebhook: string,
+  correo?: ServicioCorreo,
+): Promise<{ procesados: number; errores: number }> {
   exigirCron(ctx)
   const pendientes = await ctx.db
     .select()
@@ -422,7 +448,7 @@ export async function reprocesarEventosPasarela(ctx: Contexto, quentli: ClienteQ
     const [cobro] = await ctx.db.select({ id: cobros.id }).from(cobros).where(and(eq(cobros.pasarela, 'quentli'), eq(cobros.pasarelaObjetoId, objetoId)))
     if (cobro) {
       try {
-        const r = await registrarPagoDePasarela(ctx, quentli, cobro.id)
+        const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
         await ctx.db
           .update(eventosPasarela)
           .set({ procesadoAt: ctx.ahora, intentos: ev.intentos + 1, resultado: r.resultado, error: null })

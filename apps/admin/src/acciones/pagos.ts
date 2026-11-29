@@ -17,6 +17,7 @@ import {
   crearConvenio,
   crearCuentaBancaria,
   editarCuentaBancaria,
+  exigirQuentli,
   generarContratoVenta,
   infra,
   pagarParcialidadDevolucion,
@@ -24,6 +25,7 @@ import {
   resolverCobroRevision,
   subirContratoFirmado,
   traspasarVenta,
+  verificarCobroStaff,
 } from '@ruiz/operaciones'
 import { revalidatePath } from 'next/cache'
 import type { EstadoForm } from '@/componentes/formulario-accion'
@@ -57,7 +59,7 @@ export async function editarCuentaBancariaAccion(form: FormData): Promise<Estado
 
 export async function crearCargoExtraAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => crearCargoExtra(c, campos(form)))
+  const r = await ejecutar(() => crearCargoExtra(c, campos(form), infra().quentli))
   if (!r.ok) return r
   revalidatePath('/cargos-extra')
   revalidatePath('/ventas', 'layout')
@@ -66,7 +68,7 @@ export async function crearCargoExtraAccion(form: FormData): Promise<EstadoForm>
 
 export async function cancelarCargoExtraAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => cancelarCargoExtra(c, campos(form)))
+  const r = await ejecutar(() => cancelarCargoExtra(c, campos(form), infra().quentli))
   if (!r.ok) return r
   revalidatePath('/cargos-extra')
   revalidatePath('/ventas', 'layout')
@@ -75,7 +77,7 @@ export async function cancelarCargoExtraAccion(form: FormData): Promise<EstadoFo
 
 export async function registrarPagoCajaAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => registrarPagoCaja(c, campos(form), infra().correo))
+  const r = await ejecutar(() => registrarPagoCaja(c, campos(form), infra().correo, infra().quentli))
   if (!r.ok) return r
   revalidatePath('/', 'layout')
   return { ok: true, mensaje: `Pago #${r.datos.pago.id} registrado.` }
@@ -93,14 +95,31 @@ export async function resolverCobroRevisionAccion(form: FormData): Promise<Estad
   const c = await ctx()
   const r = await ejecutar(() => resolverCobroRevision(c, campos(form)))
   if (!r.ok) return r
-  revalidatePath('/pagos')
-  revalidatePath('/ventas', 'layout')
+  revalidatePath('/', 'layout')
   return { ok: true, mensaje: `Cobro #${r.datos.id} actualizado a ${r.datos.estado}.` }
+}
+
+export async function verificarCobroStaffAccion(form: FormData): Promise<EstadoForm> {
+  const c = await ctx()
+  const { correo, quentli } = infra()
+  const r = await ejecutar(() => verificarCobroStaff(c, exigirQuentli(quentli), campos(form), correo))
+  if (!r.ok) return r
+  revalidatePath('/', 'layout')
+  if (r.datos.resultado === 'registrado' && r.datos.pagoId) {
+    return { ok: true, mensaje: `Pago en línea verificado y registrado (#${r.datos.pagoId}).` }
+  }
+  if (r.datos.resultado === 'no_pagado') {
+    return { ok: true, mensaje: 'El cobro sigue pendiente de pago en Quentli.' }
+  }
+  if (r.datos.resultado === 'en_revision' || r.datos.resultado === 'revisar_reembolso') {
+    return { ok: true, mensaje: 'El cobro quedó marcado para revisión/reembolso en Cobranza.' }
+  }
+  return { ok: true, mensaje: 'El cobro ya se encontraba cerrado.' }
 }
 
 export async function condonarRecargoAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => condonarRecargo(c, campos(form)))
+  const r = await ejecutar(() => condonarRecargo(c, campos(form), infra().quentli))
   if (!r.ok) return r
   revalidatePath('/', 'layout')
   return { ok: true, mensaje: 'Recargo condonado.' }
@@ -114,7 +133,7 @@ export async function crearConvenioAccion(form: FormData): Promise<EstadoConveni
   const c = await ctx()
   const { confirmar, ...entrada } = campos(form)
   const soloVistaPrevia = confirmar !== 'si'
-  const r = await ejecutar(() => crearConvenio(c, { ...entrada, soloVistaPrevia }))
+  const r = await ejecutar(() => crearConvenio(c, { ...entrada, soloVistaPrevia }, infra().quentli))
   if (!r.ok) return r
   if (soloVistaPrevia) {
     return {
@@ -129,7 +148,7 @@ export async function crearConvenioAccion(form: FormData): Promise<EstadoConveni
 
 export async function cancelarConvenioAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => cancelarConvenio(c, campos(form)))
+  const r = await ejecutar(() => cancelarConvenio(c, campos(form), infra().quentli))
   if (!r.ok) return r
   revalidatePath('/', 'layout')
   return { ok: true, mensaje: 'Convenio cancelado y cuotas restauradas.' }
@@ -145,7 +164,7 @@ export async function pagarParcialidadDevolucionAccion(form: FormData): Promise<
 
 export async function traspasarVentaAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => traspasarVenta(c, campos(form)))
+  const r = await ejecutar(() => traspasarVenta(c, campos(form), infra().quentli))
   if (!r.ok) return r
   revalidatePath('/', 'layout')
   return { ok: true, mensaje: 'Venta traspasada al nuevo titular.' }

@@ -11,6 +11,7 @@ import { ErrorDeNegocio, formatearMxn, hoyMx } from '@ruiz/dominio'
 import { and, asc, desc, eq, gte, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, texto, textoLargo } from '../catalogo/esquemas'
+import { obtenerConfiguracionPublica } from '../configuracion/sistema'
 import { type Contexto, idDelActor } from '../contexto'
 import { type ServicioAlmacenamiento, calcularSha256Hex, generarClaveStorage, validarArchivoSubido, verificarIntegridadBytes } from '../infra/almacenamiento'
 import { logger } from '../infra/logger'
@@ -89,6 +90,90 @@ export async function listarPlantillasContrato(ctx: Contexto): Promise<Plantilla
   return ctx.db.select().from(plantillasContrato).orderBy(desc(plantillasContrato.id))
 }
 
+const EntradaClonarPlantilla = z.strictObject({
+  plantillaOrigenId: id,
+  nombre: opcional(texto(120)),
+  desarrolloId: opcional(id).optional(),
+  version: opcional(z.coerce.number().int().min(1)),
+})
+
+/** Clona una plantilla existente a la siguiente versión (o nuevo nombre/desarrollo) sin alterar contratos emitidos. */
+export async function clonarPlantillaContrato(ctx: Contexto, entrada: unknown): Promise<PlantillaContrato> {
+  const datos = EntradaClonarPlantilla.parse(entrada)
+  autorizar(ctx.actor, 'generar_contrato')
+
+  return enTransaccion(ctx, async (tx) => {
+    const [origen] = await tx.select().from(plantillasContrato).where(eq(plantillasContrato.id, datos.plantillaOrigenId))
+    if (!origen) throw new ErrorDeNegocio('plantilla_no_encontrada', 'La plantilla origen no existe.')
+
+    const nombreFinal = datos.nombre ?? origen.nombre
+    let versionFinal = datos.version ?? null
+    if (!versionFinal) {
+      const mismas = await tx
+        .select({ version: plantillasContrato.version })
+        .from(plantillasContrato)
+        .where(eq(plantillasContrato.nombre, nombreFinal))
+        .orderBy(desc(plantillasContrato.version))
+        .limit(1)
+      versionFinal = (mismas[0]?.version ?? 0) + 1
+    }
+
+    const [clonada] = await tx
+      .insert(plantillasContrato)
+      .values({
+        nombre: nombreFinal,
+        desarrolloId: datos.desarrolloId === undefined ? origen.desarrolloId : datos.desarrolloId,
+        tipo: origen.tipo,
+        version: versionFinal,
+        componente: origen.componente,
+        textos: origen.textos,
+        activa: true,
+        createdBy: idDelActor(ctx.actor),
+        createdAt: ctx.ahora,
+      })
+      .returning()
+
+    await registrarBitacora(tx, ctx, {
+      accion: 'plantilla_contrato_clonada',
+      tabla: 'plantillas_contrato',
+      registroId: String(clonada!.id),
+      detalle: { plantillaOrigenId: origen.id, nombre: nombreFinal, version: versionFinal },
+    })
+
+    return clonada!
+  })
+}
+
+const EntradaAlternarPlantilla = z.strictObject({
+  plantillaId: id,
+  activa: z.boolean(),
+  motivo: texto(240).min(5, 'Indica el motivo del cambio de estado.'),
+})
+
+/** Activa o desactiva una plantilla de contrato sin borrarla ni afectar contratos ya emitidos. */
+export async function alternarActivaPlantillaContrato(ctx: Contexto, entrada: unknown): Promise<PlantillaContrato> {
+  const datos = EntradaAlternarPlantilla.parse(entrada)
+  autorizar(ctx.actor, 'generar_contrato')
+
+  return enTransaccion(ctx, async (tx) => {
+    const [actualizada] = await tx
+      .update(plantillasContrato)
+      .set({ activa: datos.activa })
+      .where(eq(plantillasContrato.id, datos.plantillaId))
+      .returning()
+    if (!actualizada) throw new ErrorDeNegocio('plantilla_no_encontrada', 'La plantilla de contrato no existe.')
+
+    await registrarBitacora(tx, ctx, {
+      accion: 'plantilla_contrato_estado_cambiado',
+      tabla: 'plantillas_contrato',
+      registroId: String(actualizada.id),
+      detalle: { activa: datos.activa, motivo: datos.motivo },
+    })
+
+    return actualizada
+  })
+}
+
 async function obtenerPlantillaActiva(tx: Tx, ctx: Contexto, desarrolloId: number, plantillaId?: number | null): Promise<PlantillaContrato> {
   if (plantillaId) {
     const [elegida] = await tx.select().from(plantillasContrato).where(eq(plantillasContrato.id, plantillaId))
@@ -116,13 +201,20 @@ async function obtenerPlantillaActiva(tx: Tx, ctx: Contexto, desarrolloId: numbe
     .limit(1)
   if (general) return general
 
+  const cfg = await obtenerConfiguracionPublica(ctx.db)
   const [creada] = await tx
     .insert(plantillasContrato)
     .values({
       nombre: 'Promesa de Compraventa Estándar',
       tipo: 'venta',
       version: 1,
-      textos: TEXTOS_PLANTILLA_BASE,
+      textos: {
+        ...TEXTOS_PLANTILLA_BASE,
+        vendedorRepresentante: `${cfg.identidad.razonSocial} (${cfg.identidad.nombreComercial.toUpperCase()})`,
+        vendedorDomicilio: cfg.contacto.domicilio,
+        vendedorEmail: cfg.contacto.correoVentas,
+        vendedorTelefono: cfg.contacto.telefonoPrincipal,
+      },
       createdBy: idDelActor(ctx.actor),
       createdAt: ctx.ahora,
     })

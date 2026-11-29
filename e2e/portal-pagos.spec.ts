@@ -91,6 +91,8 @@ test('flujo completo: admin invita a Ana, Ana acepta consentimiento, paga cuota 
   await portalPage.getByRole('button', { name: 'Confirmar pago simulado' }).click()
   await expect(portalPage).toHaveURL(/\/mis-pagos\?cobro=\d+/)
   await expect(portalPage.getByText(/Pago confirmado y registrado/)).toBeVisible()
+  // Verificar que la tabla de comprobantes refleja a qué cuota y concepto se aplicó el pago
+  await expect(portalPage.getByRole('columnheader', { name: 'Aplicado a' })).toBeVisible()
 
   // Descargar recibo PDF y verificar bytes %PDF-
   const reciboHref = await portalPage.getByRole('link', { name: 'Descargar PDF' }).first().getAttribute('href')
@@ -98,6 +100,10 @@ test('flujo completo: admin invita a Ana, Ana acepta consentimiento, paga cuota 
   const reciboRes = await portalPage.request.get(`${PORTAL}${reciboHref}`)
   expect(reciboRes.status()).toBe(200)
   expect((await reciboRes.body()).subarray(0, 5).toString('ascii')).toBe('%PDF-')
+
+  // Verificar que /mis-lotes refleja el capital cubierto sobre el precio pactado
+  await portalPage.goto(`${PORTAL}/mis-lotes`)
+  await expect(portalPage.getByText('Capital cubierto').first()).toBeVisible()
 
   // 4. Privacidad y derechos ARCO + Aviso de Privacidad PDF
   await portalPage.goto(`${PORTAL}/privacidad`)

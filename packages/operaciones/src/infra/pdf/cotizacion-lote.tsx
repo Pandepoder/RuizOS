@@ -77,6 +77,7 @@ export interface DatosCotizacionPdf {
   notas: string | null
   primerasMensualidades: { numero: number; fechaVencimiento: string; montoCentavos: Centavos }[]
   contacto: { telefono: string; email: string }
+  marca?: { nombreComercial: string; razonSocial: string }
   selloDigital: string
   marcaCustodia?: string
 }
@@ -86,6 +87,8 @@ export interface DatosCotizacionPdf {
  * sin metadatos personales ni HTML interpretado (`C-08`).
  */
 export async function generarPdfCotizacionLote(d: DatosCotizacionPdf): Promise<Uint8Array> {
+  const nombreComercial = d.marca?.nombreComercial ?? 'Ruiz Inmobiliaria'
+  const razonSocial = d.marca?.razonSocial ?? 'OTRU ASOCIADOS S.A. DE C.V.'
   const filasGenerales: [string, string][] = [
     ['Cliente interesado', d.clienteNombre],
     ['Teléfono de contacto', d.clienteTelefono],
@@ -101,12 +104,12 @@ export async function generarPdfCotizacionLote(d: DatosCotizacionPdf): Promise<U
   ]
 
   const doc = (
-    <Document title={`Cotización #${d.cotizacionId} · Lote ${d.loteClave}`} creator="Ruiz Inmobiliaria" producer="Ruiz Inmobiliaria">
+    <Document title={`Cotización #${d.cotizacionId} · Lote ${d.loteClave}`} creator={nombreComercial} producer={nombreComercial}>
       <Page size="LETTER" style={estilos.pagina}>
         <View style={estilos.encabezado}>
           <View>
-            <Text style={estilos.marca}>Ruiz Inmobiliaria</Text>
-            <Text style={estilos.sub}>OTRU ASOCIADOS S.A. DE C.V. · Propuesta comercial de financiamiento</Text>
+            <Text style={estilos.marca}>{nombreComercial}</Text>
+            <Text style={estilos.sub}>{razonSocial} · Propuesta comercial de financiamiento</Text>
           </View>
           <View style={estilos.tituloDerecha}>
             <Text style={estilos.folio}>Cotización #{d.cotizacionId}</Text>

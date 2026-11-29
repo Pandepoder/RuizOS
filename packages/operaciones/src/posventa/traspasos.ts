@@ -7,10 +7,12 @@
 import { ErrorDePermiso, alcanceDe, autorizar } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { ErrorDeNegocio, type FechaISO, esFechaISO, hoyMx } from '@ruiz/dominio'
+import type { ClienteQuentli } from '@ruiz/quentli'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, textoLargo } from '../catalogo/esquemas'
 import { type Contexto, idDelActor } from '../contexto'
+import { cancelarFacturasQuentli } from '../pagos/soporte-pasarela'
 import { enTransaccion } from '../transaccion'
 
 const { clientes, cobros, contratos, traspasos, ventas } = esquema
@@ -24,7 +26,7 @@ const fecha = z.string().refine(esFechaISO, 'La fecha no es válida.') as unknow
  * bloqueo `FOR UPDATE`, cancelando cobros online pendientes del titular anterior para evitar
  * pagos cruzados en pasarela.
  */
-export async function traspasarVenta(ctx: Contexto, entrada: unknown): Promise<Traspaso> {
+export async function traspasarVenta(ctx: Contexto, entrada: unknown, quentli?: ClienteQuentli | null): Promise<Traspaso> {
   const datos = z
     .strictObject({
       ventaId: id,
@@ -38,7 +40,7 @@ export async function traspasarVenta(ctx: Contexto, entrada: unknown): Promise<T
   const responsable = idDelActor(ctx.actor)
   if (!responsable) throw new ErrorDePermiso('traspasar_venta')
 
-  return enTransaccion(ctx, async (tx) => {
+  const { traspaso, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
     const [venta] = await tx.select().from(ventas).where(eq(ventas.id, datos.ventaId)).for('update')
     if (!venta) throw new ErrorDeNegocio('venta_no_encontrada', 'La venta no existe.')
     if (venta.estado === 'cancelada' || venta.estado === 'liquidada') {
@@ -54,7 +56,11 @@ export async function traspasarVenta(ctx: Contexto, entrada: unknown): Promise<T
     const clienteAnteriorId = venta.clienteId
     await tx.update(ventas).set({ clienteId: datos.clienteNuevoId, updatedAt: ctx.ahora }).where(eq(ventas.id, venta.id))
     // Cancela cobros pendientes y contratos del titular anterior para evitar cobros cruzados o exposición PII.
-    await tx.update(cobros).set({ estado: 'cancelado', updatedAt: ctx.ahora }).where(and(eq(cobros.ventaId, venta.id), eq(cobros.estado, 'pendiente')))
+    const cobrosCancelados = await tx
+      .update(cobros)
+      .set({ estado: 'cancelado', updatedAt: ctx.ahora })
+      .where(and(eq(cobros.ventaId, venta.id), eq(cobros.estado, 'pendiente')))
+      .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
     await tx
       .update(contratos)
       .set({
@@ -65,7 +71,7 @@ export async function traspasarVenta(ctx: Contexto, entrada: unknown): Promise<T
       })
       .where(and(eq(contratos.ventaId, venta.id), inArray(contratos.estado, ['borrador', 'generado', 'firmado'])))
 
-    const [traspaso] = await tx
+    const [creado] = await tx
       .insert(traspasos)
       .values({
         ventaId: venta.id,
@@ -78,8 +84,10 @@ export async function traspasarVenta(ctx: Contexto, entrada: unknown): Promise<T
       })
       .returning()
 
-    return traspaso!
+    return { traspaso: creado!, facturasCancelarIds: cobrosCancelados.map((c) => c.pasarelaObjetoId) }
   })
+  await cancelarFacturasQuentli(quentli, facturasCancelarIds)
+  return traspaso
 }
 
 export async function listarTraspasos(ctx: Contexto, filtro?: unknown): Promise<Traspaso[]> {

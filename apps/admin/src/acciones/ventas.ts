@@ -7,7 +7,7 @@
  */
 
 import type { PlanDeVenta } from '@ruiz/dominio'
-import { apartarLote, cancelarVenta, crearYApartarLote, extenderVigenciaVenta, formalizarVenta } from '@ruiz/operaciones'
+import { apartarLote, cancelarVenta, crearYApartarLote, extenderVigenciaVenta, formalizarVenta, infra } from '@ruiz/operaciones'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { EstadoForm } from '@/componentes/formulario-accion'
@@ -56,7 +56,7 @@ export async function formalizarVentaAccion(form: FormData): Promise<EstadoForma
 
 export async function cancelarVentaAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => cancelarVenta(c, campos(form)))
+  const r = await ejecutar(() => cancelarVenta(c, campos(form), infra().quentli))
   if (!r.ok) return r
   revalidatePath('/', 'layout')
   return { ok: true, mensaje: 'Venta cancelada. El lote volvió a quedar disponible.' }

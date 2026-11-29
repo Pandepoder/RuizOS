@@ -7,16 +7,17 @@
 import { autorizar, puede } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { esFechaISO, hoyMx } from '@ruiz/dominio'
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { celdaCsv } from '../catalogo/csv'
+import { type CambioAudit, calcularCambiosAudit } from '../catalogo/auditoria'
 import { id, opcional, texto } from '../catalogo/esquemas'
 import { type Contexto } from '../contexto'
 import { cargarEstadosCuentaEnLote } from '../pagos/estado-cuenta'
 import { controlarAccesoSensibleStaff } from '../privacidad/antifiltracion'
 import { enTransaccion, registrarBitacora } from '../transaccion'
 
-const { auditLog, clientes, cobros, cuentasBancarias, desarrollos, lotes, pagos, solicitudesArco, ventas } = esquema
+const { auditLog, clientes, cobros, cuentasBancarias, desarrollos, lotes, pagos, solicitudesArco, usuarios, ventas } = esquema
 
 const fechaFiltro = opcional(z.string().refine(esFechaISO, 'La fecha no es válida.'))
 
@@ -25,6 +26,39 @@ const FiltroPagosSchema = z.strictObject({
   hasta: fechaFiltro,
   desarrolloId: opcional(id),
 })
+
+const FiltroPagosListadoSchema = FiltroPagosSchema.extend({
+  busqueda: opcional(texto(120)),
+  origen: opcional(z.enum(esquema.origenPago.enumValues)),
+  estado: opcional(z.enum(esquema.estadoPago.enumValues)),
+  pagina: z.coerce.number().int().min(1).max(10_000).optional(),
+  porPagina: z.coerce.number().int().min(10).max(250).optional(),
+})
+
+function escaparIlike(valor: string): string {
+  return valor.replace(/[\\%_]/g, '\\$&')
+}
+
+function construirFiltroPagosSql(f: z.infer<typeof FiltroPagosListadoSchema>) {
+  const q = f.busqueda?.trim()
+  const patron = q ? `%${escaparIlike(q)}%` : null
+  const folioNumerico = q && /^#?\d+$/.test(q) ? Number(q.replace(/^#/, '')) : null
+  return and(
+    f.desde ? gte(pagos.fechaPago, f.desde) : undefined,
+    f.hasta ? lte(pagos.fechaPago, f.hasta) : undefined,
+    f.desarrolloId ? eq(desarrollos.id, f.desarrolloId) : undefined,
+    f.origen ? eq(pagos.origen, f.origen) : undefined,
+    f.estado ? eq(pagos.estado, f.estado) : undefined,
+    patron
+      ? or(
+        folioNumerico !== null && Number.isSafeInteger(folioNumerico) ? eq(pagos.id, folioNumerico) : undefined,
+        ilike(pagos.referenciaExterna, patron),
+        ilike(lotes.clave, patron),
+        sql`concat_ws(' ', ${clientes.nombre}, ${clientes.apellidoPaterno}, ${clientes.apellidoMaterno}) ILIKE ${patron}`,
+      )
+      : undefined,
+  )
+}
 
 export interface PagoReporte {
   id: number
@@ -136,17 +170,16 @@ export async function obtenerResumenDashboard(ctx: Contexto): Promise<ResumenDas
       .select({ id: ventas.id })
       .from(ventas)
       .where(inArray(ventas.estado, ['en_enganche', 'activa']))
-      .limit(200)
-    const cuentas = await cargarEstadosCuentaEnLote(
-      ctx.db,
-      ventasVigentes.map((v) => v.id),
-      ctx.ahora,
-    )
-    for (const cuenta of cuentas) {
-      const vencido = cuenta.saldos.filter((s) => s.estaVencida).reduce((s, c) => s + c.pendienteTotalCentavos, 0)
-      if (vencido > 0) {
-        carteraVencidaCentavos += vencido
-        ventasConAtraso++
+      .orderBy(asc(ventas.id))
+    for (let i = 0; i < ventasVigentes.length; i += 250) {
+      const loteIds = ventasVigentes.slice(i, i + 250).map((v) => v.id)
+      const cuentas = await cargarEstadosCuentaEnLote(ctx.db, loteIds, ctx.ahora)
+      for (const cuenta of cuentas) {
+        const vencido = cuenta.saldos.filter((s) => s.estaVencida).reduce((s, c) => s + c.pendienteTotalCentavos, 0)
+        if (vencido > 0) {
+          carteraVencidaCentavos += vencido
+          ventasConAtraso++
+        }
       }
     }
   }
@@ -174,7 +207,7 @@ export async function obtenerResumenDashboard(ctx: Contexto): Promise<ResumenDas
 
 /** Consulta los últimos 200 registros de la bitácora inmutable `audit_log` bajo permiso `ver_bitacora`. */
 export async function listarBitacora(ctx: Contexto, filtro?: unknown) {
-  const f = z.strictObject({ tabla: opcional(texto(60)), accion: opcional(texto(40)) }).parse(filtro ?? {})
+  const f = z.strictObject({ tabla: opcional(texto(60)), accion: opcional(texto(60)) }).parse(filtro ?? {})
   autorizar(ctx.actor, 'ver_bitacora')
   return ctx.db
     .select()
@@ -182,6 +215,97 @@ export async function listarBitacora(ctx: Contexto, filtro?: unknown) {
     .where(and(f.tabla ? eq(auditLog.tabla, f.tabla) : undefined, f.accion ? eq(auditLog.accion, f.accion) : undefined))
     .orderBy(desc(auditLog.id))
     .limit(200)
+}
+
+export interface EventoBitacoraDetallado {
+  id: number
+  ocurridoAt: Date
+  accion: string
+  tabla: string | null
+  registroId: string | null
+  tipoActor: string
+  usuarioId: string | null
+  actorNombre: string | null
+  actorEmail: string | null
+  ip: string | null
+  antes: unknown
+  despues: unknown
+  cambios: CambioAudit[]
+}
+
+export interface BitacoraPaginada {
+  eventos: EventoBitacoraDetallado[]
+  total: number
+  pagina: number
+  porPagina: number
+  totalPaginas: number
+}
+
+const FiltroBitacoraPaginada = z.strictObject({
+  tabla: opcional(texto(60)),
+  accion: opcional(texto(60)),
+  registroId: opcional(texto(80)),
+  usuarioId: opcional(texto(80)),
+  desde: fechaFiltro,
+  hasta: fechaFiltro,
+  pagina: z.coerce.number().int().min(1).max(10_000).default(1),
+  porPagina: z.coerce.number().int().min(10).max(200).default(50),
+})
+
+/** Consulta paginada de `audit_log` con filtros por tabla, registro, actor, acción, fechas y diff estructurado. */
+export async function listarBitacoraPaginada(ctx: Contexto, filtro?: unknown): Promise<BitacoraPaginada> {
+  autorizar(ctx.actor, 'ver_bitacora')
+  const f = FiltroBitacoraPaginada.parse(filtro ?? {})
+
+  const desdeTs = f.desde ? new Date(`${f.desde}T00:00:00-06:00`) : undefined
+  const hastaTs = f.hasta ? new Date(`${f.hasta}T23:59:59.999-06:00`) : undefined
+  const condicion = and(
+    f.tabla ? eq(auditLog.tabla, f.tabla) : undefined,
+    f.accion ? eq(auditLog.accion, f.accion) : undefined,
+    f.registroId ? eq(auditLog.registroId, f.registroId) : undefined,
+    f.usuarioId ? eq(auditLog.usuarioId, f.usuarioId) : undefined,
+    desdeTs ? gte(auditLog.ocurridoAt, desdeTs) : undefined,
+    hastaTs ? lte(auditLog.ocurridoAt, hastaTs) : undefined,
+  )
+
+  const [conteo] = await ctx.db.select({ total: sql<number>`count(*)::int` }).from(auditLog).where(condicion)
+  const total = conteo?.total ?? 0
+  const totalPaginas = Math.max(1, Math.ceil(total / f.porPagina))
+  const pagina = Math.min(f.pagina, totalPaginas)
+  const offset = (pagina - 1) * f.porPagina
+
+  const filas = await ctx.db
+    .select({
+      id: auditLog.id,
+      ocurridoAt: auditLog.ocurridoAt,
+      accion: auditLog.accion,
+      tabla: auditLog.tabla,
+      registroId: auditLog.registroId,
+      tipoActor: auditLog.tipoActor,
+      usuarioId: auditLog.usuarioId,
+      actorNombre: usuarios.name,
+      actorEmail: usuarios.email,
+      ip: auditLog.ip,
+      antes: auditLog.antes,
+      despues: auditLog.despues,
+    })
+    .from(auditLog)
+    .leftJoin(usuarios, eq(usuarios.id, auditLog.usuarioId))
+    .where(condicion)
+    .orderBy(desc(auditLog.id))
+    .limit(f.porPagina)
+    .offset(offset)
+
+  return {
+    eventos: filas.map((r) => ({
+      ...r,
+      cambios: calcularCambiosAudit(r.antes, r.despues),
+    })),
+    total,
+    pagina,
+    porPagina: f.porPagina,
+    totalPaginas,
+  }
 }
 
 /**
@@ -195,7 +319,8 @@ export async function exportarReportePagosCsv(ctx: Contexto, filtro?: unknown): 
     recurso: 'pagos',
     detalle: { operacion: 'exportarReportePagosCsv' },
   })
-  const f = FiltroPagosSchema.parse(filtro ?? {})
+  const f = FiltroPagosListadoSchema.parse(filtro ?? {})
+  const condicion = construirFiltroPagosSql(f)
 
   const filas = await ctx.db
     .select({
@@ -216,13 +341,7 @@ export async function exportarReportePagosCsv(ctx: Contexto, filtro?: unknown): 
     .innerJoin(ventas, eq(ventas.id, pagos.ventaId))
     .innerJoin(lotes, eq(lotes.id, ventas.loteId))
     .innerJoin(desarrollos, eq(desarrollos.id, lotes.desarrolloId))
-    .where(
-      and(
-        f.desde ? gte(pagos.fechaPago, f.desde) : undefined,
-        f.hasta ? lte(pagos.fechaPago, f.hasta) : undefined,
-        f.desarrolloId ? eq(desarrollos.id, f.desarrolloId) : undefined,
-      ),
-    )
+    .where(condicion)
     .orderBy(desc(pagos.fechaPago), desc(pagos.id))
     .limit(5000)
 
@@ -252,12 +371,37 @@ export async function exportarReportePagosCsv(ctx: Contexto, filtro?: unknown): 
   return { csv: `\uFEFF${[encabezado, ...cuerpo].join('\r\n')}\r\n`, filas: filas.length }
 }
 
-/** Lista pagos filtrados por fecha y desarrollo para reportes y conciliación visual. */
-export async function listarPagosReporte(ctx: Contexto, filtro?: unknown): Promise<PagoReporte[]> {
-  autorizar(ctx.actor, 'ver_pagos')
-  const f = FiltroPagosSchema.parse(filtro ?? {})
+export interface PagosReportePaginado {
+  pagos: PagoReporte[]
+  total: number
+  pagina: number
+  porPagina: number
+  totalPaginas: number
+}
 
-  return ctx.db
+/** Lista pagos filtrados con paginación y conteo total para conciliación y búsqueda operativa. */
+export async function listarPagosReportePaginado(ctx: Contexto, filtro?: unknown): Promise<PagosReportePaginado> {
+  autorizar(ctx.actor, 'ver_pagos')
+  const f = FiltroPagosListadoSchema.parse(filtro ?? {})
+  const condicion = construirFiltroPagosSql(f)
+  const porPagina = f.porPagina ?? 50
+  const paginaSolicitada = f.pagina ?? 1
+
+  const [conteo] = await ctx.db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(pagos)
+    .innerJoin(clientes, eq(clientes.id, pagos.clienteId))
+    .innerJoin(ventas, eq(ventas.id, pagos.ventaId))
+    .innerJoin(lotes, eq(lotes.id, ventas.loteId))
+    .innerJoin(desarrollos, eq(desarrollos.id, lotes.desarrolloId))
+    .where(condicion)
+
+  const total = conteo?.total ?? 0
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina))
+  const pagina = Math.min(paginaSolicitada, totalPaginas)
+  const offset = (pagina - 1) * porPagina
+
+  const filas = await ctx.db
     .select({
       id: pagos.id,
       ventaId: pagos.ventaId,
@@ -281,15 +425,19 @@ export async function listarPagosReporte(ctx: Contexto, filtro?: unknown): Promi
     .innerJoin(lotes, eq(lotes.id, ventas.loteId))
     .innerJoin(desarrollos, eq(desarrollos.id, lotes.desarrolloId))
     .leftJoin(cuentasBancarias, eq(cuentasBancarias.id, pagos.cuentaBancariaId))
-    .where(
-      and(
-        f.desde ? gte(pagos.fechaPago, f.desde) : undefined,
-        f.hasta ? lte(pagos.fechaPago, f.hasta) : undefined,
-        f.desarrolloId ? eq(desarrollos.id, f.desarrolloId) : undefined,
-      ),
-    )
+    .where(condicion)
     .orderBy(desc(pagos.fechaPago), desc(pagos.id))
-    .limit(250)
+    .limit(porPagina)
+    .offset(offset)
+
+  return { pagos: filas, total, pagina, porPagina, totalPaginas }
+}
+
+/** Lista pagos filtrados por fecha, desarrollo, búsqueda, origen y estado para reportes y conciliación visual. */
+export async function listarPagosReporte(ctx: Contexto, filtro?: unknown): Promise<PagoReporte[]> {
+  const f = FiltroPagosListadoSchema.parse(filtro ?? {})
+  const res = await listarPagosReportePaginado(ctx, { ...f, porPagina: f.porPagina ?? 250, pagina: f.pagina ?? 1 })
+  return res.pagos
 }
 
 /** Agrega pagos vigentes por fecha, forma de pago y cuenta receptora (sin datos restringidos). */
@@ -376,49 +524,48 @@ export async function listarCuotasPendientesYVencidas(
     .from(ventas)
     .innerJoin(lotes, eq(lotes.id, ventas.loteId))
     .where(and(inArray(ventas.estado, ['apartada', 'en_enganche', 'activa']), f.desarrolloId ? eq(lotes.desarrolloId, f.desarrolloId) : undefined))
-    .limit(250)
+    .orderBy(asc(ventas.id))
 
   const cuotasResultado: CuotaPendienteReporte[] = []
   let totalPendienteCentavos = 0
   let totalVencidoCentavos = 0
   let countVencidas = 0
 
-  const cuentas = await cargarEstadosCuentaEnLote(
-    ctx.db,
-    ventasVigentes.map((v) => v.id),
-    ctx.ahora,
-  )
-  for (const cuenta of cuentas) {
-    for (const s of cuenta.saldos) {
-      if (s.pendienteTotalCentavos <= 0) continue
-      if (f.soloVencidas && !s.estaVencida) continue
-      if (f.desde && s.fechaVencimiento < f.desde) continue
-      if (f.hasta && s.fechaVencimiento > f.hasta) continue
+  for (let i = 0; i < ventasVigentes.length; i += 250) {
+    const loteIds = ventasVigentes.slice(i, i + 250).map((v) => v.id)
+    const cuentas = await cargarEstadosCuentaEnLote(ctx.db, loteIds, ctx.ahora)
+    for (const cuenta of cuentas) {
+      for (const s of cuenta.saldos) {
+        if (s.pendienteTotalCentavos <= 0) continue
+        if (f.soloVencidas && !s.estaVencida) continue
+        if (f.desde && s.fechaVencimiento < f.desde) continue
+        if (f.hasta && s.fechaVencimiento > f.hasta) continue
 
-      totalPendienteCentavos += s.pendienteTotalCentavos
-      if (s.estaVencida) {
-        totalVencidoCentavos += s.pendienteTotalCentavos
-        countVencidas++
+        totalPendienteCentavos += s.pendienteTotalCentavos
+        if (s.estaVencida) {
+          totalVencidoCentavos += s.pendienteTotalCentavos
+          countVencidas++
+        }
+
+        cuotasResultado.push({
+          ventaId: cuenta.venta.id,
+          clienteId: cuenta.venta.clienteId,
+          clienteNombre: cuenta.clienteNombre,
+          desarrolloId: cuenta.desarrollo.id,
+          desarrolloNombre: cuenta.desarrollo.nombre,
+          loteClave: cuenta.lote.clave,
+          cuotaId: s.cuotaId,
+          tipo: s.tipo,
+          numero: s.numero,
+          fechaVencimiento: s.fechaVencimiento,
+          estaVencida: s.estaVencida,
+          estado: s.estado,
+          capitalPendienteCentavos: s.capitalPendienteCentavos,
+          cargosPendientesCentavos: s.cargosPendientesCentavos,
+          recargoPendienteCentavos: s.recargoPendienteCentavos,
+          pendienteTotalCentavos: s.pendienteTotalCentavos,
+        })
       }
-
-      cuotasResultado.push({
-        ventaId: cuenta.venta.id,
-        clienteId: cuenta.venta.clienteId,
-        clienteNombre: cuenta.clienteNombre,
-        desarrolloId: cuenta.desarrollo.id,
-        desarrolloNombre: cuenta.desarrollo.nombre,
-        loteClave: cuenta.lote.clave,
-        cuotaId: s.cuotaId,
-        tipo: s.tipo,
-        numero: s.numero,
-        fechaVencimiento: s.fechaVencimiento,
-        estaVencida: s.estaVencida,
-        estado: s.estado,
-        capitalPendienteCentavos: s.capitalPendienteCentavos,
-        cargosPendientesCentavos: s.cargosPendientesCentavos,
-        recargoPendienteCentavos: s.recargoPendienteCentavos,
-        pendienteTotalCentavos: s.pendienteTotalCentavos,
-      })
     }
   }
 

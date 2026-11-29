@@ -7,12 +7,14 @@
 import { autorizar } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { ErrorDeNegocio, type FechaISO, esFechaISO } from '@ruiz/dominio'
+import type { ClienteQuentli } from '@ruiz/quentli'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, pesos, texto } from '../catalogo/esquemas'
 import { type Contexto, idDelActor } from '../contexto'
 import { enTransaccion } from '../transaccion'
 import { actualizarEstadoVentaPorPagos } from './caja'
+import { cancelarFacturasQuentli } from './soporte-pasarela'
 
 const { aplicacionesPago, cargosExtra, cobros, desarrollos, lotes, pagos, ventas } = esquema
 
@@ -68,14 +70,14 @@ export async function listarCargosExtra(ctx: Contexto, filtro?: unknown): Promis
     .limit(200)
 }
 
-export async function crearCargoExtra(ctx: Contexto, entrada: unknown): Promise<CargoExtra> {
+export async function crearCargoExtra(ctx: Contexto, entrada: unknown, quentli?: ClienteQuentli | null): Promise<CargoExtra> {
   const datos = EntradaCrearCargo.parse(entrada)
   autorizar(ctx.actor, 'gestionar_cargos_extra')
   if (datos.fechaFin && datos.fechaFin < datos.fechaInicio) {
     throw new ErrorDeNegocio('fechas_invalidas', 'La fecha fin no puede ser anterior a la fecha inicio.')
   }
 
-  return enTransaccion(ctx, async (tx) => {
+  const { creado, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
     const [lote] = await tx.select({ id: lotes.id }).from(lotes).where(eq(lotes.id, datos.loteId)).for('update')
     if (!lote) throw new ErrorDeNegocio('lote_no_encontrado', 'El lote no existe.')
 
@@ -103,7 +105,7 @@ export async function crearCargoExtra(ctx: Contexto, entrada: unknown): Promise<
       ventaAfectadaId = ventaLote?.id ?? null
     }
 
-    const [creado] = await tx
+    const [nuevo] = await tx
       .insert(cargosExtra)
       .values({
         loteId: datos.loteId,
@@ -117,22 +119,27 @@ export async function crearCargoExtra(ctx: Contexto, entrada: unknown): Promise<
       })
       .returning()
 
+    let idsCancelar: (string | null)[] = []
     if (ventaAfectadaId) {
-      await tx
+      const cancelados = await tx
         .update(cobros)
         .set({ estado: 'cancelado', motivoRevision: 'Cargo extra agregado a la venta', updatedAt: ctx.ahora })
         .where(and(eq(cobros.ventaId, ventaAfectadaId), eq(cobros.estado, 'pendiente')))
+        .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
+      idsCancelar = cancelados.map((c) => c.pasarelaObjetoId)
     }
 
-    return creado!
+    return { creado: nuevo!, facturasCancelarIds: idsCancelar }
   })
+  await cancelarFacturasQuentli(quentli, facturasCancelarIds)
+  return creado
 }
 
-export async function cancelarCargoExtra(ctx: Contexto, entrada: unknown): Promise<CargoExtra> {
+export async function cancelarCargoExtra(ctx: Contexto, entrada: unknown, quentli?: ClienteQuentli | null): Promise<CargoExtra> {
   const datos = z.strictObject({ cargoId: id, motivo: texto(300).min(5, 'Explica el motivo de la cancelación.') }).parse(entrada)
   autorizar(ctx.actor, 'gestionar_cargos_extra')
 
-  return enTransaccion(ctx, async (tx) => {
+  const { actualizado, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
     const [actual] = await tx.select().from(cargosExtra).where(eq(cargosExtra.id, datos.cargoId)).for('update')
     if (!actual) throw new ErrorDeNegocio('cargo_no_encontrado', 'El cargo extra no existe.')
     if (actual.estado === 'cancelado') throw new ErrorDeNegocio('cargo_ya_cancelado', 'Este cargo ya fue cancelado.')
@@ -147,7 +154,7 @@ export async function cancelarCargoExtra(ctx: Contexto, entrada: unknown): Promi
       throw new ErrorDeNegocio('cargo_con_pagos', 'Este cargo extra ya tiene pagos vigentes aplicados; cancela primero el pago.')
     }
 
-    const [actualizado] = await tx
+    const [modificado] = await tx
       .update(cargosExtra)
       .set({
         estado: 'cancelado',
@@ -166,14 +173,19 @@ export async function cancelarCargoExtra(ctx: Contexto, entrada: unknown): Promi
           .where(and(eq(ventas.loteId, actual.loteId), inArray(ventas.estado, ['apartada', 'en_enganche', 'activa'])))
           .for('update')
 
+    let idsCancelar: (string | null)[] = []
     if (ventaAfectada && ventaAfectada.estado !== 'cancelada') {
-      await tx
+      const cancelados = await tx
         .update(cobros)
         .set({ estado: 'cancelado', motivoRevision: 'Cargo extra cancelado', updatedAt: ctx.ahora })
         .where(and(eq(cobros.ventaId, ventaAfectada.id), eq(cobros.estado, 'pendiente')))
+        .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
+      idsCancelar = cancelados.map((c) => c.pasarelaObjetoId)
       await actualizarEstadoVentaPorPagos(tx, ctx, ventaAfectada.id)
     }
 
-    return actualizado!
+    return { actualizado: modificado!, facturasCancelarIds: idsCancelar }
   })
+  await cancelarFacturasQuentli(quentli, facturasCancelarIds)
+  return actualizado
 }

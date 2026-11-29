@@ -41,6 +41,7 @@ export interface DatosReciboPdf {
   ventaId: number
   aplicaciones: { descripcion: string; montoCentavos: Centavos }[]
   contacto: { telefono: string; email: string }
+  marca?: { nombreComercial: string; razonSocial: string }
   selloDigital?: string
   marcaCustodia?: string
 }
@@ -50,12 +51,13 @@ export interface DatosReciboPdf {
  * metadatos de autor personales: C-08, privacidad-datos-ruiz).
  */
 export async function generarPdfReciboPago(d: DatosReciboPdf): Promise<Uint8Array> {
+  const nombreComercial = d.marca?.nombreComercial ?? 'Ruiz Inmobiliaria'
   const doc = (
-    <Document title={`Recibo de pago #${d.pagoId}`} creator="Ruiz Inmobiliaria" producer="Ruiz Inmobiliaria">
+    <Document title={`Recibo de pago #${d.pagoId}`} creator={nombreComercial} producer={nombreComercial}>
       <Page size="LETTER" style={estilos.pagina}>
         <View style={estilos.encabezado}>
           <View>
-            <Text style={estilos.marca}>Ruiz Inmobiliaria</Text>
+            <Text style={estilos.marca}>{nombreComercial}</Text>
             <Text style={estilos.sub}>Comprobante de pago · No es un comprobante fiscal</Text>
           </View>
           <View style={estilos.tituloDerecha}>
@@ -100,7 +102,7 @@ export async function generarPdfReciboPago(d: DatosReciboPdf): Promise<Uint8Arra
         </View>
 
         <Text style={estilos.pie}>
-          Este comprobante acredita la recepción del pago registrado en Ruiz Inmobiliaria. Dudas o aclaraciones: {d.contacto.telefono} · {d.contacto.email}.
+          Este comprobante acredita la recepción del pago registrado en {nombreComercial}. Dudas o aclaraciones: {d.contacto.telefono} · {d.contacto.email}.
           {d.selloDigital ? `\nSello digital HMAC (Folio #${d.pagoId}): ${d.selloDigital}` : ''}
           {d.marcaCustodia ? `\n${d.marcaCustodia}` : ''}
         </Text>

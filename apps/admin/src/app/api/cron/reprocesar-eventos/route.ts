@@ -11,6 +11,6 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(peticion: Request) {
   return responderCron(peticion, 'reprocesar_eventos_pasarela', (ctx) =>
-    reprocesarEventosPasarela(ctx, exigirQuentli(), infra().env.QUENTLI_WEBHOOK_SECRET ?? ''),
+    reprocesarEventosPasarela(ctx, exigirQuentli(), infra().env.QUENTLI_WEBHOOK_SECRET ?? '', infra().correo),
   )
 }
