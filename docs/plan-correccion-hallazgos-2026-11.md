@@ -316,7 +316,7 @@ Herramienta que se crea en P0 y se usa en P1, P2 y P9. Es un script de solo lect
 
 | Paquete | Estado | PR | Pruebas nuevas | Notas |
 |---|---|---|---|---|
-| P0 | En curso | rama `p0/linea-base` (sin push) | Comparativo de estados de cuenta | Las cuatro verificaciones en verde: tipos 10/10, lint 0, Vitest 382/382, E2E 18/18. Faltan: etiqueta `linea-base-2026-11`, push y fusión a `main` (requieren autorización), y decidir si `.agents/` va en el repositorio |
+| P0 | En curso | rama `p0/linea-base` publicada; etiqueta `linea-base-2026-11` (`eb6a876`) | Comparativo de estados de cuenta | Las cuatro verificaciones en verde: tipos 10/10, lint 0, Vitest 382/382, E2E 18/18. Faltan: PR y fusión a `main`, y decidir si `.agents/` va en el repositorio |
 | P1 | Pendiente, desbloqueado | | | D1, D7, D7b y D10 resueltas |
 | P2 | Pendiente, desbloqueado | | | D2 resuelta |
 | P3 | Pendiente | | | |
@@ -347,5 +347,7 @@ Herramienta que se crea en P0 y se usa en P1, P2 y P9. Es un script de solo lect
 
 | 29 nov 2026 | **P0 · paso 2b (E2E, autorizado por el usuario).** Antes del `db:seed` se respaldó la base local con `pg_dump -Fc` dentro del contenedor `ruiz-v2-db-1`: `.backups/pre-e2e/ruiz-local-2026-11-29.dump`, 1.8 MB, 45 tablas con datos verificadas con `pg_restore --list`; con eso se puede restaurar el estado previo. `pnpm test:e2e` (build de producción + seed + Playwright): **18/18 en 2.3 min**, uno más que los 17 del 28 nov por `personalizacion-y-gobierno.spec.ts`. | base local reiniciada por `db:seed` (respaldada antes) | Salida de Playwright |
 | 29 nov 2026 | **P0 · corrección de la herramienta de comparativo.** Con `pnpm --filter`, el directorio de trabajo pasa a ser `packages/operaciones` y las rutas relativas de `--salida` y `--comparar` no se encontraban (ENOENT). Ahora se resuelven contra `INIT_CWD`, la carpeta desde donde se lanzó el comando. Nueva foto después del E2E: `.backups/comparativos/comparativo-post-e2e-2026-11-29.json`, 5 ventas y 0 errores. **Comparada contra la foto previa al seed: 0 diferencias.** Es decir, `seed` + E2E deja la base en un estado reproducible. **Procedimiento R6 para los paquetes siguientes:** `pnpm test:e2e` → `pnpm db:comparativo -- --salida antes.json --fecha 2026-11-29` → aplicar el cambio → `pnpm test:e2e` → foto `despues.json` con la misma fecha → `--comparar`. | `packages/operaciones/seed/comparativo-estados-cuenta.ts` | `tsc --noEmit` y `eslint` OK; dos ejecuciones reales |
+
+| 29 nov 2026 | **P0 · paso 4 (etiqueta y push, autorizado por el usuario).** Etiqueta anotada `linea-base-2026-11` sobre `eb6a876`, el último árbol verificado. Push a `origin` (`github.com/Pandepoder/RuizOS`) de la rama `p0/linea-base` y de la etiqueta; el hook `pre-push` (`git:check`) pasó. `main` remoto sigue en `92259e6`. Esta fila va en un commit de solo documentación posterior a la etiqueta. | rama y etiqueta remotas | `git ls-remote` confirma `refs/heads/p0/linea-base` = `eb6a876` y la etiqueta publicada |
 
 Cada PR posterior agrega aquí una fila: fecha, paquete, qué cambió, archivos, pruebas nuevas y resultado de las cuatro verificaciones de R2.
