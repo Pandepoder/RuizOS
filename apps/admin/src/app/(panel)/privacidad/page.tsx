@@ -1,5 +1,10 @@
 import { puede } from '@ruiz/auth'
-import { infra, listarClientesParaComunicacionComercial, listarSolicitudesArco } from '@ruiz/operaciones'
+import {
+  infra,
+  listarClientesParaComunicacionComercial,
+  listarSolicitudesArco,
+  obtenerAvisoPrivacidadVigente,
+} from '@ruiz/operaciones'
 import { Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -16,11 +21,12 @@ export default async function PaginaPrivacidad() {
   if (!puedeArco && !puedeLlaves) notFound()
 
   const ctx = await contextoDe(actor)
-  const [solicitudes, audiencia] = await Promise.all([
+  const { env } = infra()
+  const [solicitudes, audiencia, avisoVigente] = await Promise.all([
     puedeArco ? listarSolicitudesArco(ctx) : Promise.resolve([]),
     puedeAudiencia ? listarClientesParaComunicacionComercial(ctx) : Promise.resolve([]),
+    obtenerAvisoPrivacidadVigente(ctx.db, env.AVISO_PRIVACIDAD_VERSION),
   ])
-  const { env } = infra()
 
   return (
     <div className="grid gap-6">
@@ -35,7 +41,14 @@ export default async function PaginaPrivacidad() {
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs text-tenue">Aviso de privacidad vigente</dt>
-            <dd className="font-medium">{env.AVISO_PRIVACIDAD_VERSION}</dd>
+            <dd className="flex flex-wrap items-center gap-2 font-medium">
+              <span>{avisoVigente.version}</span>
+              {puede(actor, 'gestionar_configuracion_sistema') ? (
+                <Link href="/configuracion?tab=privacidad" className="text-xs text-marca underline-offset-4 hover:underline">
+                  Publicar nueva versión →
+                </Link>
+              ) : null}
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-tenue">Plazo de retención tras cierre/inactividad</dt>

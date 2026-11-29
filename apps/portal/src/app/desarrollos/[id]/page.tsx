@@ -402,6 +402,7 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
             lotesDisponibles={disponibles}
             montoApartadoCentavos={desarrollo.montoApartadoCentavos}
             desarrolloNombreActual={desarrollo.nombre}
+            simuladorConfig={desarrollo.simuladorConfig}
           />
         </div>
       </section>

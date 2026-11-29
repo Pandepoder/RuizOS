@@ -9,7 +9,20 @@ const { db } = usarBase()
  * Estas listas son el contrato de lo que se publica. Si alguien agrega un campo a las
  * consultas públicas, esta prueba falla hasta que se decida aquí que sí es público.
  */
-const CAMPOS_DESARROLLO = ['descripcion', 'id', 'mapsUrl', 'montoApartadoCentavos', 'nombre', 'tipo', 'ubicacion']
+const CAMPOS_DESARROLLO = [
+  'descripcion',
+  'destacado',
+  'editorial',
+  'id',
+  'mapsUrl',
+  'medios',
+  'montoApartadoCentavos',
+  'nombre',
+  'ordenCatalogo',
+  'simuladorConfig',
+  'tipo',
+  'ubicacion',
+]
 const CAMPOS_LOTE = ['clave', 'estado', 'id', 'manzana', 'mapaPathId', 'numero', 'precioCentavos', 'precioM2Centavos', 'superficieM2', 'tipo']
 
 async function preparar() {
@@ -57,8 +70,11 @@ describe('catálogo público (A-07)', () => {
     expect((await listarDesarrollosPublicos(db, despues))[0]).toMatchObject({ lotesDisponibles: 3, precioDesdeCentavos: 12_000_000 })
   })
 
-  it('un desarrollo inactivo o inexistente no se publica, ni por id directo', async () => {
+  it('un desarrollo en borrador, inactivo o inexistente no se publica, ni por id directo', async () => {
     const { admin, d } = await preparar()
+    await editarDesarrollo(contexto(db, admin), { ...DESARROLLO, id: d.id, estado: 'borrador' })
+    expect(await listarDesarrollosPublicos(db, AHORA)).toEqual([])
+    expect(await obtenerCatalogoPublico(db, d.id, AHORA)).toBeNull()
     await editarDesarrollo(contexto(db, admin), { ...DESARROLLO, id: d.id, estado: 'inactivo' })
     expect(await listarDesarrollosPublicos(db, AHORA)).toEqual([])
     expect(await obtenerCatalogoPublico(db, d.id, AHORA)).toBeNull()

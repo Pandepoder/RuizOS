@@ -3,7 +3,7 @@
  * Catálogo inmobiliario: `desarrollos`, `propietarios` (confidenciales) y `lotes` con planos sanitizados.
  */
 import { sql } from 'drizzle-orm'
-import { bigint, check, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core'
 import { usuarios } from './auth'
 
 const id = () => bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity()
@@ -17,13 +17,84 @@ export interface MapaDesarrollo {
   textos: { x: number; y: number; texto: string; tamano: number; transform?: string }[]
 }
 
+export interface AmenidadEditorialDb {
+  titulo: string
+  detalle: string
+  imagen?: string | null
+  medioId?: number | null
+}
+
+export interface PilarEditorialDb {
+  titulo: string
+  detalle: string
+}
+
+/** Contenido editorial estructurado editable desde Admin para mostrar el desarrollo en el portal. */
+export interface EditorialDesarrolloDb {
+  zona?: string | null
+  etiqueta?: string | null
+  eslogan?: string | null
+  resumen?: string | null
+  resumenCierre?: string | null
+  rangoSuperficie?: string | null
+  precioDesdeTexto?: string | null
+  horarioVisitas?: string | null
+  whatsapp?: string | null
+  imagenHeroFallback?: string | null
+  destacados?: string[]
+  pilares?: PilarEditorialDb[]
+  amenidades?: AmenidadEditorialDb[]
+}
+
+/** Configuración comercial por desarrollo para el simulador público de financiamiento. */
+export interface SimuladorConfigDesarrollo {
+  engancheMinimoPct: number
+  engancheDefaultPct: number
+  plazosMeses: number[]
+  plazoDefaultMeses: number
+  descuentoContadoPct?: number
+  nota?: string | null
+}
+
+/** Copia inmutable de la política financiera vigente al momento de formalizar una venta. */
+export interface PoliticaFinancieraSnapshot {
+  version: string
+  recargoEnAbonosParciales: 'recalcular_sobre_saldo' | 'congelar_en_primer_abono'
+  ordenAplicacion: 'recargo_cargos_capital' | 'capital_primero'
+  excedentePago: 'aplicar_siguientes_cuotas' | 'saldo_a_favor'
+  diasPorVencer: number
+  devolucion: {
+    version: string
+    umbralPctSobrePrecio: number
+    porcentajeDevolucionSobrePrecio: number
+    base: 'precio' | 'pagado'
+    devolverApartadoVencido: boolean
+    devolverEngancheVencido: boolean
+  }
+  convenios: {
+    maxConveniosEnVentana: number
+    ventanaMesesMoviles: number
+    contarCancelados: boolean
+  }
+}
+
+/** Ajustes opcionales por desarrollo sobre la política financiera global (solo aplican a nuevas formalizaciones). */
+export interface PoliticaDesarrolloOverride {
+  diasPorVencer?: number
+  devolucionUmbralPctSobrePrecio?: number
+  devolucionPorcentajeSobrePrecio?: number
+  devolucionBase?: 'precio' | 'pagado'
+  maxConveniosEnVentana?: number
+  ventanaMesesMoviles?: number
+}
+
 export interface Lindero {
   metros?: string | null
   colinda?: string | null
 }
 export type Linderos = Partial<Record<'norte' | 'sur' | 'oriente' | 'poniente', Lindero>>
 
-export const estadoDesarrollo = pgEnum('estado_desarrollo', ['activo', 'vendido', 'inactivo'])
+export const estadoDesarrollo = pgEnum('estado_desarrollo', ['borrador', 'activo', 'vendido', 'inactivo'])
 export const estadoLote = pgEnum('estado_lote', ['disponible', 'apartado', 'vendido', 'bloqueado', 'no_disponible'])
 
 export const desarrollos = pgTable(
@@ -35,6 +106,8 @@ export const desarrollos = pgTable(
     descripcion: text('descripcion'),
     tipo: text('tipo'),
     estado: estadoDesarrollo('estado').notNull().default('activo'),
+    ordenCatalogo: integer('orden_catalogo').notNull().default(100),
+    destacado: boolean('destacado').notNull().default(false),
     // Sin valores por defecto inventados (M-02): el monto se captura al crear el desarrollo.
     montoApartadoCentavos: centavos('monto_apartado_centavos').notNull(),
     engancheMinimoCentavos: centavos('enganche_minimo_centavos').notNull(),
@@ -49,6 +122,9 @@ export const desarrollos = pgTable(
     ubicacion: text('ubicacion'),
     mapsUrl: text('maps_url'),
     mapa: jsonb('mapa').$type<MapaDesarrollo>(),
+    editorial: jsonb('editorial').$type<EditorialDesarrolloDb>(),
+    simuladorConfig: jsonb('simulador_config').$type<SimuladorConfigDesarrollo>(),
+    politicaOverride: jsonb('politica_override').$type<PoliticaDesarrolloOverride>(),
     createdAt: momento('created_at').notNull().defaultNow(),
     createdBy: text('created_by').references(() => usuarios.id, { onDelete: 'restrict' }),
     updatedAt: momento('updated_at').notNull().defaultNow(),

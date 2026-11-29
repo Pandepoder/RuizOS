@@ -2,7 +2,12 @@ import { centavosAPesos } from '@ruiz/dominio'
 import type { Desarrollo, LoteStaff } from '@ruiz/operaciones'
 import { AreaTexto, Campo, Entrada, Seleccion } from '@ruiz/ui'
 
-const ESTADOS_DESARROLLO = { activo: 'Activo (se publica en el portal)', vendido: 'Vendido', inactivo: 'Inactivo' } as const
+const ESTADOS_DESARROLLO = {
+  borrador: 'Borrador (oculto del portal mientras se prepara)',
+  activo: 'Activo (se publica en el portal)',
+  vendido: 'Vendido',
+  inactivo: 'Inactivo',
+} as const
 
 /** Campos de un desarrollo. Los montos se capturan en pesos; el servidor los convierte a centavos. */
 export function CamposDesarrollo({ d }: { d?: Omit<Desarrollo, 'mapa'> }) {
@@ -54,6 +59,15 @@ export function CamposDesarrollo({ d }: { d?: Omit<Desarrollo, 'mapa'> }) {
       <Campo etiqueta="Enlace al mapa (https)" htmlFor="dev_mapsUrl">
         <Entrada id="dev_mapsUrl" name="mapsUrl" type="url" maxLength={500} defaultValue={d?.mapsUrl ?? ''} />
       </Campo>
+      <Campo etiqueta="Orden en catálogo" htmlFor="dev_ordenCatalogo" ayuda="Menor número aparece primero en el portal.">
+        <Entrada id="dev_ordenCatalogo" name="ordenCatalogo" type="number" min={0} max={9999} defaultValue={d?.ordenCatalogo ?? 100} />
+      </Campo>
+      <div className="flex items-end pb-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-texto">
+          <input type="checkbox" name="destacado" value="si" defaultChecked={d?.destacado ?? false} className="size-4 accent-marca" />
+          <span>Destacar en portada</span>
+        </label>
+      </div>
       <div className="col-span-full">
         <Campo etiqueta="Descripción" htmlFor="dev_descripcion">
           <AreaTexto id="dev_descripcion" name="descripcion" maxLength={2000} defaultValue={d?.descripcion ?? ''} />

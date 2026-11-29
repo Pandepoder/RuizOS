@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { infra } from '@ruiz/operaciones'
+import { infra, obtenerAvisoPrivacidadVigente } from '@ruiz/operaciones'
 import { SelloSeguridad, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -16,7 +16,8 @@ export default async function PaginaConsentimiento() {
   const s = await actorCliente()
   if (s.estado === 'sin_sesion' || s.estado === 'sin_cliente') redirect('/login')
   if (s.estado === 'ok') redirect('/mis-lotes')
-  const versionVigente = infra().env.AVISO_PRIVACIDAD_VERSION
+  const { db, env } = infra()
+  const versionVigente = (await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)).version
 
   return (
     <main className="mx-auto grid min-h-[75dvh] max-w-lg place-items-center px-4 py-10">

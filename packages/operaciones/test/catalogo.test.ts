@@ -52,10 +52,13 @@ describe('desarrollos', () => {
     const r = await guardarMapaDesarrollo(contexto(db, admin), { desarrolloId: d.id, svg: SVG_DE_PRUEBA.replace('id="f2"', 'id="otra"') })
     expect(r).toEqual({ figuras: 3, textos: 0, lotesSinFigura: ['1-1'] })
 
-    const [b] = await db.select().from(auditLog).where(eq(auditLog.tabla, 'desarrollos')).orderBy(desc(auditLog.id)).limit(1)
-    expect(b?.accion).toBe('update')
-    expect(JSON.stringify(b)).not.toContain('M0 0h10')
-    expect(b?.despues).toMatchObject({ _columnas_excluidas_cambiaron: ['mapa'] })
+    const recientes = await db.select().from(auditLog).where(eq(auditLog.tabla, 'desarrollos')).orderBy(desc(auditLog.id)).limit(2)
+    const bUpdate = recientes.find((x) => x.accion === 'update')
+    const bResumen = recientes.find((x) => x.accion === 'mapa_desarrollo_actualizado')
+    expect(bUpdate?.accion).toBe('update')
+    expect(JSON.stringify(recientes)).not.toContain('M0 0h10')
+    expect(bUpdate?.despues).toMatchObject({ _columnas_excluidas_cambiaron: ['mapa'] })
+    expect(bResumen?.despues).toMatchObject({ figurasAntes: 3, figurasDespues: 3, lotesSinFigura: ['1-1'] })
 
     const [resumen] = await listarDesarrollos(contexto(db, admin))
     expect(resumen).toMatchObject({ tieneMapa: true, totalLotes: 1, lotesDisponibles: 1 })

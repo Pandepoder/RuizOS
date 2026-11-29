@@ -45,8 +45,15 @@ Fuente legible de `packages/auth/src/capacidades.ts`. La prueba `packages/auth/t
 | `importar_lotes` | T | — | — | — | — | — | T ⚠ |
 | `atender_soporte` | T | T | T | — | T | T | T |
 | `gestionar_cotizaciones` | T | T | T | P | T | — | T |
+| `gestionar_configuracion_sistema` | T | — | — | — | — | — | — |
+| `gestionar_contenido_portal` | T | — | — | — | — | — | T |
+| `ver_auditoria_catalogo` | T | T | — | — | — | — | T |
 
 Notas:
+
+- `gestionar_configuracion_sistema` permite modificar identidad institucional, contacto, avisos de privacidad versionados, plantillas de correo y políticas comerciales globales (solo `admin`, con motivo obligatorio y registro en bitácora).
+- `gestionar_contenido_portal` permite gestionar noticias, banners, FAQs, etapas consolidadas, tipologías, contenido editorial y medios públicos de desarrollos sin acceder a configuración sensible ni datos de clientes (`admin` y `desarrollo_ri`).
+- `ver_auditoria_catalogo` permite consultar el historial detallado (diffs antes/después) de cambios sobre desarrollos, mapas, medios públicos y lotes (`admin`, `finanzas` y `desarrollo_ri`).
 
 - `crear_venta` es la venta directa del personal; `apartar_lote` es solo el apartado. Un apartado sin formalizar lo cancela quien tenga `cancelar_apartado`; una venta formalizada, quien tenga `cancelar_venta`.
 - `autorizar_descuento`: quien formaliza una venta con descuento debe tenerla. Negocio aún no define si alguien además del admin puede autorizar.

@@ -1,7 +1,12 @@
 'use client'
 import { formatearMxn } from '@ruiz/dominio'
 import { Campo, Entrada } from '@ruiz/ui'
-import { type EstadoImportacion, importarLotesAccion } from '@/acciones/catalogo'
+import {
+  type EstadoActualizacionCsv,
+  type EstadoImportacion,
+  actualizarLotesCsvAccion,
+  importarLotesAccion,
+} from '@/acciones/catalogo'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 
 export function FormularioImportacion() {
@@ -71,5 +76,73 @@ function Reporte({ estado }: { estado: EstadoImportacion }) {
         ))}
       </tbody>
     </table>
+  )
+}
+
+export function FormularioActualizacionCsv() {
+  return (
+    <FormularioAccion<EstadoActualizacionCsv>
+      accion={actualizarLotesCsvAccion}
+      textoBoton="Revisar / Actualizar lotes"
+      textoEnviando="Validando cambios…"
+      extra={(estado) => {
+        const r = estado.reporte
+        if (!r) return null
+        if (r.errores.length > 0) {
+          return (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-borde text-xs text-tenue uppercase">
+                <tr>
+                  <th scope="col" className="w-20 py-2 font-medium">Fila</th>
+                  <th scope="col" className="py-2 font-medium">Problema</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.errores.slice(0, 100).map((e) => (
+                  <tr key={e.fila} className="border-b border-borde align-top last:border-0">
+                    <td className="py-2 tabular-nums">{e.fila}</td>
+                    <td className="py-2">{e.mensajes.join(' · ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        }
+        if (r.cambios.length === 0) return null
+        return (
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-borde text-tenue uppercase">
+              <tr>
+                <th scope="col" className="py-2 font-medium">Desarrollo</th>
+                <th scope="col" className="py-2 font-medium">Lote</th>
+                <th scope="col" className="py-2 font-medium">Cambios detectados</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.cambios.slice(0, 100).map((c) => (
+                <tr key={c.loteId} className="border-b border-borde align-top last:border-0">
+                  <td className="py-2">{c.desarrollo}</td>
+                  <td className="py-2 font-mono font-semibold">{c.clave}</td>
+                  <td className="py-2">
+                    {c.campos.map((f) => `${f.campo}: ${String(f.antes ?? '—')} → ${String(f.despues ?? '—')}`).join(' · ')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }}
+    >
+      <Campo etiqueta="Planilla de actualización (.csv)" htmlFor="archivo_act">
+        <Entrada id="archivo_act" name="archivo" type="file" accept=".csv,text/csv" required className="py-1.5" />
+      </Campo>
+      <Campo etiqueta="Motivo de la actualización (obligatorio al aplicar)" htmlFor="motivo_act">
+        <Entrada id="motivo_act" name="motivo" maxLength={240} placeholder="Ej. Ajuste de precios de lista y vinculación de figuras SVG" />
+      </Campo>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="aplicar" value="si" className="size-4 accent-marca" />
+        Aplicar actualización (sin marcar, solo muestra la vista previa de cambios; nunca toca lotes apartados, vendidos o bloqueados)
+      </label>
+    </FormularioAccion>
   )
 }

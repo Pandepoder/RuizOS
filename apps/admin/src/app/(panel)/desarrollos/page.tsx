@@ -1,13 +1,20 @@
 import { puede } from '@ruiz/auth'
 import { formatearMxn } from '@ruiz/dominio'
 import { listarDesarrollos } from '@ruiz/operaciones'
-import { EncabezadoSeccion, Insignia, Tarjeta } from '@ruiz/ui'
+import { Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
-import { crearDesarrolloAccion } from '@/acciones/catalogo'
+import { clonarDesarrolloAccion, crearDesarrolloAccion } from '@/acciones/catalogo'
 import { CamposDesarrollo } from '@/componentes/campos-catalogo'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { oNoEncontrado } from '@/servidor/paginas'
+
+const TONO_ESTADO = {
+  activo: 'exito',
+  borrador: 'aviso',
+  vendido: 'neutro',
+  inactivo: 'neutro',
+} as const
 
 export default async function PaginaDesarrollos() {
   const { actor } = await requerirStaff()
@@ -20,14 +27,14 @@ export default async function PaginaDesarrollos() {
       <EncabezadoSeccion
         etiqueta="Catálogo maestro"
         titulo="Desarrollos"
-        subtitulo="Administración de fraccionamientos, reglas comerciales y planimetría SVG."
+        subtitulo="Administración 360° de fraccionamientos, editorial del portal, reglas comerciales, planimetría SVG y auditoría."
         acciones={
           puede(actor, 'importar_lotes') ? (
             <Link
               href="/lotes/importar"
               className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
             >
-              Carga masiva de lotes
+              Carga y actualización masiva CSV
             </Link>
           ) : null
         }
@@ -52,6 +59,7 @@ export default async function PaginaDesarrollos() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-borde bg-superficie-tenue/70 text-xs text-tenue uppercase">
             <tr>
+              <th scope="col" className="px-4 py-3 font-medium">Orden</th>
               <th scope="col" className="px-4 py-3 font-medium">Clave</th>
               <th scope="col" className="px-4 py-3 font-medium">Nombre</th>
               <th scope="col" className="px-4 py-3 font-medium">Estado</th>
@@ -63,21 +71,27 @@ export default async function PaginaDesarrollos() {
           <tbody>
             {desarrollos.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-tenue">
+                <td colSpan={7} className="px-4 py-6 text-center text-tenue">
                   Aún no hay desarrollos.
                 </td>
               </tr>
             ) : null}
             {desarrollos.map((d) => (
               <tr key={d.id} className="border-b border-borde transition-colors hover:bg-fondo/60 last:border-0">
+                <td className="cifra px-4 py-3 text-xs text-tenue">#{d.ordenCatalogo}</td>
                 <td className="px-4 py-3 font-mono">{d.clave}</td>
                 <td className="px-4 py-3">
-                  <Link href={`/desarrollos/${d.id}`} className="font-medium text-marca underline-offset-4 hover:underline">
-                    {d.nombre}
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={`/desarrollos/${d.id}`} className="font-medium text-marca underline-offset-4 hover:underline">
+                      {d.nombre}
+                    </Link>
+                    {d.destacado ? <Insignia tono="marca">Destacado</Insignia> : null}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
-                  <Insignia punto tono={d.estado === 'activo' ? 'exito' : 'neutro'}>{d.estado}</Insignia>
+                  <Insignia punto tono={TONO_ESTADO[d.estado]}>
+                    {d.estado}
+                  </Insignia>
                 </td>
                 <td className="cifra px-4 py-3 text-right">{d.totalLotes}</td>
                 <td className="cifra px-4 py-3 text-right">{d.lotesDisponibles}</td>
@@ -89,12 +103,42 @@ export default async function PaginaDesarrollos() {
       </Tarjeta>
 
       {puede(actor, 'editar_desarrollos') ? (
-        <Tarjeta>
-          <h2 className="mb-4 font-semibold">Nuevo desarrollo</h2>
-          <FormularioAccion accion={crearDesarrolloAccion} textoBoton="Crear desarrollo" className="grid gap-4 sm:grid-cols-3">
-            <CamposDesarrollo />
-          </FormularioAccion>
-        </Tarjeta>
+        <div className="grid gap-6">
+          <Tarjeta>
+            <h2 className="mb-4 font-semibold">Nuevo desarrollo desde cero</h2>
+            <FormularioAccion accion={crearDesarrolloAccion} textoBoton="Crear desarrollo" className="grid gap-4 sm:grid-cols-3">
+              <CamposDesarrollo />
+            </FormularioAccion>
+          </Tarjeta>
+
+          {desarrollos.length > 0 ? (
+            <Tarjeta>
+              <details>
+                <summary className="cursor-pointer font-semibold">Clonar desarrollo existente (nueva etapa en borrador)</summary>
+                <p className="mt-2 mb-4 text-xs text-tenue">
+                  Copia reglas de apartado/enganche, recargos, contenido editorial, simulador y plantillas de contrato activas en un nuevo desarrollo en estado <strong>borrador</strong> (oculto del portal hasta que lo actives).
+                </p>
+                <FormularioAccion accion={clonarDesarrolloAccion} textoBoton="Clonar en borrador" className="grid gap-4 sm:grid-cols-3">
+                  <Campo etiqueta="Desarrollo origen" htmlFor="clon_origen">
+                    <Seleccion id="clon_origen" name="desarrolloOrigenId" defaultValue={String(desarrollos[0]!.id)}>
+                      {desarrollos.map((d) => (
+                        <option key={d.id} value={String(d.id)}>
+                          {d.nombre} ({d.clave})
+                        </option>
+                      ))}
+                    </Seleccion>
+                  </Campo>
+                  <Campo etiqueta="Código del clon" htmlFor="clon_clave">
+                    <Entrada id="clon_clave" name="clave" required maxLength={20} placeholder="Ej. PBAR2" />
+                  </Campo>
+                  <Campo etiqueta="Título del clon" htmlFor="clon_nombre">
+                    <Entrada id="clon_nombre" name="nombre" required minLength={2} maxLength={120} placeholder="Ej. Pueblos de la Barranca Etapa II" />
+                  </Campo>
+                </FormularioAccion>
+              </details>
+            </Tarjeta>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

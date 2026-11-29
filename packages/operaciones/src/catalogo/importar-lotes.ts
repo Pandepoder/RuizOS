@@ -7,15 +7,15 @@
 import { autorizar } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { ErrorDeNegocio, calcularPrecioLote, centesimasASuperficie } from '@ruiz/dominio'
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { type Contexto, idDelActor } from '../contexto'
-import { enTransaccion } from '../transaccion'
+import { enTransaccion, registrarBitacora } from '../transaccion'
 import { BOM, celdaCsv, leerCsv } from './csv'
 import { clave, figuraMapa, opcional, pesos, superficie, texto, textoLargo } from './esquemas'
 import { claveDeLote, propietarioPorNombre } from './lotes'
 
-const { desarrollos, lotes } = esquema
+const { desarrollos, lotes, ventas } = esquema
 
 export const LIMITE_BYTES_CSV = 1024 * 1024
 export const MAX_FILAS_IMPORTACION = 5_000
@@ -239,5 +239,223 @@ export async function importarLotes(ctx: Contexto, entrada: unknown): Promise<Re
     }
     for (let i = 0; i < nuevos.length; i += 500) await tx.insert(lotes).values(nuevos.slice(i, i + 500))
   })
+  return { ...reporte, aplicada: true }
+}
+
+export interface CambioLoteCsv {
+  loteId: number
+  desarrollo: string
+  clave: string
+  campos: { campo: string; antes: string | number | null; despues: string | number | null }[]
+}
+
+export interface ReporteActualizacionCsv {
+  filas: number
+  errores: { fila: number; mensajes: string[] }[]
+  cambios: CambioLoteCsv[]
+  sinCambios: number
+  aplicada: boolean
+}
+
+const EntradaActualizarCsv = z.strictObject({
+  csv: z.string().min(1).max(LIMITE_BYTES_CSV),
+  aplicar: z.boolean(),
+  motivo: opcional(texto(240)),
+})
+
+/**
+ * Actualización masiva controlada de lotes EXISTENTES vía CSV (todo o nada).
+ * Solo modifica lotes en estado `disponible` o `no_disponible` sin venta vigente/liquidada;
+ * rechaza cualquier fila cuyo lote esté `apartado`, `vendido` o `bloqueado`.
+ */
+export async function actualizarLotesCsv(ctx: Contexto, entrada: unknown): Promise<ReporteActualizacionCsv> {
+  const datos = EntradaActualizarCsv.parse(entrada)
+  autorizar(ctx.actor, 'importar_lotes')
+  autorizar(ctx.actor, 'editar_lotes')
+  if (datos.aplicar && (!datos.motivo || datos.motivo.length < 5)) {
+    throw new ErrorDeNegocio('motivo_requerido', 'Captura un motivo de al menos 5 caracteres para aplicar cambios masivos.')
+  }
+
+  const tabla = leerCsv(datos.csv, { maxFilas: MAX_FILAS_IMPORTACION, maxColumnas: 40 })
+  const [encabezado, ...cuerpo] = tabla
+  if (!encabezado || cuerpo.length === 0) throw new ErrorDeNegocio('csv_vacio', 'El archivo no tiene filas de datos.')
+
+  const columnas = encabezado.map((h) => {
+    const n = h.trim().toLowerCase()
+    return (ALIAS[n] ?? n) as Columna
+  })
+  const conocidas = new Set<string>(COLUMNAS_IMPORTACION.map((c) => c.nombre))
+  const faltantes = COLUMNAS_IMPORTACION.filter((c) => c.requerida && !columnas.includes(c.nombre)).map((c) => c.nombre)
+  if (faltantes.length > 0) throw new ErrorDeNegocio('csv_columnas', `Faltan columnas obligatorias: ${faltantes.join(', ')}.`)
+  const repetidas = columnas.filter((c, i) => conocidas.has(c) && columnas.indexOf(c) !== i)
+  if (repetidas.length > 0) throw new ErrorDeNegocio('csv_columnas', `Hay columnas repetidas: ${[...new Set(repetidas)].join(', ')}.`)
+
+  const errores = new Map<number, string[]>()
+  const anotar = (fila: number, mensaje: string) => errores.set(fila, [...(errores.get(fila) ?? []), mensaje])
+
+  const validas: { fila: number; datos: FilaValida; clave: string }[] = []
+  cuerpo.forEach((celdas, i) => {
+    const numeroFila = i + 2
+    const crudo: Record<string, string> = { estatus: '' }
+    columnas.forEach((col, j) => {
+      if (conocidas.has(col)) crudo[col] = celdas[j] ?? ''
+    })
+    const r = Fila.safeParse(crudo)
+    if (!r.success) {
+      for (const p of r.error.issues) anotar(numeroFila, `${NOMBRE_COLUMNA[String(p.path[0])] ?? String(p.path[0])}: ${p.message}`)
+      return
+    }
+    validas.push({ fila: numeroFila, datos: r.data, clave: r.data.clavelote ?? claveDeLote({ coto: r.data.coto, manzana: r.data.manzana, numero: r.data.nolote }) })
+  })
+
+  const clavesDes = [...new Set(validas.map((v) => v.datos.clavedesarrollo))]
+  const encontrados = clavesDes.length
+    ? await ctx.db.select({ id: desarrollos.id, clave: desarrollos.clave, nombre: desarrollos.nombre, mapa: desarrollos.mapa }).from(desarrollos).where(inArray(desarrollos.clave, clavesDes))
+    : []
+  const porClaveDes = new Map(encontrados.map((d) => [d.clave, d]))
+
+  const existentes = encontrados.length
+    ? await ctx.db.select().from(lotes).where(inArray(lotes.desarrolloId, encontrados.map((d) => d.id)))
+    : []
+  const lotePorLlave = new Map(existentes.map((l) => [`${l.desarrolloId}|${l.clave.toLowerCase()}`, l]))
+  const ventasActivas = existentes.length
+    ? await ctx.db
+        .select({ loteId: ventas.loteId })
+        .from(ventas)
+        .where(and(inArray(ventas.loteId, existentes.map((l) => l.id)), inArray(ventas.estado, ['apartada', 'en_enganche', 'activa', 'liquidada'])))
+    : []
+  const lotesConVenta = new Set(ventasActivas.map((v) => v.loteId))
+
+  const figurasAsignadas = new Map<string, number>()
+  for (const l of existentes) {
+    if (l.mapaPathId) figurasAsignadas.set(`${l.desarrolloId}|${l.mapaPathId}`, l.id)
+  }
+
+  const filasVistas = new Map<string, number>()
+  const actualizaciones: {
+    actual: typeof lotes.$inferSelect
+    desarrolloNombre: string
+    fila: FilaValida
+    precioNuevoCentavos: number
+    superficieNueva: string
+    camposDiff: CambioLoteCsv['campos']
+  }[] = []
+
+  const tieneCol = (c: Columna) => columnas.includes(c)
+
+  for (const v of validas) {
+    const d = porClaveDes.get(v.datos.clavedesarrollo)
+    if (!d) {
+      anotar(v.fila, `Desarrollo: no existe la clave "${v.datos.clavedesarrollo}".`)
+      continue
+    }
+    const llave = `${d.id}|${v.clave.toLowerCase()}`
+    const previa = filasVistas.get(llave)
+    if (previa !== undefined) {
+      anotar(v.fila, `El lote "${v.clave}" está repetido en el archivo (fila ${previa}).`)
+      continue
+    }
+    filasVistas.set(llave, v.fila)
+
+    const actual = lotePorLlave.get(llave)
+    if (!actual) {
+      anotar(v.fila, `El lote "${v.clave}" no existe en ${d.nombre} (usa "Crear lotes nuevos" para darlo de alta).`)
+      continue
+    }
+    if (actual.estado !== 'disponible' && actual.estado !== 'no_disponible') {
+      anotar(v.fila, `El lote "${v.clave}" está en estado "${actual.estado}" y no puede modificarse masivamente.`)
+      continue
+    }
+    if (lotesConVenta.has(actual.id)) {
+      anotar(v.fila, `El lote "${v.clave}" tiene una venta vigente o liquidada y está protegido.`)
+      continue
+    }
+
+    if (tieneCol('figuramapa') && v.datos.figuramapa) {
+      if (d.mapa && !d.mapa.figuras.some((fig) => fig.id === v.datos.figuramapa)) {
+        anotar(v.fila, `El mapa de ${d.nombre} no tiene una figura "${v.datos.figuramapa}".`)
+        continue
+      }
+      const duenoFig = figurasAsignadas.get(`${d.id}|${v.datos.figuramapa}`)
+      if (duenoFig !== undefined && duenoFig !== actual.id) {
+        anotar(v.fila, `La figura "${v.datos.figuramapa}" ya está ligada a otro lote.`)
+        continue
+      }
+      figurasAsignadas.set(`${d.id}|${v.datos.figuramapa}`, actual.id)
+    }
+
+    const superficieNueva = centesimasASuperficie(v.datos.superficie)
+    const precioNuevoCentavos = calcularPrecioLote(v.datos.superficie, v.datos.preciopormt2)
+    const camposDiff: CambioLoteCsv['campos'] = []
+    if (actual.superficieM2 !== superficieNueva) camposDiff.push({ campo: 'superficieM2', antes: actual.superficieM2, despues: superficieNueva })
+    if (actual.precioM2Centavos !== v.datos.preciopormt2) camposDiff.push({ campo: 'precioM2Centavos', antes: actual.precioM2Centavos, despues: v.datos.preciopormt2 })
+    if (actual.precioCentavos !== precioNuevoCentavos) camposDiff.push({ campo: 'precioCentavos', antes: actual.precioCentavos, despues: precioNuevoCentavos })
+    if (tieneCol('estatus') && actual.estado !== v.datos.estatus) camposDiff.push({ campo: 'estado', antes: actual.estado, despues: v.datos.estatus })
+    if (tieneCol('tipolote') && v.datos.tipolote && actual.tipo !== v.datos.tipolote) camposDiff.push({ campo: 'tipo', antes: actual.tipo, despues: v.datos.tipolote })
+    if (tieneCol('figuramapa') && actual.mapaPathId !== v.datos.figuramapa) camposDiff.push({ campo: 'mapaPathId', antes: actual.mapaPathId, despues: v.datos.figuramapa })
+    if (tieneCol('comentarios') && actual.comentariosInternos !== v.datos.comentarios) camposDiff.push({ campo: 'comentariosInternos', antes: actual.comentariosInternos, despues: v.datos.comentarios })
+
+    actualizaciones.push({
+      actual,
+      desarrolloNombre: d.nombre,
+      fila: v.datos,
+      precioNuevoCentavos,
+      superficieNueva,
+      camposDiff,
+    })
+  }
+
+  const conCambio = actualizaciones.filter((a) => a.camposDiff.length > 0)
+  const reporte: ReporteActualizacionCsv = {
+    filas: cuerpo.length,
+    errores: [...errores.entries()].sort(([a], [b]) => a - b).map(([fila, mensajes]) => ({ fila, mensajes })),
+    cambios: conCambio.map((a) => ({
+      loteId: a.actual.id,
+      desarrollo: a.desarrolloNombre,
+      clave: a.actual.clave,
+      campos: a.camposDiff,
+    })),
+    sinCambios: actualizaciones.length - conCambio.length,
+    aplicada: false,
+  }
+  if (reporte.errores.length > 0 || !datos.aplicar || conCambio.length === 0) return reporte
+
+  await enTransaccion(ctx, async (tx) => {
+    const propietarioDe = new Map<string, number | null>()
+    for (const item of conCambio) {
+      const [bloqueado] = await tx.select().from(lotes).where(eq(lotes.id, item.actual.id)).for('update')
+      if (!bloqueado || (bloqueado.estado !== 'disponible' && bloqueado.estado !== 'no_disponible')) {
+        throw new ErrorDeNegocio('lote_cambio_estado', `El lote "${item.actual.clave}" cambió de estado durante la actualización.`)
+      }
+      const f = item.fila
+      const patch: Partial<typeof lotes.$inferInsert> = {
+        superficieM2: item.superficieNueva,
+        precioM2Centavos: f.preciopormt2,
+        precioCentavos: item.precioNuevoCentavos,
+        updatedAt: ctx.ahora,
+      }
+      if (tieneCol('estatus')) patch.estado = f.estatus
+      if (tieneCol('tipolote') && f.tipolote) patch.tipo = f.tipolote
+      if (tieneCol('figuramapa')) patch.mapaPathId = f.figuramapa
+      if (tieneCol('comentarios')) patch.comentariosInternos = f.comentarios
+      if (tieneCol('duenio')) {
+        const llaveDuenio = f.duenio?.toLowerCase() ?? ''
+        if (!propietarioDe.has(llaveDuenio)) propietarioDe.set(llaveDuenio, await propietarioPorNombre(tx, f.duenio))
+        patch.propietarioId = propietarioDe.get(llaveDuenio)!
+      }
+      await tx.update(lotes).set(patch).where(eq(lotes.id, item.actual.id))
+    }
+
+    await registrarBitacora(tx, ctx, {
+      accion: 'lotes_actualizados_csv',
+      tabla: 'lotes',
+      detalle: {
+        motivo: datos.motivo,
+        actualizados: conCambio.length,
+        sinCambios: reporte.sinCambios,
+      },
+    })
+  })
+
   return { ...reporte, aplicada: true }
 }

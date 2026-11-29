@@ -318,11 +318,7 @@ async function cargarSaldosPendientesPorLote(
     const engancheVencido =
       cuenta.venta.estado === 'en_enganche' && Boolean(cuenta.venta.engancheVenceFecha) && cuenta.venta.engancheVenceFecha! < hoy
     const cuotasVencidas = cuenta.saldos.some((s) => s.estaVencida && s.pendienteTotalCentavos > 0)
-    const pendiente =
-      cuenta.resumen.saldoTotalRestanteCentavos > 0 ||
-      cuenta.venta.precioCentavos > cuenta.resumen.totalPagadoVigenteCentavos ||
-      apartadoVencido ||
-      engancheVencido
+    const pendiente = cuenta.resumen.saldoTotalOperacionCentavos > 0 || apartadoVencido || engancheVencido
 
     if (!pendiente) continue
     const motivo: MotivoSaldoPendiente = apartadoVencido
@@ -500,4 +496,248 @@ export async function listarLotesGlobal(ctx: Contexto, filtro?: unknown): Promis
     .slice(0, 150)
 
   return { lotes: normalizados, totalMostrados: normalizados.length }
+}
+
+const EntradaAjustePreciosMasivo = z.strictObject({
+  desarrolloId: id,
+  manzana: opcional(texto(30)),
+  tipo: opcional(texto(60)),
+  modo: z.enum(['porcentaje', 'monto_m2']),
+  /** Para `porcentaje`: p.ej. "5" o "-2.5" (-50% a +200%). Para `monto_m2`: precio objetivo por m² en pesos (p.ej. "2,800.00"). */
+  valor: z.string().trim().min(1, 'Captura el valor del ajuste.').max(20),
+  motivo: opcional(texto(240)),
+  soloVistaPrevia: z.boolean().default(true),
+})
+
+export interface LoteAjustePrecioPreview {
+  loteId: number
+  clave: string
+  manzana: string
+  superficieM2: string
+  precioM2AntesCentavos: number
+  precioM2DespuesCentavos: number
+  precioAntesCentavos: number
+  precioDespuesCentavos: number
+}
+
+export interface ResultadoAjustePreciosMasivo {
+  desarrolloId: number
+  lotesAfectados: LoteAjustePrecioPreview[]
+  omitidosPorEstado: number
+  aplicada: boolean
+}
+
+/**
+ * Ajusta el precio por m² (por porcentaje o monto fijo por m²) únicamente en lotes
+ * `disponible` sin venta vigente/liquidada, con vista previa obligatoria y motivo auditado.
+ */
+export async function ajustarPreciosLotesMasivo(ctx: Contexto, entrada: unknown): Promise<ResultadoAjustePreciosMasivo> {
+  const datos = EntradaAjustePreciosMasivo.parse(entrada)
+  autorizar(ctx.actor, 'editar_lotes')
+  if (!datos.soloVistaPrevia && (!datos.motivo || datos.motivo.length < 5)) {
+    throw new ErrorDeNegocio('motivo_requerido', 'Captura un motivo de al menos 5 caracteres para aplicar el ajuste masivo.')
+  }
+
+  let porcentajeBps = 0
+  let montoM2ObjetivoCentavos = 0
+  if (datos.modo === 'porcentaje') {
+    const pct = Number(datos.valor.replace(',', '.'))
+    if (!Number.isFinite(pct) || pct < -50 || pct > 200 || pct === 0) {
+      throw new ErrorDeNegocio('porcentaje_invalido', 'El porcentaje debe estar entre -50% y +200% y ser distinto de 0.')
+    }
+    porcentajeBps = Math.round(pct * 100)
+  } else {
+    montoM2ObjetivoCentavos = pesos.parse(datos.valor)
+    if (montoM2ObjetivoCentavos <= 0) {
+      throw new ErrorDeNegocio('precio_invalido', 'El nuevo precio por m² debe ser mayor que cero.')
+    }
+  }
+
+  const todosLotes = await ctx.db
+    .select()
+    .from(lotes)
+    .where(
+      and(
+        eq(lotes.desarrolloId, datos.desarrolloId),
+        datos.manzana ? eq(lotes.manzana, datos.manzana) : undefined,
+        datos.tipo ? eq(lotes.tipo, datos.tipo) : undefined,
+      ),
+    )
+    .orderBy(asc(sql`length(${lotes.manzana})`), asc(lotes.manzana), asc(sql`length(${lotes.numero})`), asc(lotes.numero))
+
+  const ventasActivas = todosLotes.length
+    ? await ctx.db
+        .select({ loteId: ventas.loteId })
+        .from(ventas)
+        .where(and(inArray(ventas.loteId, todosLotes.map((l) => l.id)), inArray(ventas.estado, ['apartada', 'en_enganche', 'activa', 'liquidada'])))
+    : []
+  const conVenta = new Set(ventasActivas.map((v) => v.loteId))
+
+  const elegibles = todosLotes.filter((l) => l.estado === 'disponible' && !conVenta.has(l.id))
+  const omitidosPorEstado = todosLotes.length - elegibles.length
+
+  const lotesAfectados: LoteAjustePrecioPreview[] = elegibles.map((l) => {
+    const supCentesimas = superficie.parse(l.superficieM2)
+    const precioM2Despues =
+      datos.modo === 'porcentaje'
+        ? Math.max(100, Math.round((l.precioM2Centavos * (10_000 + porcentajeBps)) / 10_000))
+        : montoM2ObjetivoCentavos
+    const precioDespues = calcularPrecioLote(supCentesimas, precioM2Despues)
+    return {
+      loteId: l.id,
+      clave: l.clave,
+      manzana: l.manzana,
+      superficieM2: l.superficieM2,
+      precioM2AntesCentavos: l.precioM2Centavos,
+      precioM2DespuesCentavos: precioM2Despues,
+      precioAntesCentavos: l.precioCentavos,
+      precioDespuesCentavos: precioDespues,
+    }
+  })
+
+  if (datos.soloVistaPrevia || lotesAfectados.length === 0) {
+    return { desarrolloId: datos.desarrolloId, lotesAfectados, omitidosPorEstado, aplicada: false }
+  }
+
+  await enTransaccion(ctx, async (tx) => {
+    for (const item of lotesAfectados) {
+      const actual = await bloquearLoteParaEscribir(tx, item.loteId)
+      if (actual.estado !== 'disponible') {
+        throw new ErrorDeNegocio('lote_cambio_estado', `El lote "${actual.clave}" ya no está disponible.`)
+      }
+      await tx
+        .update(lotes)
+        .set({
+          precioM2Centavos: item.precioM2DespuesCentavos,
+          precioCentavos: item.precioDespuesCentavos,
+          updatedAt: ctx.ahora,
+        })
+        .where(eq(lotes.id, item.loteId))
+    }
+
+    await registrarBitacora(tx, ctx, {
+      accion: 'ajuste_precios_masivo',
+      tabla: 'desarrollos',
+      registroId: String(datos.desarrolloId),
+      detalle: {
+        modo: datos.modo,
+        valor: datos.valor,
+        manzana: datos.manzana,
+        tipo: datos.tipo,
+        motivo: datos.motivo,
+        lotesActualizados: lotesAfectados.length,
+        omitidosPorEstado,
+      },
+    })
+  })
+
+  return { desarrolloId: datos.desarrolloId, lotesAfectados, omitidosPorEstado, aplicada: true }
+}
+
+function normalizarTokenMapa(valor: string): string {
+  return valor
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:f_?lote_|lote[_-]?|f_|path[_-]?)/i, '')
+    .replace(/[^a-z0-9]/g, '')
+}
+
+const EntradaAutoVincular = z.strictObject({
+  desarrolloId: id,
+  soloVistaPrevia: z.boolean().default(true),
+})
+
+export interface EmparejamientoFiguraMapa {
+  loteId: number
+  loteClave: string
+  figuraId: string
+}
+
+export interface ResultadoAutoVincularMapa {
+  desarrolloId: number
+  emparejamientos: EmparejamientoFiguraMapa[]
+  sinEmparejarLotes: number
+  sinEmparejarFiguras: number
+  aplicada: boolean
+}
+
+/**
+ * Empareja automáticamente figuras SVG no asignadas con lotes sin figura cuando existe
+ * una coincidencia inequívoca (1 a 1) por clave o manzana+número normalizados.
+ */
+export async function autoVincularFigurasMapa(ctx: Contexto, entrada: unknown): Promise<ResultadoAutoVincularMapa> {
+  const datos = EntradaAutoVincular.parse(entrada)
+  autorizar(ctx.actor, 'editar_lotes')
+
+  const [des] = await ctx.db.select({ id: desarrollos.id, mapa: desarrollos.mapa }).from(desarrollos).where(eq(desarrollos.id, datos.desarrolloId))
+  if (!des) throw new ErrorDeNegocio('desarrollo_no_encontrado', 'El desarrollo no existe.')
+  if (!des.mapa || des.mapa.figuras.length === 0) {
+    throw new ErrorDeNegocio('mapa_requerido', 'Sube primero un plano SVG antes de auto-vincular figuras.')
+  }
+
+  const ls = await ctx.db
+    .select({ id: lotes.id, clave: lotes.clave, manzana: lotes.manzana, numero: lotes.numero, mapaPathId: lotes.mapaPathId })
+    .from(lotes)
+    .where(eq(lotes.desarrolloId, des.id))
+
+  const figurasUsadas = new Set(ls.map((l) => l.mapaPathId).filter((v): v is string => v !== null))
+  const figurasLibres = des.mapa.figuras.map((f) => f.id).filter((fid) => !figurasUsadas.has(fid))
+  const lotesLibres = ls.filter((l) => l.mapaPathId === null)
+
+  // Construir mapa inverso de tokens -> candidatos de figuras libres (descartando ambigüedades)
+  const figurasPorToken = new Map<string, string[]>()
+  for (const fid of figurasLibres) {
+    const tokens = new Set([fid.toLowerCase(), normalizarTokenMapa(fid)].filter(Boolean))
+    for (const t of tokens) {
+      figurasPorToken.set(t, [...(figurasPorToken.get(t) ?? []), fid])
+    }
+  }
+
+  const emparejamientos: EmparejamientoFiguraMapa[] = []
+  const figurasAsignadas = new Set<string>()
+
+  for (const l of lotesLibres) {
+    const candidatosClave = [
+      l.clave.toLowerCase(),
+      normalizarTokenMapa(l.clave),
+      normalizarTokenMapa(`${l.manzana}-${l.numero}`),
+      normalizarTokenMapa(`m${l.manzana}l${l.numero}`),
+    ].filter(Boolean)
+
+    let figuraElegida: string | null = null
+    for (const tok of candidatosClave) {
+      const matches = (figurasPorToken.get(tok) ?? []).filter((fid) => !figurasAsignadas.has(fid))
+      if (matches.length === 1) {
+        figuraElegida = matches[0]!
+        break
+      }
+    }
+    if (figuraElegida) {
+      figurasAsignadas.add(figuraElegida)
+      emparejamientos.push({ loteId: l.id, loteClave: l.clave, figuraId: figuraElegida })
+    }
+  }
+
+  const sinEmparejarLotes = lotesLibres.length - emparejamientos.length
+  const sinEmparejarFiguras = figurasLibres.length - emparejamientos.length
+
+  if (datos.soloVistaPrevia || emparejamientos.length === 0) {
+    return { desarrolloId: des.id, emparejamientos, sinEmparejarLotes, sinEmparejarFiguras, aplicada: false }
+  }
+
+  await conMensajesDeUnicidad(() =>
+    enTransaccion(ctx, async (tx) => {
+      for (const e of emparejamientos) {
+        await tx.update(lotes).set({ mapaPathId: e.figuraId, updatedAt: ctx.ahora }).where(eq(lotes.id, e.loteId))
+      }
+      await registrarBitacora(tx, ctx, {
+        accion: 'mapa_autovinculado',
+        tabla: 'desarrollos',
+        registroId: String(des.id),
+        detalle: { vinculados: emparejamientos.length, sinEmparejarLotes, sinEmparejarFiguras },
+      })
+    }),
+  )
+
+  return { desarrolloId: des.id, emparejamientos, sinEmparejarLotes, sinEmparejarFiguras, aplicada: true }
 }

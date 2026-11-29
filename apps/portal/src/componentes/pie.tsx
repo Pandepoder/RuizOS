@@ -1,7 +1,16 @@
+import type { ConfiguracionPublica } from '@ruiz/operaciones'
 import { IconoEscudo, IconoSoporte, IconoUbicacion, LogotipoRuiz } from '@ruiz/ui'
 import Link from 'next/link'
 
-export function PiePortal() {
+export function PiePortal({ config }: { config?: ConfiguracionPublica }) {
+  const domicilio = config?.contacto.domicilio ?? 'Calle Paseo Loma Norte #7806, Col. Loma Dorada, Tonalá, Jalisco.'
+  const telefono = config?.contacto.telefonoPrincipal ?? '33 3502 1654'
+  const nombreComercial = config?.identidad.nombreComercial ?? 'Ruiz Inmobiliaria'
+  const razonSocial = config?.identidad.razonSocial ?? 'OTRU ASOCIADOS S.A. DE C.V.'
+  const descripcion =
+    config?.identidad.descripcionCorta ??
+    'Desarrollos residenciales con disponibilidad en vivo, pagos digitales verificados por pasarela y estado de cuenta transparente al centavo.'
+
   return (
     <>
       <footer className="border-t border-oscuro-suave bg-oscuro text-sobre-marca">
@@ -13,11 +22,11 @@ export function PiePortal() {
               <div className="space-y-2.5 text-xs text-sobre-marca/90">
                 <p className="flex items-start gap-2 leading-relaxed">
                   <IconoUbicacion className="mt-0.5 size-4 shrink-0 text-acento" />
-                  <span>Calle Paseo Loma Norte #7806, Col. Loma Dorada, Tonalá, Jalisco.</span>
+                  <span>{domicilio}</span>
                 </p>
                 <p className="flex items-center gap-2">
                   <IconoSoporte className="size-4 shrink-0 text-acento" />
-                  <span className="cifra">Tel. 33 3502 1654</span>
+                  <span className="cifra">Tel. {telefono}</span>
                 </p>
               </div>
               <p className="text-[11px] leading-relaxed text-sobre-marca/65">
@@ -28,15 +37,13 @@ export function PiePortal() {
             {/* Columna 2: Marca y enlaces de exploración */}
             <div className="space-y-4">
               <LogotipoRuiz subtitulo="Patrimonio en tierra" claro />
-              <p className="max-w-xs text-xs leading-relaxed text-sobre-marca/80">
-                Desarrollos residenciales con disponibilidad en vivo, pagos digitales verificados por pasarela y estado de cuenta transparente al centavo.
-              </p>
+              <p className="max-w-xs text-xs leading-relaxed text-sobre-marca/80">{descripcion}</p>
               <nav aria-label="Navegación pie de página" className="grid gap-2 text-xs text-sobre-marca/85">
                 <Link href="/desarrollos" className="transition-colors hover:text-acento">
                   Desarrollos y mapas
                 </Link>
                 <Link href="/nosotros" className="transition-colors hover:text-acento">
-                  Conoce Ruiz Inmobiliaria
+                  Conoce {nombreComercial}
                 </Link>
                 <Link href="/financiamiento" className="transition-colors hover:text-acento">
                   Financiamiento y simulador
@@ -85,7 +92,9 @@ export function PiePortal() {
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-sobre-marca/15 pt-6 text-[11px] text-sobre-marca/65">
-            <span>© 2026 OTRU ASOCIADOS S.A. DE C.V. · Ruiz Inmobiliaria</span>
+            <span>
+              © 2026 {razonSocial} · {nombreComercial}
+            </span>
             <span>LFPDPPP · Cuentas y pagos auditables al centavo</span>
           </div>
         </div>

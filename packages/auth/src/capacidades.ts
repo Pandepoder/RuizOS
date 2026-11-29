@@ -56,8 +56,11 @@ const MATRIZ = {
   gestionar_arco:              [T, N, N, N, N, N, N],
   exportar_datos:              [T, T, N, N, N, N, N],
   importar_lotes:              [T, N, N, N, N, N, T],
-  atender_soporte:             [T, T, T, N, T, T, T],
-  gestionar_cotizaciones:      [T, T, T, P, T, N, T],
+  atender_soporte:               [T, T, T, N, T, T, T],
+  gestionar_cotizaciones:        [T, T, T, P, T, N, T],
+  gestionar_configuracion_sistema: [T, N, N, N, N, N, N],
+  gestionar_contenido_portal:    [T, N, N, N, N, N, T],
+  ver_auditoria_catalogo:        [T, T, N, N, N, N, T],
 } as const satisfies Record<string, readonly [Alcance, Alcance, Alcance, Alcance, Alcance, Alcance, Alcance]>
 
 export type Capacidad = keyof typeof MATRIZ
