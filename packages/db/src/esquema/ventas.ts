@@ -4,9 +4,9 @@
  * El índice parcial `ventas_un_lote_vigente` impide en base de datos vender un mismo lote dos veces.
  */
 import { sql } from 'drizzle-orm'
-import { bigint, check, date, index, integer, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, check, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { usuarios } from './auth'
-import { lotes } from './catalogo'
+import { lotes, type PoliticaFinancieraSnapshot } from './catalogo'
 import { clientes } from './personas'
 
 const id = () => bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity()
@@ -61,6 +61,8 @@ export const ventas = pgTable(
     plazoMesesPropuesto: integer('plazo_meses_propuesto'),
     formalizadaAt: momento('formalizada_at'),
     formalizadaPor: usuario('formalizada_por'),
+    /** Copia inmutable de la política comercial/financiera vigente al formalizar la venta. */
+    politicaSnapshot: jsonb('politica_snapshot').$type<PoliticaFinancieraSnapshot>(),
 
     // Las ventas no se borran: se cancelan con motivo (A-09).
     canceladaAt: momento('cancelada_at'),

@@ -1,16 +1,17 @@
 import type { Metadata } from 'next'
-import { AVISO_PRIVACIDAD_ACTUAL, infra } from '@ruiz/operaciones'
+import { infra, obtenerAvisoPrivacidadVigente } from '@ruiz/operaciones'
 import { EncabezadoSeccion, SelloSeguridad, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
   title: 'Aviso de Privacidad Integral',
-  description: 'Aviso de Privacidad Integral LFPDPPP de OTRU ASOCIADOS S.A. DE C.V. (Ruiz Inmobiliaria).',
+  description: 'Aviso de Privacidad Integral LFPDPPP.',
 }
 
-export default function PaginaAvisoPrivacidad() {
-  const a = AVISO_PRIVACIDAD_ACTUAL
-  const versionVigente = infra().env.AVISO_PRIVACIDAD_VERSION
+export default async function PaginaAvisoPrivacidad() {
+  const { db, env } = infra()
+  const a = await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)
+  const versionVigente = a.version
   return (
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-10">
       <EncabezadoSeccion

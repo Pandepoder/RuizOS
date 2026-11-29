@@ -13,6 +13,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { celdaCsv } from '../catalogo/csv'
 import { id, opcional, texto } from '../catalogo/esquemas'
+import { obtenerConfiguracionCompletaDb, renderizarPlantillaTexto } from '../configuracion/sistema'
 import { type Contexto, idDelActor, normalizarIp } from '../contexto'
 import type { ServicioCorreo } from '../infra/correo'
 import { exigirDentroDeLimite } from '../infra/limites'
@@ -81,18 +82,16 @@ export async function crearInvitacionPortal(
     return { invitacionId: inv!.id, email: cliente.email, nombre: cliente.nombre, urlInvitacion, expiraAt }
   })
 
+  const cfg = await obtenerConfiguracionCompletaDb(ctx.db)
+  const varsInv = {
+    cliente_nombre: resultado.nombre,
+    empresa_nombre: cfg.identidad.nombreComercial,
+    enlace_activacion: resultado.urlInvitacion,
+  }
   await correo.enviar({
     para: resultado.email,
-    asunto: 'Invitación al Portal de Clientes · Ruiz Inmobiliaria',
-    texto: [
-      `Hola ${resultado.nombre},`,
-      '',
-      'Tu acceso al Portal de Clientes de Ruiz Inmobiliaria está listo.',
-      'Abre el siguiente enlace de un solo uso (vigente por 72 horas) para crear tu contraseña:',
-      resultado.urlInvitacion,
-      '',
-      'Si no esperabas este correo, ignóralo.',
-    ].join('\n'),
+    asunto: renderizarPlantillaTexto(cfg.correos.asuntoInvitacionPortal, varsInv),
+    texto: `${renderizarPlantillaTexto(cfg.correos.cuerpoInvitacionPortal, varsInv)}\n\nEnlace de un solo uso (vigente por 72 horas): ${resultado.urlInvitacion}\n\nSi no esperabas este correo, ignóralo.`,
   })
 
   return { invitacionId: resultado.invitacionId, urlInvitacion: resultado.urlInvitacion, expiraAt: resultado.expiraAt }

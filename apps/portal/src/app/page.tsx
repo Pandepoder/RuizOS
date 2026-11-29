@@ -1,5 +1,11 @@
 import type { Metadata } from 'next'
-import { infra, listarDesarrollosPublicos } from '@ruiz/operaciones'
+import {
+  infra,
+  listarBloquesPublicos,
+  listarDesarrollosPublicos,
+  listarNoticiasPublicas,
+  obtenerConfiguracionPublica,
+} from '@ruiz/operaciones'
 
 export const metadata: Metadata = {
   title: 'Terrenos y desarrollos patrimoniales en Jalisco',
@@ -26,6 +32,7 @@ import { HeroBuscadorTya } from '@/componentes/hero-buscador-tya'
 import { SimuladorFinanciamiento } from '@/componentes/simulador-financiamiento'
 import {
   BANNERS_PROMOCIONALES,
+  type BannerPromocional,
   NOTICIAS_RUIZ,
   TIPOLOGIAS_TYA,
   editorialDeDesarrollo,
@@ -75,12 +82,51 @@ const PREGUNTAS_FRECUENTES = [
 ] as const
 
 export default async function Inicio() {
-  const desarrollos = await listarDesarrollosPublicos(infra().db, new Date())
+  const { db } = infra()
+  const [desarrollos, cfg, noticiasDb, bloquesBanners, bloquesFaqs] = await Promise.all([
+    listarDesarrollosPublicos(db, new Date()),
+    obtenerConfiguracionPublica(db),
+    listarNoticiasPublicas(db),
+    listarBloquesPublicos(db, 'banner'),
+    listarBloquesPublicos(db, 'faq'),
+  ])
   const totalDisponibles = desarrollos.reduce((acc, d) => acc + d.lotesDisponibles, 0)
   const galerias = desarrollos.map((d) => editorialDeDesarrollo(d).galeria)
   const ubicaciones = [...new Set(desarrollos.map((d) => d.ubicacion).filter((u): u is string => Boolean(u)))]
   const tipos = [...new Set(desarrollos.map((d) => d.tipo ?? 'Desarrollo residencial'))]
-  const noticiasDestacadas = NOTICIAS_RUIZ.slice(0, 3)
+
+  const noticiasDestacadas =
+    noticiasDb.length > 0
+      ? noticiasDb.slice(0, 3).map((n) => ({
+          id: n.slug,
+          medio: n.medio,
+          fecha: n.fechaPublicacion,
+          titulo: n.titulo,
+          resumen: n.resumen,
+          imagen: n.imagenUrl ?? '/imagenes/noticia-urbanismo-jalisco.jpg',
+        }))
+      : NOTICIAS_RUIZ.slice(0, 3)
+
+  const bannersActivos: BannerPromocional[] =
+    bloquesBanners.length > 0
+      ? bloquesBanners.map((b) => ({
+          id: b.clave,
+          eyebrow: String(b.datos.etiqueta ?? 'PROMOCIÓN'),
+          titulo: String(b.datos.titulo ?? ''),
+          subtitulo: String(b.datos.detalle ?? ''),
+          ctaTexto: String(b.datos.ctaTexto ?? 'Explorar'),
+          ctaHref: String(b.datos.ctaHref ?? '/desarrollos'),
+          imagen: b.imagenUrl ?? '/imagenes/banner-inversion-patrimonio.jpg',
+        }))
+      : BANNERS_PROMOCIONALES
+
+  const faqsActivas =
+    bloquesFaqs.length > 0
+      ? bloquesFaqs.map((b) => ({
+          pregunta: String(b.datos.pregunta ?? ''),
+          respuesta: String(b.datos.respuesta ?? ''),
+        }))
+      : PREGUNTAS_FRECUENTES
 
   return (
     <main id="inicio">
@@ -103,7 +149,7 @@ export default async function Inicio() {
 
             <div className="animar-entrada escalon-2 lg:text-right">
               <h1 className="sombra-texto-hero text-3xl font-bold tracking-tight text-sobre-marca uppercase sm:text-4xl lg:text-[3rem] lg:leading-[1.08]">
-                En Ruiz Inmobiliaria creamos comunidades planeadas que conectan vidas y certeza jurídica.
+                {cfg.portada.tituloHero}
               </h1>
             </div>
           </div>
@@ -389,11 +435,11 @@ export default async function Inicio() {
                 <p className="text-xs font-bold tracking-widest text-acento uppercase">Atención directa en Jalisco</p>
                 <p className="flex items-start gap-2 text-xs leading-relaxed text-sobre-marca/90">
                   <IconoUbicacion className="mt-0.5 size-4 shrink-0 text-acento" />
-                  <span>Calle Paseo Loma Norte #7806, Col. Loma Dorada, Tonalá, Jalisco.</span>
+                  <span>{cfg.contacto.domicilio}</span>
                 </p>
                 <p className="flex items-center gap-2 text-xs text-sobre-marca/90">
                   <IconoSoporte className="size-4 shrink-0 text-acento" />
-                  <span className="cifra">Teléfono directo: 33 3502 1654</span>
+                  <span className="cifra">Teléfono directo: {cfg.contacto.telefonoPrincipal}</span>
                 </p>
               </div>
             </aside>
@@ -402,6 +448,7 @@ export default async function Inicio() {
       </section>
 
       {/* 6. Banda gris claro #EEEEEE — Noticias y avances */}
+      {cfg.portada.mostrarNoticias ? (
       <section className="border-t border-borde bg-superficie-tenue py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -455,9 +502,10 @@ export default async function Inicio() {
           </div>
         </div>
       </section>
+      ) : null}
 
       {/* 7. Carrusel de Banners Promocionales Full-Width estilo .slider-promociones.green-nav */}
-      <CarruselPromocionesTya banners={BANNERS_PROMOCIONALES} />
+      {cfg.portada.mostrarBanners ? <CarruselPromocionesTya banners={bannersActivos} /> : null}
 
       {/* 8. Banda blanca #FFFFFF — Simulador financiero + Preguntas frecuentes */}
       <section id="calculadora" className="scroll-mt-20 bg-fondo py-16">
@@ -475,7 +523,7 @@ export default async function Inicio() {
               </p>
 
               <div className="mt-6 border-t border-texto">
-                {PREGUNTAS_FRECUENTES.map((item) => (
+                {faqsActivas.map((item) => (
                   <details key={item.pregunta} className="group border-b border-texto py-4">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-texto">
                       <span>{item.pregunta}</span>

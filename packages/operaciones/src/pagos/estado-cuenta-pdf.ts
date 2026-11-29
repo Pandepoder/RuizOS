@@ -7,6 +7,7 @@
 import { ErrorDePermiso, autorizar } from '@ruiz/auth'
 import { hoyMx } from '@ruiz/dominio'
 import { id } from '../catalogo/esquemas'
+import { obtenerConfiguracionPublica } from '../configuracion/sistema'
 import type { Contexto } from '../contexto'
 import { exigirDentroDeLimite } from '../infra/limites'
 import { generarPdfEstadoCuenta } from '../infra/pdf/estado-cuenta'
@@ -45,15 +46,19 @@ export async function generarEstadoCuentaVentaPdf(ctx: Contexto, entrada: unknow
     autorizar(ctx.actor, 'ver_estado_cuenta', { propietarioUsuarioId: cuenta.venta.vendedorUsuarioId })
   }
 
+  const clienteIdActor = ctx.actor.tipo === 'cliente' ? ctx.actor.clienteId : null
+  const pagosVisibles = clienteIdActor !== null ? cuenta.pagos.filter((p) => p.clienteId === clienteIdActor) : cuenta.pagos
+
   const selloDigital = calcularSelloComprobante({
     tipo: 'estado_cuenta',
     folioId: cuenta.venta.id,
     referenciaId: cuenta.venta.loteId,
-    montoCentavos: cuenta.resumen.saldoTotalRestanteCentavos,
+    montoCentavos: cuenta.resumen.saldoTotalOperacionCentavos,
     fechaISO: cuenta.fechaCalculo,
     estado: cuenta.venta.estado,
   })
 
+  const cfg = await obtenerConfiguracionPublica(ctx.db)
   const pdf = await generarPdfEstadoCuenta({
     ventaId: cuenta.venta.id,
     estadoVentaEtiqueta: ETIQUETA_ESTADO_VENTA[cuenta.venta.estado] ?? cuenta.venta.estado,
@@ -68,10 +73,11 @@ export async function generarEstadoCuentaVentaPdf(ctx: Contexto, entrada: unknow
     precioCentavos: cuenta.resumen.precioCentavos,
     totalPagadoCentavos: cuenta.resumen.totalPagadoVigenteCentavos,
     exigibleHoyCentavos: cuenta.resumen.saldoExigibleHoyCentavos,
-    saldoTotalRestanteCentavos: cuenta.resumen.saldoTotalRestanteCentavos,
+    saldoTotalRestanteCentavos: cuenta.resumen.saldoTotalOperacionCentavos,
+    saldoPendientePorFormalizarCentavos: cuenta.resumen.saldoPendientePorFormalizarCentavos,
     cuotasVencidas: cuenta.resumen.cuotasVencidas,
     saldos: cuenta.saldos,
-    pagos: cuenta.pagos.map((p) => ({
+    pagos: pagosVisibles.map((p) => ({
       id: p.id,
       fechaPago: p.fechaPago,
       formaPago: ETIQUETA_FORMA_PAGO[p.formaPago],
@@ -88,7 +94,8 @@ export async function generarEstadoCuentaVentaPdf(ctx: Contexto, entrada: unknow
         motivo: a.motivo,
         montoCentavos: a.montoCentavos,
       })),
-    contacto: { telefono: '33 3502 1654', email: 'ventas@ruizinmobiliaria.com' },
+    contacto: { telefono: cfg.contacto.telefonoPrincipal, email: cfg.contacto.correoVentas },
+    marca: { nombreComercial: cfg.identidad.nombreComercial, razonSocial: cfg.identidad.razonSocial },
     selloDigital,
     marcaCustodia: construirMarcaCustodiaPdf(ctx),
   })

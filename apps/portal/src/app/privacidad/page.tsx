@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { infra, listarSolicitudesArco, obtenerPreferenciaComercialPortal } from '@ruiz/operaciones'
+import { infra, listarSolicitudesArco, obtenerAvisoPrivacidadVigente, obtenerPreferenciaComercialPortal } from '@ruiz/operaciones'
 import { Alerta, AreaTexto, Campo, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { actualizarPreferenciaComercialAccion, crearSolicitudArcoPortalAccion } from '@/acciones/portal'
@@ -14,9 +14,14 @@ export const metadata: Metadata = {
 export default async function PaginaPrivacidadPortal() {
   const { actor } = await requerirCliente()
   const ctx = await contextoDe(actor)
-  const [solicitudes, preferencia] = await Promise.all([listarSolicitudesArco(ctx), obtenerPreferenciaComercialPortal(ctx)])
+  const { db, env } = infra()
+  const [solicitudes, preferencia, aviso] = await Promise.all([
+    listarSolicitudesArco(ctx),
+    obtenerPreferenciaComercialPortal(ctx),
+    obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION),
+  ])
   const atendidas = solicitudes.filter((s) => s.estado === 'atendida').length
-  const versionVigente = infra().env.AVISO_PRIVACIDAD_VERSION
+  const versionVigente = aviso.version
 
   return (
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-10">

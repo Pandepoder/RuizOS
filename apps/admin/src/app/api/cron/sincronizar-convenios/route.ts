@@ -5,10 +5,10 @@
  */
 
 import { responderCron } from '@/servidor/cron'
-import { sincronizarConvenios } from '@ruiz/operaciones'
+import { infra, sincronizarConvenios } from '@ruiz/operaciones'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(peticion: Request) {
-  return responderCron(peticion, 'sincronizar_convenios', (ctx) => sincronizarConvenios(ctx))
+  return responderCron(peticion, 'sincronizar_convenios', (ctx) => sincronizarConvenios(ctx, infra().quentli))
 }

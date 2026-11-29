@@ -50,6 +50,7 @@ export default defineConfig({
     { name: 'cobranza', testMatch: 'cobranza-posventa.spec.ts', dependencies: ['ventas'] },
     { name: 'portal', testMatch: 'portal-pagos.spec.ts', dependencies: ['cobranza'] },
     { name: 'cierre', testMatch: 'fases-cierre.spec.ts', dependencies: ['portal'] },
+    { name: 'personalizacion', testMatch: 'personalizacion-y-gobierno.spec.ts', dependencies: ['cierre'] },
   ],
   webServer: [
     servidor('admin', adminUrl, 3000),

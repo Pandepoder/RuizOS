@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { formatearMxn } from '@ruiz/dominio'
 import { obtenerResumenPortal } from '@ruiz/operaciones'
 import {
+  Alerta,
   BarraProgreso,
   IconoContrato,
   IconoEscudo,
@@ -14,6 +15,7 @@ import {
 } from '@ruiz/ui'
 import Link from 'next/link'
 import { contextoDe, requerirCliente } from '@/servidor/auth'
+import { autoConciliarCobrosPendientesPortal } from '@/servidor/verificacion-cobro'
 
 export const metadata: Metadata = {
   title: 'Resumen patrimonial',
@@ -30,7 +32,9 @@ const ETIQUETA_VENTA = {
 
 export default async function PaginaHomePortal() {
   const { actor, nombre } = await requerirCliente()
-  const resumen = await obtenerResumenPortal(await contextoDe(actor))
+  const ctx = await contextoDe(actor)
+  const aviso = await autoConciliarCobrosPendientesPortal(ctx)
+  const resumen = await obtenerResumenPortal(ctx)
 
   return (
     <main className="mx-auto grid max-w-6xl gap-7 px-4 py-10 sm:px-6">
@@ -45,6 +49,8 @@ export default async function PaginaHomePortal() {
         </div>
         <SelloSeguridad texto="Portal cifrado y verificado" className="border-sobre-marca/25 bg-oscuro-suave text-sobre-marca" />
       </div>
+
+      {aviso ? <Alerta tono={aviso.tono}>{aviso.mensaje}</Alerta> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tarjeta interactiva className="animar-entrada escalon-1">
@@ -86,7 +92,7 @@ export default async function PaginaHomePortal() {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {resumen.lotes.map((l) => {
-              const porcentajePagado = l.precioCentavos > 0 ? (l.resumen.totalPagadoVigenteCentavos * 100) / l.precioCentavos : 0
+              const porcentajePagado = l.precioCentavos > 0 ? (l.resumen.capitalCubiertoPrecioCentavos * 100) / l.precioCentavos : 0
               const contratoLote = resumen.contratos.find((c) => c.ventaId === l.ventaId)
               return (
                 <div key={l.ventaId} className="tarjeta-interactiva grid gap-3 rounded-control border border-borde bg-superficie-tenue/55 p-4">
@@ -106,8 +112,8 @@ export default async function PaginaHomePortal() {
                   </div>
                   <BarraProgreso
                     porcentaje={porcentajePagado}
-                    etiqueta="Avance cubierto"
-                    detalle={`${formatearMxn(l.resumen.totalPagadoVigenteCentavos)} de ${formatearMxn(l.precioCentavos)}`}
+                    etiqueta="Capital cubierto"
+                    detalle={`${formatearMxn(l.resumen.capitalCubiertoPrecioCentavos)} de ${formatearMxn(l.precioCentavos)}`}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borde pt-2 text-xs">
                     <div className="flex flex-wrap items-center gap-3">

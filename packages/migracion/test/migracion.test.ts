@@ -17,7 +17,7 @@ import {
 } from '../src'
 import { AHORA, LLAVE_PRUEBA_HMAC, LLAVE_PRUEBA_V1, cifrado, crearStaffDePrueba, usarBase } from '../../operaciones/test/apoyo'
 
-const { clientes, convenios, devoluciones, lotes, migracionIds, migracionIncidencias, pagos, ventas } = esquema
+const { aplicacionesPago, clientes, convenios, devoluciones, lotes, migracionIds, migracionIncidencias, pagos, ventas } = esquema
 const { db } = usarBase()
 
 function fuenteDePrueba(): FuenteSistemaViejo {
@@ -479,6 +479,16 @@ describe('migración del sistema anterior al esquema v2 (Fase 8)', () => {
     const inc2 = await ejecutarMigracion({ db, cifrado, ahora: AHORA, corridaId: 'mig-inc-2', responsableSistemaId: admin.usuarioId }, base)
     expect(inc2.validacion.cuadraAlCentavo).toBe(true)
     expect(await db.select().from(pagos)).toHaveLength(2)
+
+    // El pago tardío 499 (corridafinancieraid=null ligado por session_id) debe asignarse a una cuota real
+    // con capital disponible (cuota 301) para que efectivamente reduzca el saldo calculado.
+    const [pagoTardio] = await db.select().from(pagos).where(eq(pagos.referenciaExterna, 'cs_mig_sesion_200'))
+    expect(pagoTardio).toBeDefined()
+    const appsTardio = await db.select().from(aplicacionesPago).where(eq(aplicacionesPago.pagoId, pagoTardio!.id))
+    expect(appsTardio).toHaveLength(1)
+    expect(appsTardio[0]?.cuotaId).not.toBeNull()
+    expect(appsTardio[0]?.concepto).toBe('capital')
+    expect(appsTardio[0]?.montoCentavos).toBe(200_000)
   })
 
   it('parsea argumentos y protege NODE_ENV=production en CLI de migración', () => {

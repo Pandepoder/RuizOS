@@ -578,6 +578,16 @@ export async function ejecutarMigracion(
         cuotasExistentes.filter((c) => c.estado === 'vigente').map((c) => `${c.ventaId}:${c.tipo}:${c.numero}`),
       )
       const cuotaInfoPorId = new Map(cuotasExistentes.map((c) => [c.id, { ventaId: c.ventaId, tipo: c.tipo, montoCentavos: c.montoCentavos }]))
+      const cuotasVigentesPorVenta = new Map<
+        number,
+        { id: number; tipo: (typeof cuotas.$inferSelect)['tipo']; numero: number; montoCentavos: number }[]
+      >()
+      for (const ce of cuotasExistentes) {
+        if (ce.estado !== 'vigente') continue
+        const lista = cuotasVigentesPorVenta.get(ce.ventaId) ?? []
+        lista.push({ id: ce.id, tipo: ce.tipo, numero: ce.numero, montoCentavos: ce.montoCentavos })
+        cuotasVigentesPorVenta.set(ce.ventaId, lista)
+      }
       const corridaAVenta = new Map<number, { ventaNuevaId: number; cuotaNuevaId: number }>()
 
       for (const cf of fuente.corridas) {
@@ -618,6 +628,9 @@ export async function ejecutarMigracion(
           .returning({ id: cuotas.id })
         await setId('corridafinanciera', cf.corridafinancieraid, creada!.id)
         cuotaInfoPorId.set(creada!.id, { ventaId, tipo: tipoCuota, montoCentavos: monto.centavos })
+        const listaCuotasVenta = cuotasVigentesPorVenta.get(ventaId) ?? []
+        listaCuotasVenta.push({ id: creada!.id, tipo: tipoCuota, numero: numeroCuota, montoCentavos: monto.centavos })
+        cuotasVigentesPorVenta.set(ventaId, listaCuotasVenta)
         corridaAVenta.set(cf.corridafinancieraid, { ventaNuevaId: ventaId, cuotaNuevaId: creada!.id })
         sCor.migrados++
       }
@@ -720,7 +733,24 @@ export async function ejecutarMigracion(
       `)
       const capitalAplicadoPorCuota = new Map<number, number>(capRows.map((r) => [Number(r.cuota_id), Number(r.total_centavos)]))
 
-      for (const pg of fuente.pagos) {
+      const ordenTipoCuota: Record<(typeof cuotas.$inferSelect)['tipo'], number> = {
+        apartado: 0,
+        enganche: 1,
+        mensualidad: 2,
+        convenio: 3,
+      }
+      for (const lista of cuotasVigentesPorVenta.values()) {
+        lista.sort((a, b) => ordenTipoCuota[a.tipo] - ordenTipoCuota[b.tipo] || a.numero - b.numero || a.id - b.id)
+      }
+
+      // Procesar primero pagos con corrida explícita y después pagos sueltos por session_id
+      // para asignar estos últimos únicamente al capital disponible sin desplazar corridas ligadas.
+      const pagosOrdenados = [
+        ...fuente.pagos.filter((pg) => pg.corridafinancieraid !== null),
+        ...fuente.pagos.filter((pg) => pg.corridafinancieraid === null),
+      ]
+
+      for (const pg of pagosOrdenados) {
         if (getId('pagos', pg.pagoid)) {
           sPag.omitidosYaMigrados++
           continue
@@ -815,17 +845,63 @@ export async function ejecutarMigracion(
           .returning({ id: pagos.id })
 
         const apps: (typeof aplicacionesPago.$inferInsert)[] = []
-        if (recApp > 0) apps.push({ pagoId: creado!.id, cuotaId: cuotaNuevaId, concepto: 'recargo', montoCentavos: recApp, createdAt: ahora })
-        if (capApp > 0) {
-          const infoCuota = cuotaNuevaId ? cuotaInfoPorId.get(cuotaNuevaId) : undefined
-          const conceptoCap = infoCuota?.tipo === 'enganche' ? 'enganche' : 'capital'
-          apps.push({ pagoId: creado!.id, cuotaId: cuotaNuevaId, concepto: conceptoCap, montoCentavos: capApp, createdAt: ahora })
+        const capitalPorAsignar: { cuotaId: number; montoCentavos: number }[] = []
+
+        if (cuotaNuevaId !== null || estado !== 'vigente') {
+          if (recApp > 0) apps.push({ pagoId: creado!.id, cuotaId: cuotaNuevaId, concepto: 'recargo', montoCentavos: recApp, createdAt: ahora })
+          if (capApp > 0) {
+            const infoCuota = cuotaNuevaId ? cuotaInfoPorId.get(cuotaNuevaId) : undefined
+            const conceptoCap =
+              infoCuota?.tipo === 'apartado' ? 'apartado' : infoCuota?.tipo === 'enganche' ? 'enganche' : 'capital'
+            apps.push({ pagoId: creado!.id, cuotaId: cuotaNuevaId, concepto: conceptoCap, montoCentavos: capApp, createdAt: ahora })
+            if (estado === 'vigente' && cuotaNuevaId !== null) {
+              capitalPorAsignar.push({ cuotaId: cuotaNuevaId, montoCentavos: capApp })
+            }
+          }
+        } else {
+          // Pago vigente ligado por session_id sin corrida explícita: asignar contra cuotas con capital disponible
+          // para que efectivamente reduzca el saldo calculado en obtenerEstadoCuentaVenta.
+          const cuotasVenta = cuotasVigentesPorVenta.get(ventaNuevaId) ?? []
+          let restanteCap = capApp
+          let primeraCuotaAsignada: number | null = null
+          for (const c of cuotasVenta) {
+            if (restanteCap <= 0) break
+            const previo = capitalAplicadoPorCuota.get(c.id) ?? 0
+            const disponible = Math.max(0, c.montoCentavos - previo)
+            if (disponible <= 0) continue
+            const tomar = Math.min(restanteCap, disponible)
+            const conceptoCap = c.tipo === 'apartado' ? 'apartado' : c.tipo === 'enganche' ? 'enganche' : 'capital'
+            apps.push({ pagoId: creado!.id, cuotaId: c.id, concepto: conceptoCap, montoCentavos: tomar, createdAt: ahora })
+            capitalPorAsignar.push({ cuotaId: c.id, montoCentavos: tomar })
+            primeraCuotaAsignada ??= c.id
+            restanteCap -= tomar
+          }
+          if (recApp > 0) {
+            apps.push({
+              pagoId: creado!.id,
+              cuotaId: primeraCuotaAsignada ?? cuotasVenta[0]?.id ?? null,
+              concepto: 'recargo',
+              montoCentavos: recApp,
+              createdAt: ahora,
+            })
+          }
+          if (restanteCap > 0) {
+            apps.push({ pagoId: creado!.id, cuotaId: null, concepto: 'capital', montoCentavos: restanteCap, createdAt: ahora })
+            await incidencia(
+              'pagos',
+              pg.pagoid,
+              'advertencia',
+              'Pago por session_id excede el capital disponible en las cuotas vigentes; el remanente quedó sin cuota para revisión manual',
+              { ventaNuevaId, remanenteCentavos: restanteCap },
+            )
+          }
         }
+
         if (servicios.centavos > 0) apps.push({ pagoId: creado!.id, cuotaId: null, concepto: 'servicios', montoCentavos: servicios.centavos, createdAt: ahora })
 
         await tx.insert(aplicacionesPago).values(apps)
-        if (estado === 'vigente' && cuotaNuevaId !== null && capApp > 0) {
-          capitalAplicadoPorCuota.set(cuotaNuevaId, (capitalAplicadoPorCuota.get(cuotaNuevaId) ?? 0) + capApp)
+        for (const asig of capitalPorAsignar) {
+          capitalAplicadoPorCuota.set(asig.cuotaId, (capitalAplicadoPorCuota.get(asig.cuotaId) ?? 0) + asig.montoCentavos)
         }
         if (estado === 'vigente' && ref) refsEnDbSet.add(ref.toLowerCase())
         await setId('pagos', pg.pagoid, creado!.id)

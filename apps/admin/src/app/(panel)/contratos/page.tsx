@@ -1,8 +1,8 @@
 import { puede } from '@ruiz/auth'
-import { listarDesarrollos, listarPlantillasContrato } from '@ruiz/operaciones'
+import { listarDesarrollos, listarPlantillasContrato, obtenerConfiguracionPublica } from '@ruiz/operaciones'
 import { Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import { notFound } from 'next/navigation'
-import { alternarPlantillaContratoAccion, crearPlantillaContratoAccion } from '@/acciones/contratos'
+import { alternarPlantillaContratoAccion, clonarPlantillaContratoAccion, crearPlantillaContratoAccion } from '@/acciones/contratos'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 
@@ -11,7 +11,11 @@ export default async function PaginaContratos() {
   if (!puede(actor, 'generar_contrato')) notFound()
   const ctx = await contextoDe(actor)
 
-  const [plantillas, desarrollos] = await Promise.all([listarPlantillasContrato(ctx), listarDesarrollos(ctx)])
+  const [plantillas, desarrollos, cfg] = await Promise.all([
+    listarPlantillasContrato(ctx),
+    listarDesarrollos(ctx),
+    obtenerConfiguracionPublica(ctx.db),
+  ])
   const nombreDesarrollo = new Map(desarrollos.map((d) => [d.id, d.nombre]))
   const plantillasActivas = plantillas.filter((p) => p.activa).length
 
@@ -75,6 +79,10 @@ export default async function PaginaContratos() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <FormularioAccion accion={clonarPlantillaContratoAccion} textoBoton={`Clonar v${p.version + 1}`} variante="secundario">
+                <input type="hidden" name="plantillaOrigenId" value={p.id} />
+                <input type="hidden" name="desarrolloId" value="__mantener__" />
+              </FormularioAccion>
               <FormularioAccion accion={alternarPlantillaContratoAccion} textoBoton={p.activa ? 'Desactivar' : 'Activar plantilla'} variante="secundario">
                 <input type="hidden" name="plantillaId" value={p.id} />
                 <input type="hidden" name="activa" value={p.activa ? 'no' : 'si'} />
@@ -117,16 +125,21 @@ export default async function PaginaContratos() {
             </Campo>
           </div>
           <Campo etiqueta="Razón social / representante vendedor" htmlFor="p-rep">
-            <Entrada id="p-rep" name="vendedorRepresentante" required defaultValue="OTRU ASOCIADOS S.A. DE C.V. (RUIZ INMOBILIARIA)" />
+            <Entrada
+              id="p-rep"
+              name="vendedorRepresentante"
+              required
+              defaultValue={`${cfg.identidad.razonSocial} (${cfg.identidad.nombreComercial.toUpperCase()})`}
+            />
           </Campo>
           <Campo etiqueta="Domicilio legal del vendedor" htmlFor="p-dom">
-            <Entrada id="p-dom" name="vendedorDomicilio" required defaultValue="Calle Paseo Loma Norte #7806, Col. Loma Dorada, Tonalá, Jalisco" />
+            <Entrada id="p-dom" name="vendedorDomicilio" required defaultValue={cfg.contacto.domicilio} />
           </Campo>
           <Campo etiqueta="Correo de contacto contractual" htmlFor="p-email">
-            <Entrada id="p-email" name="vendedorEmail" type="email" required defaultValue="ventas@ruizinmobiliaria.com" />
+            <Entrada id="p-email" name="vendedorEmail" type="email" required defaultValue={cfg.contacto.correoVentas} />
           </Campo>
           <Campo etiqueta="Teléfono de contacto" htmlFor="p-tel">
-            <Entrada id="p-tel" name="vendedorTelefono" required defaultValue="33 3502 1654" />
+            <Entrada id="p-tel" name="vendedorTelefono" required defaultValue={cfg.contacto.telefonoPrincipal} />
           </Campo>
           <div className="sm:col-span-2">
             <Campo etiqueta="Antecedentes (uno por línea)" htmlFor="p-ant">

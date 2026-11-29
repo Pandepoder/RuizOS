@@ -397,7 +397,7 @@ describe('Oleada 2 — endurecimiento integral y arquitectura 100 % autoalojada 
 
       const repSano = await auditarIntegridadSistema(contexto(db, admin), alm)
       expect(repSano.triggersActivos).toHaveLength(TRIGGERS_INMUTABLES_REQUERIDOS.length)
-      expect(repSano.triggersActivos.length).toBe(19)
+      expect(repSano.triggersActivos.length).toBe(23)
       expect(repSano.cuadraturaVentas.anomalias).toEqual([])
       expect(repSano.ok).toBe(true)
 

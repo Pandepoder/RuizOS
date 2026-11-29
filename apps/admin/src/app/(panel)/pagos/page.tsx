@@ -6,7 +6,7 @@ import {
   listarCuotasPendientesYVencidas,
   listarDesarrollos,
   listarDevoluciones,
-  listarPagosReporte,
+  listarPagosReportePaginado,
   obtenerAnaliticaCobranza,
 } from '@ruiz/operaciones'
 import { Alerta, AnilloOcupacion, Boton, Campo, EncabezadoSeccion, Entrada, GraficaBarras, GraficaColumnasSvg, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
@@ -19,10 +19,23 @@ import { formatearFecha } from '../ventas/etiquetas'
 
 const TONO_CUOTA = { vencida: 'peligro', parcial: 'aviso', pendiente: 'neutro', pagada: 'exito' } as const
 
+const ORIGENES_VALIDOS = new Set(['caja', 'pasarela', 'migracion'])
+const ESTADOS_PAGO_VALIDOS = new Set(['vigente', 'cancelado'])
+
 export default async function PaginaPagos({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; desde?: string; hasta?: string; desarrolloId?: string; soloVencidas?: string }>
+  searchParams: Promise<{
+    tab?: string
+    desde?: string
+    hasta?: string
+    desarrolloId?: string
+    soloVencidas?: string
+    q?: string
+    origen?: string
+    estado?: string
+    pagina?: string
+  }>
 }) {
   const { actor } = await requerirStaff()
   if (!puede(actor, 'ver_pagos')) notFound()
@@ -34,28 +47,67 @@ export default async function PaginaPagos({
   const hasta = sp.hasta && esFechaISO(sp.hasta) ? sp.hasta : ''
   const desarrolloId = sp.desarrolloId && /^\d+$/.test(sp.desarrolloId) ? sp.desarrolloId : ''
   const soloVencidas = sp.soloVencidas === '1'
+  const q = sp.q?.trim().slice(0, 120) ?? ''
+  const origen = sp.origen && ORIGENES_VALIDOS.has(sp.origen) ? sp.origen : ''
+  const estado = sp.estado && ESTADOS_PAGO_VALIDOS.has(sp.estado) ? sp.estado : ''
+  const pagina = sp.pagina && /^\d+$/.test(sp.pagina) ? Math.max(1, Number(sp.pagina)) : 1
   const filtroBase = {
     desde: desde || undefined,
     hasta: hasta || undefined,
     desarrolloId: desarrolloId || undefined,
   }
 
-  const [desarrollos, pagos, analitica, cartera, revision, devoluciones] = await Promise.all([
+  const [desarrollos, resultadoPagos, analitica, cartera, revision, devoluciones] = await Promise.all([
     listarDesarrollos(ctx),
-    listarPagosReporte(ctx, filtroBase),
+    listarPagosReportePaginado(ctx, {
+      ...filtroBase,
+      busqueda: q || undefined,
+      origen: origen || undefined,
+      estado: estado || undefined,
+      pagina,
+      porPagina: 50,
+    }),
     obtenerAnaliticaCobranza(ctx, filtroBase),
     listarCuotasPendientesYVencidas(ctx, { ...filtroBase, soloVencidas }),
     listarCobrosRevision(ctx),
     listarDevoluciones(ctx),
   ])
+  const { pagos, total: totalPagosFiltrados, pagina: paginaActual, porPagina, totalPaginas } = resultadoPagos
 
-  const qs = new URLSearchParams()
-  if (desde) qs.set('desde', desde)
-  if (hasta) qs.set('hasta', hasta)
-  if (desarrolloId) qs.set('desarrolloId', desarrolloId)
-  const sufijoQs = qs.toString() ? `&${qs.toString()}` : ''
-  const urlCsvPagos = `/api/reportes/pagos?tipo=pagos${sufijoQs}`
-  const urlCsvCartera = `/api/reportes/pagos?tipo=cartera${sufijoQs}`
+  const construirQs = (extra?: Record<string, string | undefined>) => {
+    const p = new URLSearchParams()
+    if (desde) p.set('desde', desde)
+    if (hasta) p.set('hasta', hasta)
+    if (desarrolloId) p.set('desarrolloId', desarrolloId)
+    if (soloVencidas) p.set('soloVencidas', '1')
+    if (q) p.set('q', q)
+    if (origen) p.set('origen', origen)
+    if (estado) p.set('estado', estado)
+    if (extra) {
+      for (const [k, v] of Object.entries(extra)) {
+        if (v) p.set(k, v)
+        else p.delete(k)
+      }
+    }
+    return p.toString()
+  }
+  const sufijoQs = construirQs() ? `&${construirQs()}` : ''
+  const qsCsvPagos = new URLSearchParams()
+  if (desde) qsCsvPagos.set('desde', desde)
+  if (hasta) qsCsvPagos.set('hasta', hasta)
+  if (desarrolloId) qsCsvPagos.set('desarrolloId', desarrolloId)
+  if (q) qsCsvPagos.set('q', q)
+  if (origen) qsCsvPagos.set('origen', origen)
+  if (estado) qsCsvPagos.set('estado', estado)
+  const urlCsvPagos = `/api/reportes/pagos?tipo=pagos${qsCsvPagos.toString() ? `&${qsCsvPagos.toString()}` : ''}`
+
+  const qsCsvCartera = new URLSearchParams()
+  if (desde) qsCsvCartera.set('desde', desde)
+  if (hasta) qsCsvCartera.set('hasta', hasta)
+  if (desarrolloId) qsCsvCartera.set('desarrolloId', desarrolloId)
+  if (soloVencidas) qsCsvCartera.set('soloVencidas', '1')
+  const urlCsvCartera = `/api/reportes/pagos?tipo=cartera${qsCsvCartera.toString() ? `&${qsCsvCartera.toString()}` : ''}`
+  const hayFiltros = Boolean(desde || hasta || desarrolloId || soloVencidas || q || origen || estado)
 
   return (
     <div className="grid gap-6">
@@ -93,9 +145,9 @@ export default async function PaginaPagos({
         </Alerta>
       ) : null}
 
-      {/* Filtros por periodo y desarrollo */}
+      {/* Filtros por periodo, desarrollo y búsqueda operativa */}
       <Tarjeta>
-        <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[11rem_11rem_1fr_auto_auto]" role="search">
+        <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-6" role="search">
           <input type="hidden" name="tab" value={tab} />
           <Campo etiqueta="Desde" htmlFor="rep-desde">
             <Entrada id="rep-desde" name="desde" type="date" defaultValue={desde} />
@@ -113,19 +165,39 @@ export default async function PaginaPagos({
               ))}
             </Seleccion>
           </Campo>
-          <label className="flex h-10 items-center gap-2 rounded-control border border-borde bg-superficie px-3 text-xs font-medium text-texto">
-            <input type="checkbox" name="soloVencidas" value="1" defaultChecked={soloVencidas} className="size-4 accent-marca" />
-            Solo vencidas
-          </label>
-          <div className="flex gap-2">
-            <Boton type="submit" variante="secundario">
-              Aplicar
-            </Boton>
-            {desde || hasta || desarrolloId || soloVencidas ? (
-              <Link href={`/pagos?tab=${tab}`} className="inline-flex h-10 items-center rounded-control border border-borde px-3 text-xs font-medium text-tenue hover:text-texto">
-                Limpiar
-              </Link>
-            ) : null}
+          <Campo etiqueta="Buscar pago" htmlFor="rep-q">
+            <Entrada id="rep-q" name="q" placeholder="Folio, cliente, lote o ref." defaultValue={q} maxLength={120} />
+          </Campo>
+          <Campo etiqueta="Origen" htmlFor="rep-origen">
+            <Seleccion id="rep-origen" name="origen" defaultValue={origen}>
+              <option value="">Todos</option>
+              <option value="caja">Caja</option>
+              <option value="pasarela">Pasarela</option>
+              <option value="migracion">Migración</option>
+            </Seleccion>
+          </Campo>
+          <Campo etiqueta="Estado pago" htmlFor="rep-estado">
+            <Seleccion id="rep-estado" name="estado" defaultValue={estado}>
+              <option value="">Todos</option>
+              <option value="vigente">Vigente</option>
+              <option value="cancelado">Cancelado</option>
+            </Seleccion>
+          </Campo>
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-6">
+            <label className="flex h-10 items-center gap-2 rounded-control border border-borde bg-superficie px-3 text-xs font-medium text-texto">
+              <input type="checkbox" name="soloVencidas" value="1" defaultChecked={soloVencidas} className="size-4 accent-marca" />
+              Solo vencidas (cartera)
+            </label>
+            <div className="flex gap-2">
+              <Boton type="submit" variante="secundario">
+                Aplicar
+              </Boton>
+              {hayFiltros ? (
+                <Link href={`/pagos?tab=${tab}`} className="inline-flex h-10 items-center rounded-control border border-borde px-3 text-xs font-medium text-tenue hover:text-texto">
+                  Limpiar
+                </Link>
+              ) : null}
+            </div>
           </div>
         </form>
       </Tarjeta>
@@ -141,7 +213,7 @@ export default async function PaginaPagos({
                 <strong className="cifra text-texto">{formatearMxn(analitica.resumen.montoTotalCentavos)}</strong>
               </p>
             </div>
-            <Insignia tono="exito">{cartera.countVencidas} cuotas vencidas</Insignia>
+            <Insignia tono={cartera.countVencidas > 0 ? 'peligro' : 'exito'}>{cartera.countVencidas} cuotas vencidas</Insignia>
           </div>
           <GraficaColumnasSvg
             titulo="Caja vs Pasarela Quentli"
@@ -164,14 +236,16 @@ export default async function PaginaPagos({
             subtitulo="pagos"
             segmentos={[
               {
-                etiqueta: `Caja (${formatearMxn(analitica.resumen.cajaCentavos)})`,
+                etiqueta: 'Caja',
                 valor: Math.round(analitica.resumen.cajaCentavos / 100),
+                textoValor: formatearMxn(analitica.resumen.cajaCentavos),
                 claseRelleno: 'stroke-marca',
                 clasePunto: 'bg-marca',
               },
               {
-                etiqueta: `Pasarela (${formatearMxn(analitica.resumen.pasarelaCentavos)})`,
+                etiqueta: 'Pasarela',
                 valor: Math.round(analitica.resumen.pasarelaCentavos / 100),
+                textoValor: formatearMxn(analitica.resumen.pasarelaCentavos),
                 claseRelleno: 'stroke-acento',
                 clasePunto: 'bg-acento',
               },
@@ -200,7 +274,7 @@ export default async function PaginaPagos({
               tab === 'pagos' ? 'bg-oscuro text-sobre-marca' : 'bg-superficie text-texto border border-borde hover:bg-superficie-tenue'
             }`}
           >
-            Pagos recibidos ({pagos.length})
+            Pagos recibidos ({totalPagosFiltrados})
           </Link>
           <Link
             href={`/pagos?tab=cartera${sufijoQs}`}
@@ -230,7 +304,9 @@ export default async function PaginaPagos({
       {tab === 'pagos' ? (
         <Tarjeta className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
-            <caption className="px-4 pt-4 text-left font-semibold">Pagos recientes ({pagos.length})</caption>
+            <caption className="px-4 pt-4 text-left font-semibold">
+              Pagos recibidos ({totalPagosFiltrados})
+            </caption>
             <thead className="border-b border-borde bg-superficie-tenue/60 text-xs text-tenue uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">Folio</th>
@@ -238,6 +314,7 @@ export default async function PaginaPagos({
                 <th scope="col" className="px-4 py-3 font-medium">Cliente</th>
                 <th scope="col" className="px-4 py-3 font-medium">Lote</th>
                 <th scope="col" className="px-4 py-3 font-medium">Forma / cuenta</th>
+                <th scope="col" className="px-4 py-3 font-medium">Referencia</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Monto</th>
                 <th scope="col" className="px-4 py-3 font-medium">Estado</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Recibo</th>
@@ -246,7 +323,7 @@ export default async function PaginaPagos({
             <tbody>
               {pagos.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-tenue">
+                  <td colSpan={9} className="px-4 py-6 text-center text-tenue">
                     Sin pagos registrados para los filtros seleccionados.
                   </td>
                 </tr>
@@ -266,8 +343,12 @@ export default async function PaginaPagos({
                     </Link>
                   </td>
                   <td className="px-4 py-2">
-                    {ETIQUETA_FORMA_PAGO[p.formaPago]} · <span className="text-xs text-tenue">{p.cuentaBancariaNombre ?? p.origen}</span>
+                    {ETIQUETA_FORMA_PAGO[p.formaPago]} ·{' '}
+                    <span className="text-xs text-tenue">
+                      {p.cuentaBancariaNombre ? `${p.cuentaBanco ?? ''} ${p.cuentaBancariaNombre}`.trim() : p.origen}
+                    </span>
                   </td>
+                  <td className="px-4 py-2 font-mono text-xs text-tenue">{p.referenciaExterna ?? '—'}</td>
                   <td className="cifra px-4 py-2 text-right font-semibold">{formatearMxn(p.montoCentavos)}</td>
                   <td className="px-4 py-2">
                     <Insignia tono={p.estado === 'vigente' ? 'exito' : 'peligro'}>{p.estado}</Insignia>
@@ -281,6 +362,32 @@ export default async function PaginaPagos({
               ))}
             </tbody>
           </table>
+          {totalPaginas > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borde px-4 py-3 text-xs text-tenue">
+              <span>
+                Mostrando {(paginaActual - 1) * porPagina + 1}–{Math.min(paginaActual * porPagina, totalPagosFiltrados)} de {totalPagosFiltrados} · Página{' '}
+                {paginaActual} de {totalPaginas}
+              </span>
+              <div className="flex gap-2">
+                {paginaActual > 1 ? (
+                  <Link
+                    href={`/pagos?tab=pagos&${construirQs({ pagina: String(paginaActual - 1) })}`}
+                    className="rounded-control border border-borde px-3 py-1 font-medium text-texto hover:bg-superficie-tenue"
+                  >
+                    ← Anterior
+                  </Link>
+                ) : null}
+                {paginaActual < totalPaginas ? (
+                  <Link
+                    href={`/pagos?tab=pagos&${construirQs({ pagina: String(paginaActual + 1) })}`}
+                    className="rounded-control border border-borde px-3 py-1 font-medium text-texto hover:bg-superficie-tenue"
+                  >
+                    Siguiente →
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </Tarjeta>
       ) : tab === 'cartera' ? (
         <Tarjeta className="overflow-x-auto p-0">
@@ -293,6 +400,7 @@ export default async function PaginaPagos({
                 <th scope="col" className="px-4 py-3 font-medium">Lote / Venta</th>
                 <th scope="col" className="px-4 py-3 font-medium">Concepto</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Capital</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Cargos</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Recargo</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Pendiente</th>
                 <th scope="col" className="px-4 py-3 font-medium">Estatus</th>
@@ -301,7 +409,7 @@ export default async function PaginaPagos({
             <tbody>
               {cartera.cuotas.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-tenue">
+                  <td colSpan={9} className="px-4 py-6 text-center text-tenue">
                     Sin cuotas pendientes o vencidas bajo este filtro.
                   </td>
                 </tr>
@@ -322,7 +430,8 @@ export default async function PaginaPagos({
                   <td className="px-4 py-2 capitalize">
                     {c.tipo} #{c.numero}
                   </td>
-                  <td className="cifra px-4 py-2 text-right">{formatearMxn(c.capitalPendienteCentavos + c.cargosPendientesCentavos)}</td>
+                  <td className="cifra px-4 py-2 text-right">{formatearMxn(c.capitalPendienteCentavos)}</td>
+                  <td className="cifra px-4 py-2 text-right">{c.cargosPendientesCentavos > 0 ? formatearMxn(c.cargosPendientesCentavos) : '—'}</td>
                   <td className="cifra px-4 py-2 text-right text-peligro">{c.recargoPendienteCentavos > 0 ? formatearMxn(c.recargoPendienteCentavos) : '—'}</td>
                   <td className="cifra px-4 py-2 text-right font-semibold">{formatearMxn(c.pendienteTotalCentavos)}</td>
                   <td className="px-4 py-2">

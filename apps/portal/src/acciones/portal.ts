@@ -19,8 +19,10 @@ import {
   infra,
   iniciarPagoCuotaEnLinea,
   iniciarPagoMultiplesCuotasEnLinea,
+  obtenerAvisoPrivacidadVigente,
   registrarConsentimientoActualizacion,
   responderTicketSoporte,
+  verificarCobroCliente,
 } from '@ruiz/operaciones'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
@@ -44,7 +46,7 @@ export async function aceptarInvitacionAccion(form: FormData): Promise<EstadoInv
   const userAgent = h.get('user-agent') ?? undefined
   const tel4 = String(form.get('telefonoUltimos4') ?? '').trim()
   const { db, cifrado, env } = infra()
-  const avisoVersionVigente = env.AVISO_PRIVACIDAD_VERSION
+  const avisoVersionVigente = (await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)).version
   const avisoVersion = String(form.get('avisoVersion') ?? '')
   const ctxSistema = { db, cifrado, actor: { tipo: 'sistema', proceso: 'migracion' } as const, ahora: new Date(), ip }
 
@@ -77,7 +79,7 @@ export async function registrarConsentimientoAccion(form: FormData): Promise<Est
   const actor = s.estado === 'ok' ? s.actor : { tipo: 'cliente' as const, usuarioId: s.usuarioId, clienteId: s.clienteId }
   const ctx = await contextoDe(actor)
 
-  const avisoVersionVigente = infra().env.AVISO_PRIVACIDAD_VERSION
+  const avisoVersionVigente = (await obtenerAvisoPrivacidadVigente(ctx.db, infra().env.AVISO_PRIVACIDAD_VERSION)).version
   const avisoVersion = String(form.get('avisoVersion') ?? '')
   const r = await ejecutar(() =>
     registrarConsentimientoActualizacion(
@@ -109,8 +111,9 @@ export async function apartarLoteOnlineAccion(form: FormData): Promise<Respuesta
 export async function iniciarPagoCuotaAccion(form: FormData): Promise<RespuestaPagoOnline> {
   const { actor } = await requerirCliente()
   const ctx = await contextoDe(actor)
+  const { correo, env } = infra()
   const r = await ejecutar(() =>
-    iniciarPagoCuotaEnLinea(ctx, exigirQuentli(), { cuotaId: form.get('cuotaId') }, infra().env.PORTAL_URL),
+    iniciarPagoCuotaEnLinea(ctx, exigirQuentli(), { cuotaId: form.get('cuotaId') }, env.PORTAL_URL, correo),
   )
   if (!r.ok) return { ok: false, mensaje: r.mensaje }
   revalidatePath('/', 'layout')
@@ -120,17 +123,41 @@ export async function iniciarPagoCuotaAccion(form: FormData): Promise<RespuestaP
 export async function iniciarPagoMultiplesCuotasAccion(form: FormData): Promise<RespuestaPagoOnline> {
   const { actor } = await requerirCliente()
   const ctx = await contextoDe(actor)
+  const { correo, env } = infra()
   const r = await ejecutar(() =>
     iniciarPagoMultiplesCuotasEnLinea(
       ctx,
       exigirQuentli(),
       { ventaId: form.get('ventaId'), cantidadCuotas: form.get('cantidadCuotas') },
-      infra().env.PORTAL_URL,
+      env.PORTAL_URL,
+      correo,
     ),
   )
   if (!r.ok) return { ok: false, mensaje: r.mensaje }
   revalidatePath('/', 'layout')
   return { ok: true, urlPago: r.datos.urlPago, yaPagado: r.datos.yaPagado }
+}
+
+export async function verificarCobroPortalAccion(form: FormData): Promise<EstadoForm> {
+  const { actor } = await requerirCliente()
+  const ctx = await contextoDe(actor)
+  const { correo } = infra()
+  const r = await ejecutar(() => verificarCobroCliente(ctx, exigirQuentli(), { cobroId: form.get('cobroId') }, correo))
+  if (!r.ok) return r
+  revalidatePath('/', 'layout')
+  if (r.datos.resultado === 'registrado') {
+    return { ok: true, mensaje: `Pago confirmado y registrado (#${r.datos.pagoId ?? ''}). Tu estado de cuenta ya fue actualizado.` }
+  }
+  if (r.datos.resultado === 'ya_cerrado') {
+    return { ok: true, mensaje: 'Este cobro ya había sido confirmado anteriormente.' }
+  }
+  if (r.datos.resultado === 'revisar_reembolso') {
+    return { ok: true, mensaje: 'El pago se recibió sobre una operación cerrada; un asesor dará seguimiento al reembolso.' }
+  }
+  if (r.datos.resultado === 'en_revision') {
+    return { ok: true, mensaje: 'El cobro está en revisión administrativa.' }
+  }
+  return { ok: false, mensaje: 'El cobro aún aparece pendiente en Quentli. Si acabas de pagar, intenta de nuevo en unos segundos.' }
 }
 
 export async function crearSolicitudArcoPortalAccion(form: FormData): Promise<EstadoForm> {
@@ -152,11 +179,12 @@ export async function actualizarPreferenciaComercialAccion(form: FormData): Prom
   const ctx = await contextoDe(actor)
   const h = await headers()
   const acepta = form.get('aceptaFinalidadesSecundarias') === 'si'
+  const aviso = await obtenerAvisoPrivacidadVigente(ctx.db, infra().env.AVISO_PRIVACIDAD_VERSION)
   const r = await ejecutar(() =>
     actualizarPreferenciaComercialPortal(
       ctx,
       { aceptaFinalidadesSecundarias: acepta, userAgent: h.get('user-agent') ?? undefined },
-      infra().env.AVISO_PRIVACIDAD_VERSION,
+      aviso.version,
     ),
   )
   if (!r.ok) return r

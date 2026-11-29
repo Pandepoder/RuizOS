@@ -21,6 +21,7 @@
     "db:studio": "dotenv -e .env -- pnpm --filter @ruiz/db exec drizzle-kit studio",
     "db:seed": "dotenv -e .env -- pnpm --filter @ruiz/operaciones seed",
     "db:init-admin": "dotenv -e .env -- pnpm --filter @ruiz/operaciones init-admin",
+    "db:comparativo": "dotenv -e .env -- pnpm --filter @ruiz/operaciones comparativo",
     "test:e2e": "pnpm build && pnpm db:seed && dotenv -e .env -- playwright test",
     "backup:run": "dotenv -e .env -- node scripts/respaldo-sistema.mjs",
     "backup:verify": "dotenv -e .env -- node scripts/respaldo-sistema.mjs --verificar-solo",

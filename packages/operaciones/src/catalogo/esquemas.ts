@@ -53,4 +53,34 @@ export const linderos = z.strictObject({ norte: lindero, sur: lindero, oriente: 
 
 export const figuraMapa = z.string().trim().regex(/^[A-Za-z0-9_.:-]{1,64}$/, 'El identificador de la figura del mapa no es válido.')
 
+/** Ruta interna segura (`/imagenes/...` o `/api/medios/...`) para imágenes en el portal sin orígenes externos. */
+export const rutaImagenSegura = z
+  .string()
+  .trim()
+  .max(300)
+  .refine(
+    (v) =>
+      (/^\/imagenes\/[A-Za-z0-9/_-]+\.(?:png|jpe?g|webp)$/i.test(v) || /^\/api\/medios\/\d+$/.test(v)) &&
+      !v.includes('..') &&
+      !v.includes('//'),
+    'Solo se permiten rutas locales seguras (/imagenes/... o /api/medios/<id>).',
+  )
+
+/** URL segura para enlaces del portal: ruta interna `/...` o enlace externo `https://...` (nunca `javascript:` ni `data:`). */
+export const urlPublicaSegura = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => {
+    if (v.startsWith('/')) {
+      return !v.startsWith('//') && !v.includes('..') && /^\/[A-Za-z0-9/_\-?#=&.%]*$/.test(v)
+    }
+    try {
+      const parsed = new URL(v)
+      return parsed.protocol === 'https:'
+    } catch {
+      return false
+    }
+  }, 'Solo se permiten rutas internas (/...) o enlaces HTTPS válidos.')
+
 export const ESTADOS_EDITABLES = ['disponible', 'no_disponible'] as const satisfies readonly (typeof ESTADOS_LOTE)[number][]

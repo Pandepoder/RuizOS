@@ -1,3 +1,4 @@
+import type { DesarrolloPublico } from '@ruiz/operaciones'
 import type { ImagenGaleria } from '@ruiz/ui'
 
 export interface PilarProyecto {
@@ -389,48 +390,102 @@ export function editorialDeDesarrollo(desarrollo: {
   nombre: string
   tipo?: string | null
   ubicacion?: string | null
+  editorial?: DesarrolloPublico['editorial']
+  medios?: DesarrolloPublico['medios']
 }): EditorialDesarrollo {
   const clave = resolverClaveEditorial(desarrollo)
-  if (clave && EDITORIAL_POR_CLAVE[clave]) return EDITORIAL_POR_CLAVE[clave]!
+  const base =
+    clave && EDITORIAL_POR_CLAVE[clave]
+      ? EDITORIAL_POR_CLAVE[clave]!
+      : (() => {
+          const semilla = desarrollo.clave ?? String(desarrollo.id ?? desarrollo.nombre)
+          const indice = [...semilla].reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % PORTADAS_FALLBACK.length
+          const imagenHero = PORTADAS_FALLBACK[indice]!
+          const ubicacion = desarrollo.ubicacion ?? 'Jalisco'
+          return {
+            imagenHero,
+            eyebrow: `${desarrollo.tipo ?? 'Desarrollo residencial'} · ${ubicacion}`.toUpperCase(),
+            conceptoTitulo: `Comunidad residencial planeada en ${ubicacion}`,
+            conceptoParrafos: [
+              `${desarrollo.nombre} forma parte del portafolio residencial con lotificación trazada, disponibilidad en vivo y planos interactivos verificables al centavo.`,
+              'Consulta la disponibilidad actualizada en el Master Plan interactivo, compara superficies y simula tu plan mensual directo sin intereses.',
+            ],
+            galeria: [
+              { src: imagenHero, alt: `Vista principal de ${desarrollo.nombre}`, titulo: desarrollo.nombre, subtitulo: ubicacion },
+              { src: '/imagenes/desarrollo-residencial.jpg', alt: `Lotificación de ${desarrollo.nombre}`, titulo: 'Planimetría trazada' },
+              { src: '/imagenes/producto-lotes.jpg', alt: `Vialidades de ${desarrollo.nombre}`, titulo: 'Terrenos urbanizados' },
+              { src: '/imagenes/casa-club.jpg', alt: `Amenidades de ${desarrollo.nombre}`, titulo: 'Casa club y convivencia' },
+            ],
+            amenidades: [
+              'Acceso Controlado 24/7',
+              'Vialidades Pavimentadas',
+              'Áreas Verdes y Parque Interior',
+              'Escrituración Programada',
+              'Portal Patrimonial 24/7',
+            ],
+            galeriaAmenidades: [
+              { src: '/imagenes/amenidades-parque.jpg', alt: 'Áreas verdes', titulo: 'Áreas Verdes' },
+              { src: '/imagenes/casa-club.jpg', alt: 'Casa club', titulo: 'Casa Club' },
+              { src: '/imagenes/producto-lotes.jpg', alt: 'Vialidades', titulo: 'Urbanización' },
+            ],
+            pilares: [
+              { codigo: '01', titulo: 'Disponibilidad en vivo', detalle: 'Inventario actualizado directamente en base de datos.' },
+              { codigo: '02', titulo: 'Financiamiento directo', detalle: 'Planes transparentes sin intereses ocultos.' },
+              { codigo: '03', titulo: 'Certeza documental', detalle: 'Contratos, recibos y estado de cuenta verificables en tu portal.' },
+            ],
+          } satisfies EditorialDesarrollo
+        })()
 
-  const semilla = desarrollo.clave ?? String(desarrollo.id ?? desarrollo.nombre)
-  const indice = [...semilla].reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % PORTADAS_FALLBACK.length
-  const imagenHero = PORTADAS_FALLBACK[indice]!
-  const ubicacion = desarrollo.ubicacion ?? 'Jalisco'
+  const ed = desarrollo.editorial
+  const medios = desarrollo.medios ?? []
+  const medioHero = medios.find((m) => m.rol === 'hero')
+  const mediosGaleria = medios.filter((m) => m.rol === 'galeria')
+  const mediosAmenidades = medios.filter((m) => m.rol === 'amenidad')
+
+  const imagenHero = medioHero?.url ?? ed?.imagenHeroFallback ?? base.imagenHero
+  const conceptoParrafos = [ed?.resumen, ed?.resumenCierre].filter((p): p is string => Boolean(p && p.trim()))
+  const galeria: ImagenGaleria[] =
+    mediosGaleria.length > 0
+      ? mediosGaleria.map((m) => ({
+          src: m.url,
+          alt: m.altText,
+          titulo: m.titulo ?? desarrollo.nombre,
+          subtitulo: m.subtitulo ?? undefined,
+        }))
+      : medioHero
+        ? [{ src: medioHero.url, alt: medioHero.altText, titulo: medioHero.titulo ?? desarrollo.nombre, subtitulo: medioHero.subtitulo ?? undefined }, ...base.galeria.slice(1)]
+        : base.galeria
+
+  const amenidades =
+    ed?.destacados && ed.destacados.length > 0
+      ? ed.destacados
+      : ed?.amenidades && ed.amenidades.length > 0
+        ? ed.amenidades.map((a) => a.titulo)
+        : base.amenidades
+
+  const galeriaAmenidades: ImagenGaleria[] =
+    mediosAmenidades.length > 0
+      ? mediosAmenidades.map((m) => ({ src: m.url, alt: m.altText, titulo: m.titulo ?? 'Amenidad', subtitulo: m.subtitulo ?? undefined }))
+      : ed?.amenidades && ed.amenidades.some((a) => a.imagen)
+        ? ed.amenidades
+            .filter((a) => a.imagen)
+            .map((a) => ({ src: a.imagen!, alt: a.titulo, titulo: a.titulo, subtitulo: a.detalle }))
+        : base.galeriaAmenidades
+
+  const pilares: PilarProyecto[] =
+    ed?.pilares && ed.pilares.length > 0
+      ? ed.pilares.map((p, idx) => ({ codigo: String(idx + 1).padStart(2, '0'), titulo: p.titulo, detalle: p.detalle }))
+      : base.pilares
 
   return {
     imagenHero,
-    eyebrow: `${desarrollo.tipo ?? 'Desarrollo residencial'} · ${ubicacion}`.toUpperCase(),
-    conceptoTitulo: `Comunidad residencial planeada en ${ubicacion}`,
-    conceptoParrafos: [
-      `${desarrollo.nombre} forma parte del portafolio de Ruiz Inmobiliaria con lotificación trazada, disponibilidad en vivo y planos interactivos verificables al centavo.`,
-      'Consulta la disponibilidad actualizada en el Master Plan interactivo, compara superficies y simula tu plan mensual directo sin intereses.',
-    ],
-    galeria: [
-      { src: imagenHero, alt: `Vista principal de ${desarrollo.nombre}`, titulo: desarrollo.nombre, subtitulo: ubicacion },
-      { src: '/imagenes/desarrollo-residencial.jpg', alt: `Lotificación de ${desarrollo.nombre}`, titulo: 'Planimetría trazada' },
-      { src: '/imagenes/producto-lotes.jpg', alt: `Vialidades de ${desarrollo.nombre}`, titulo: 'Terrenos urbanizados' },
-      { src: '/imagenes/casa-club.jpg', alt: `Amenidades de ${desarrollo.nombre}`, titulo: 'Casa club y convivencia' },
-    ],
-    amenidades: [
-      'Acceso Controlado 24/7',
-      'Vialidades Pavimentadas',
-      'Áreas Verdes y Parque Interior',
-      'Escrituración Programada',
-      'Portal Patrimonial 24/7',
-      'Apartado Digital Quentli',
-    ],
-    galeriaAmenidades: [
-      { src: '/imagenes/producto-alberca.jpg', alt: 'Amenidades recreativas', titulo: 'Convivencia Familiar' },
-      { src: '/imagenes/amenidades-parque.jpg', alt: 'Áreas verdes', titulo: 'Parque Interior' },
-      { src: '/imagenes/casa-club.jpg', alt: 'Casa club', titulo: 'Casa Club' },
-      { src: '/imagenes/producto-acceso-noche.jpg', alt: 'Acceso iluminado', titulo: 'Seguridad 24/7' },
-    ],
-    pilares: [
-      { codigo: '01', titulo: 'Trazado preciso', detalle: 'Lotes georreferenciados con medidas verificables.' },
-      { codigo: '02', titulo: 'Claridad al centavo', detalle: 'Precios por metro cuadrado transparentes sin cargos sorpresa.' },
-      { codigo: '03', titulo: 'Certeza jurídica', detalle: 'Contratos auditables y protección de datos LFPDPPP.' },
-    ],
+    eyebrow: (ed?.etiqueta ?? base.eyebrow).toUpperCase(),
+    conceptoTitulo: ed?.eslogan ?? base.conceptoTitulo,
+    conceptoParrafos: conceptoParrafos.length > 0 ? conceptoParrafos : base.conceptoParrafos,
+    galeria,
+    amenidades,
+    galeriaAmenidades,
+    pilares,
   }
 }
 

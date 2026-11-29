@@ -6,7 +6,7 @@
 
 import { ErrorDePermiso, autorizar } from '@ruiz/auth'
 import { type Tx, esquema } from '@ruiz/db'
-import { ErrorDeNegocio, type FechaISO, calcularDevolucion, esFechaISO, hoyMx } from '@ruiz/dominio'
+import { ErrorDeNegocio, type FechaISO, type PoliticaDevolucion, calcularDevolucion, esFechaISO, hoyMx } from '@ruiz/dominio'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, texto } from '../catalogo/esquemas'
@@ -32,6 +32,7 @@ export async function crearDevolucionPorCancelacionEnTx(
     motivo: string
     numeroParcialidades?: number
     primeraFecha?: FechaISO
+    politicaDevolucion?: PoliticaDevolucion
   },
 ): Promise<{ devolucion: Devolucion; parcialidades: ParcialidadDevolucion[] } | null> {
   // Apartados/enganches sin formalizar no generan devolución automática (pregunta 12 confirmada).
@@ -48,6 +49,7 @@ export async function crearDevolucionPorCancelacionEnTx(
     totalPagadoCentavos: totalPagado,
     numeroParcialidades: p.numeroParcialidades ?? 1,
     primeraFecha: p.primeraFecha ?? hoyMx(ctx.ahora),
+    politica: p.politicaDevolucion,
   })
   if (!plan.aplica) return null
 

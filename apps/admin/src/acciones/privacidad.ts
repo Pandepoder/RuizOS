@@ -6,7 +6,13 @@
  * y rotación/recifrado de expedientes hacia la llave vigente.
  */
 
-import { atenderSolicitudArco, ejecutarCancelacionArco, infra, recifrarExpedientesDesactualizados } from '@ruiz/operaciones'
+import {
+  atenderSolicitudArco,
+  ejecutarCancelacionArco,
+  infra,
+  obtenerAvisoPrivacidadVigente,
+  recifrarExpedientesDesactualizados,
+} from '@ruiz/operaciones'
 import { revalidatePath } from 'next/cache'
 import type { EstadoForm } from '@/componentes/formulario-accion'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
@@ -19,6 +25,7 @@ async function ctx() {
 
 export async function atenderSolicitudArcoAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
+  const aviso = await obtenerAvisoPrivacidadVigente(c.db, infra().env.AVISO_PRIVACIDAD_VERSION)
   const r = await ejecutar(() =>
     atenderSolicitudArco(
       c,
@@ -27,7 +34,7 @@ export async function atenderSolicitudArcoAccion(form: FormData): Promise<Estado
         estado: form.get('estado'),
         respuesta: form.get('respuesta'),
       },
-      infra().env.AVISO_PRIVACIDAD_VERSION,
+      aviso.version,
     ),
   )
   if (!r.ok) return r

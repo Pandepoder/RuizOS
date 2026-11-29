@@ -14,7 +14,7 @@ export async function POST(peticion: Request) {
     return Response.json({ error: 'Carga demasiado grande' }, { status: 413 })
   }
 
-  const { db, cifrado, env } = infra()
+  const { db, cifrado, correo, env } = infra()
   const ip = extraerIpDeHeaders(peticion.headers)
   const ahora = new Date()
 
@@ -38,12 +38,17 @@ export async function POST(peticion: Request) {
   const ctx = { db, cifrado, actor: { tipo: 'sistema', proceso: 'webhook' } as const, ahora, ip }
   const exigirTimestamp =
     env.NODE_ENV === 'production' && !env.QUENTLI_API_URL?.includes('127.0.0.1') && !env.QUENTLI_API_URL?.includes('localhost')
-  const r = await procesarWebhookQuentli(ctx, exigirQuentli(), {
-    cuerpoCrudo,
-    firmaHeader,
-    timestampHeader,
-    secretoWebhook: env.QUENTLI_WEBHOOK_SECRET,
-    exigirTimestamp,
-  })
+  const r = await procesarWebhookQuentli(
+    ctx,
+    exigirQuentli(),
+    {
+      cuerpoCrudo,
+      firmaHeader,
+      timestampHeader,
+      secretoWebhook: env.QUENTLI_WEBHOOK_SECRET,
+      exigirTimestamp,
+    },
+    correo,
+  )
   return Response.json(r.body, { status: r.status })
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { infra, validarTokenInvitacion } from '@ruiz/operaciones'
+import { infra, obtenerAvisoPrivacidadVigente, validarTokenInvitacion } from '@ruiz/operaciones'
 import { Alerta, SelloSeguridad, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { FormularioInvitacion } from './formulario'
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function PaginaAceptarInvitacion({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams
   const { db, env } = infra()
-  const avisoVersion = env.AVISO_PRIVACIDAD_VERSION
+  const avisoVersion = (await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)).version
   const estado = token ? await validarTokenInvitacion(db, token, new Date()) : { valida: false as const }
 
   return (

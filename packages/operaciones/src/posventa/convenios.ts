@@ -17,6 +17,7 @@ import {
   hoyMx,
   validarLimiteConvenios,
 } from '@ruiz/dominio'
+import type { ClienteQuentli } from '@ruiz/quentli'
 import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, pesos, texto } from '../catalogo/esquemas'
@@ -24,6 +25,7 @@ import { type Contexto, idDelActor } from '../contexto'
 import { enTransaccion } from '../transaccion'
 import { actualizarEstadoVentaPorPagos } from '../pagos/caja'
 import { cargarEstadoCuentaEnDb } from '../pagos/estado-cuenta'
+import { cancelarFacturasQuentli } from '../pagos/soporte-pasarela'
 
 const { ajustes, aplicacionesPago, cobros, convenios, cuotas, pagos, ventas } = esquema
 
@@ -52,7 +54,11 @@ export interface ResultadoCrearConvenio {
  * - Reemplaza las cuotas vencidas incluidas para no duplicar deuda.
  * - Si el recargo acordado es menor al original, registra la condonación en `ajustes`.
  */
-export async function crearConvenio(ctx: Contexto, entrada: unknown): Promise<ResultadoCrearConvenio> {
+export async function crearConvenio(
+  ctx: Contexto,
+  entrada: unknown,
+  quentli?: ClienteQuentli | null,
+): Promise<ResultadoCrearConvenio> {
   const datos = EntradaCrearConvenio.parse(entrada)
   autorizar(ctx.actor, 'crear_convenio')
   const responsable = idDelActor(ctx.actor)
@@ -63,7 +69,7 @@ export async function crearConvenio(ctx: Contexto, entrada: unknown): Promise<Re
     throw new ErrorDeNegocio('fecha_pasada', 'La fecha de inicio del convenio no puede ser anterior a hoy.')
   }
 
-  return enTransaccion(ctx, async (tx) => {
+  const res = await enTransaccion(ctx, async (tx) => {
     const cuenta = await cargarEstadoCuentaEnDb(tx, datos.ventaId, ctx.ahora, { bloquear: true })
     if (cuenta.venta.estado !== 'activa' && cuenta.venta.estado !== 'en_enganche') {
       throw new ErrorDeNegocio('venta_no_elegible', `Solo se pueden crear convenios en ventas activas o en enganche (estado actual: ${cuenta.venta.estado}).`)
@@ -73,6 +79,7 @@ export async function crearConvenio(ctx: Contexto, entrada: unknown): Promise<Re
     validarLimiteConvenios({
       conveniosExistentes: previos.map((c) => ({ fechaInicio: c.fechaInicio as FechaISO, estado: c.estado })),
       fechaNuevoConvenio: datos.fechaInicio,
+      politica: cuenta.venta.politicaSnapshot?.convenios,
     })
 
     const vencidas = cuenta.saldos.filter((s) => s.tipo === 'mensualidad' && s.pendienteTotalCentavos > 0 && s.fechaVencimiento < hoy)
@@ -92,7 +99,7 @@ export async function crearConvenio(ctx: Contexto, entrada: unknown): Promise<Re
     const cuotasIncluidasIds = vencidas.map((c) => c.cuotaId)
 
     if (datos.soloVistaPrevia) {
-      return { plan, cuotasIncluidasIds, convenio: null }
+      return { plan, cuotasIncluidasIds, convenio: null, facturasCancelarIds: [] as (string | null)[] }
     }
 
     const [creado] = await tx
@@ -116,10 +123,11 @@ export async function crearConvenio(ctx: Contexto, entrada: unknown): Promise<Re
 
     // Marcar cuotas vencidas incluidas como reemplazadas ligadas al convenio para trazabilidad al cancelar.
     await tx.update(cuotas).set({ estado: 'reemplazada', convenioId: creado!.id }).where(inArray(cuotas.id, cuotasIncluidasIds))
-    await tx
+    const cobrosCancelados = await tx
       .update(cobros)
       .set({ estado: 'cancelado', motivoRevision: 'Cuota reemplazada por convenio', updatedAt: ctx.ahora })
       .where(and(eq(cobros.ventaId, cuenta.venta.id), eq(cobros.estado, 'pendiente'), or(inArray(cobros.cuotaId, cuotasIncluidasIds), isNull(cobros.cuotaId))))
+      .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
 
     await tx.insert(cuotas).values(
       plan.cuotas.map((c) => ({
@@ -146,11 +154,13 @@ export async function crearConvenio(ctx: Contexto, entrada: unknown): Promise<Re
       })
     }
 
-    return { plan, cuotasIncluidasIds, convenio: creado! }
+    return { plan, cuotasIncluidasIds, convenio: creado!, facturasCancelarIds: cobrosCancelados.map((c) => c.pasarelaObjetoId) }
   })
+  await cancelarFacturasQuentli(quentli, res.facturasCancelarIds)
+  return { plan: res.plan, cuotasIncluidasIds: res.cuotasIncluidasIds, convenio: res.convenio }
 }
 
-async function restaurarCuotasConvenioEnTx(tx: Tx, ctx: Contexto, conv: Convenio, motivoCobro: string): Promise<void> {
+async function restaurarCuotasConvenioEnTx(tx: Tx, ctx: Contexto, conv: Convenio, motivoCobro: string): Promise<(string | null)[]> {
   const cuotasConvenio = await tx
     .select({ id: cuotas.id })
     .from(cuotas)
@@ -170,8 +180,9 @@ async function restaurarCuotasConvenioEnTx(tx: Tx, ctx: Contexto, conv: Convenio
       .orderBy(asc(cuotas.numero), asc(cuotas.id))
   }
 
+  let facturasCancelarIds: (string | null)[] = []
   if (cuotasConvenioIds.length > 0) {
-    await tx
+    const cobrosCancelados = await tx
       .update(cobros)
       .set({ estado: 'cancelado', motivoRevision: motivoCobro, updatedAt: ctx.ahora })
       .where(
@@ -181,6 +192,8 @@ async function restaurarCuotasConvenioEnTx(tx: Tx, ctx: Contexto, conv: Convenio
           or(inArray(cobros.cuotaId, cuotasConvenioIds), isNull(cobros.cuotaId)),
         ),
       )
+      .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
+    facturasCancelarIds = cobrosCancelados.map((c) => c.pasarelaObjetoId)
 
     const appsConvenio = await tx
       .select({
@@ -286,17 +299,18 @@ async function restaurarCuotasConvenioEnTx(tx: Tx, ctx: Contexto, conv: Convenio
     .where(and(eq(ajustes.convenioId, conv.id), eq(ajustes.estado, 'vigente')))
 
   await actualizarEstadoVentaPorPagos(tx, ctx, conv.ventaId, { permitirReversion: true })
+  return facturasCancelarIds
 }
 
 /**
  * Cancela un convenio vigente con bloqueo `FOR UPDATE`, cancela sus cobros online pendientes,
  * reubica aplicaciones de pago registradas sin exceder el capital de cada cuota y restaura las cuotas originales.
  */
-export async function cancelarConvenio(ctx: Contexto, entrada: unknown): Promise<Convenio> {
+export async function cancelarConvenio(ctx: Contexto, entrada: unknown, quentli?: ClienteQuentli | null): Promise<Convenio> {
   const datos = z.strictObject({ convenioId: id, motivo: texto(300).min(5, 'Explica el motivo de la cancelación.') }).parse(entrada)
   autorizar(ctx.actor, 'crear_convenio')
 
-  return enTransaccion(ctx, async (tx) => {
+  const { cancelado, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
     const [conv] = await tx.select().from(convenios).where(eq(convenios.id, datos.convenioId)).for('update')
     if (!conv) throw new ErrorDeNegocio('convenio_no_encontrado', 'El convenio no existe.')
     if (conv.estado === 'cancelado') throw new ErrorDeNegocio('convenio_cancelado', 'El convenio ya está cancelado.')
@@ -307,15 +321,17 @@ export async function cancelarConvenio(ctx: Contexto, entrada: unknown): Promise
       throw new ErrorDeNegocio('venta_cerrada', `No se puede cancelar un convenio sobre una venta ${venta?.estado ?? 'inexistente'}.`)
     }
 
-    const [cancelado] = await tx
+    const [actualizado] = await tx
       .update(convenios)
       .set({ estado: 'cancelado', canceladoMotivo: datos.motivo, canceladoPor: idDelActor(ctx.actor), canceladoAt: ctx.ahora, updatedAt: ctx.ahora })
       .where(eq(convenios.id, conv.id))
       .returning()
 
-    await restaurarCuotasConvenioEnTx(tx, ctx, conv, 'Convenio cancelado')
-    return cancelado!
+    const idsCancelar = await restaurarCuotasConvenioEnTx(tx, ctx, conv, 'Convenio cancelado')
+    return { cancelado: actualizado!, facturasCancelarIds: idsCancelar }
   })
+  await cancelarFacturasQuentli(quentli, facturasCancelarIds)
+  return cancelado
 }
 
 /** Lista convenios visibles según el alcance RBAC (`todos` o `propios`) y filtro opcional por venta. */
@@ -347,7 +363,10 @@ export async function listarConvenios(ctx: Contexto, filtro?: unknown): Promise<
  * Cron (A-16): evalúa convenios vigentes revisando sus pagos reales antes de marcarlos
  * como `cumplido` o `incumplido`. Nunca marca incumplido solo por fecha si están pagados.
  */
-export async function sincronizarConvenios(ctx: Contexto): Promise<{ cumplidos: number; incumplidos: number }> {
+export async function sincronizarConvenios(
+  ctx: Contexto,
+  quentli?: ClienteQuentli | null,
+): Promise<{ cumplidos: number; incumplidos: number }> {
   if (ctx.actor.tipo !== 'sistema' || ctx.actor.proceso !== 'cron') throw new ErrorDePermiso('crear_convenio')
   const hoy = hoyMx(ctx.ahora)
 
@@ -356,9 +375,9 @@ export async function sincronizarConvenios(ctx: Contexto): Promise<{ cumplidos: 
   let incumplidos = 0
 
   for (const conv of vigentes) {
-    const nuevo = await enTransaccion(ctx, async (tx) => {
+    const { estado: nuevo, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
       const [bloqueado] = await tx.select().from(convenios).where(eq(convenios.id, conv.id)).for('update')
-      if (!bloqueado || bloqueado.estado !== 'vigente') return 'vigente' as EstadoConvenio
+      if (!bloqueado || bloqueado.estado !== 'vigente') return { estado: 'vigente' as EstadoConvenio, facturasCancelarIds: [] as (string | null)[] }
 
       const cuenta = await cargarEstadoCuentaEnDb(tx, bloqueado.ventaId, ctx.ahora, { bloquear: true })
       const cuotasConvIds = new Set(
@@ -372,14 +391,16 @@ export async function sincronizarConvenios(ctx: Contexto): Promise<{ cumplidos: 
         diasTolerancia: cuenta.venta.diasTolerancia ?? 0,
       })
 
+      let idsCancelar: (string | null)[] = []
       if (evaluado !== bloqueado.estado) {
         await tx.update(convenios).set({ estado: evaluado, updatedAt: ctx.ahora }).where(eq(convenios.id, bloqueado.id))
         if (evaluado === 'incumplido') {
-          await restaurarCuotasConvenioEnTx(tx, ctx, bloqueado, 'Convenio incumplido')
+          idsCancelar = await restaurarCuotasConvenioEnTx(tx, ctx, bloqueado, 'Convenio incumplido')
         }
       }
-      return evaluado
+      return { estado: evaluado, facturasCancelarIds: idsCancelar }
     })
+    await cancelarFacturasQuentli(quentli, facturasCancelarIds)
     if (nuevo === 'cumplido') cumplidos++
     else if (nuevo === 'incumplido') incumplidos++
   }

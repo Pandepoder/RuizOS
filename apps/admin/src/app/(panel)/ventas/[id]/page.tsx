@@ -3,6 +3,7 @@ import { formatearMxn, hoyMx } from '@ruiz/dominio'
 import {
   ETIQUETA_FORMA_PAGO,
   listarClientes,
+  listarCobrosPendientesVenta,
   listarContratosVenta,
   listarConvenios,
   listarCuentasBancarias,
@@ -36,6 +37,7 @@ import {
   registrarPagoCajaAccion,
   subirContratoFirmadoAccion,
   traspasarVentaAccion,
+  verificarCobroStaffAccion,
 } from '@/acciones/pagos'
 import { cancelarVentaAccion, extenderVigenciaVentaAccion } from '@/acciones/ventas'
 import { FormularioAccion } from '@/componentes/formulario-accion'
@@ -53,6 +55,15 @@ const ETIQUETA_ESTADO_CUOTA = {
   vencida: 'Vencida',
   por_vencer: 'Por vencer',
   pendiente: 'Pendiente',
+} as const
+
+const ETIQUETA_CONCEPTO_APP = {
+  apartado: 'Apartado',
+  enganche: 'Enganche',
+  capital: 'Capital',
+  recargo: 'Recargo',
+  cargo_extra: 'Cargo extra',
+  servicios: 'Servicios',
 } as const
 
 const ORDEN_ETAPAS = ['apartada', 'en_enganche', 'activa', 'liquidada'] as const
@@ -92,10 +103,12 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
   const clientesDisponibles = puede(actor, 'traspasar_venta') ? await listarClientes(ctx) : []
 
   const vigente = venta.estado !== 'cancelada' && venta.estado !== 'liquidada'
+  const cobrosPendientes = verPagos && vigente ? await listarCobrosPendientesVenta(ctx, { ventaId: venta.id }) : []
   const formalizada = venta.formalizadaAt !== null
   const puedeCancelar = vigente && puede(actor, formalizada ? 'cancelar_venta' : 'cancelar_apartado')
   const total = cuotas.filter((c) => c.estado === 'vigente').reduce((s, c) => s + c.montoCentavos, 0)
   const hoy = hoyMx(ctx.ahora)
+  const cuotaPorId = new Map(cuotas.map((c) => [c.id, c]))
 
   return (
     <div className="grid gap-6">
@@ -173,9 +186,9 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
         <LineaTiempoPasos pasos={pasosDeVenta(venta.estado)} />
         {cuenta && venta.precioCentavos > 0 ? (
           <BarraProgreso
-            porcentaje={(cuenta.resumen.totalPagadoVigenteCentavos / venta.precioCentavos) * 100}
-            etiqueta="Avance de liquidación sobre el precio pactado"
-            detalle={`${formatearMxn(cuenta.resumen.totalPagadoVigenteCentavos)} de ${formatearMxn(venta.precioCentavos)}`}
+            porcentaje={(cuenta.resumen.capitalCubiertoPrecioCentavos / venta.precioCentavos) * 100}
+            etiqueta="Capital cubierto sobre el precio pactado"
+            detalle={`${formatearMxn(cuenta.resumen.capitalCubiertoPrecioCentavos)} de ${formatearMxn(venta.precioCentavos)}`}
           />
         ) : null}
         <nav
@@ -248,7 +261,14 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
             <>
               <Dato etiqueta="Total pagado vigente" valor={formatearMxn(cuenta.resumen.totalPagadoVigenteCentavos)} fuerte />
               <Dato etiqueta="Exigible al día de hoy" valor={formatearMxn(cuenta.resumen.saldoExigibleHoyCentavos)} />
-              <Dato etiqueta="Saldo total restante" valor={formatearMxn(cuenta.resumen.saldoTotalRestanteCentavos)} fuerte />
+              <Dato
+                etiqueta="Saldo total restante"
+                valor={formatearMxn(venta.estado === 'cancelada' ? 0 : cuenta.resumen.saldoTotalOperacionCentavos)}
+                fuerte
+              />
+              {cuenta.resumen.saldoPendientePorFormalizarCentavos > 0 ? (
+                <Dato etiqueta="Saldo por formalizar" valor={formatearMxn(cuenta.resumen.saldoPendientePorFormalizarCentavos)} />
+              ) : null}
               <Dato etiqueta="Cuotas vencidas" valor={String(cuenta.resumen.cuotasVencidas)} />
             </>
           ) : null}
@@ -268,10 +288,52 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
         </Tarjeta>
       ) : null}
 
+      {verPagos && cobrosPendientes.length > 0 ? (
+        <Tarjeta className="grid gap-3">
+          <div>
+            <h2 className="font-semibold">Cobros en línea pendientes en Quentli ({cobrosPendientes.length})</h2>
+            <p className="text-xs text-tenue">
+              Consulta directamente a Quentli si el cliente ya liquidó alguno de estos cobros antes de recibir efectivo en caja.
+            </p>
+          </div>
+          <ul className="grid gap-2 text-sm">
+            {cobrosPendientes.map((cp) => (
+              <li key={cp.id} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-aviso/40 bg-aviso/10 p-3">
+                <div>
+                  <p className="font-medium">
+                    Cobro #{cp.id} ({cp.cuotaId === null ? 'Varias cuotas' : cp.tipo}) ·{' '}
+                    <span className="cifra font-semibold">{formatearMxn(cp.montoCentavos)}</span>
+                  </p>
+                  <p className="font-mono text-xs text-tenue">
+                    {cp.pasarelaObjetoId ?? 'Sin objeto asignado'} · Creado {fechaHora.format(cp.createdAt)}
+                  </p>
+                </div>
+                {puede(actor, 'registrar_pago') ? (
+                  <FormularioAccion
+                    accion={verificarCobroStaffAccion}
+                    textoBoton="Verificar en Quentli"
+                    textoEnviando="Verificando…"
+                    variante="secundario"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <input type="hidden" name="cobroId" value={cp.id} />
+                  </FormularioAccion>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Tarjeta>
+      ) : null}
+
       {vigente && puede(actor, 'registrar_pago') ? (
         <Tarjeta>
           <h2 className="mb-4 font-semibold">Registrar pago en caja</h2>
-          <FormularioAccion accion={registrarPagoCajaAccion} textoBoton="Registrar pago" textoEnviando="Registrando…" limpiarAlTerminar className="grid gap-4 sm:grid-cols-3">
+          {cobrosPendientes.length > 0 ? (
+            <Alerta tono="aviso" className="mb-4">
+              Esta venta tiene {cobrosPendientes.length} cobro(s) en línea pendiente(s) en Quentli. Verifica arriba si el cliente ya pagó antes de cobrar en caja; al registrar en caja las facturas abiertas de las cuotas cubiertas se cancelarán automáticamente.
+            </Alerta>
+          ) : null}
+          <FormularioAccion accion={registrarPagoCajaAccion} textoBoton="Registrar pago" textoEnviando="Registrando…" limpiarAlTerminar idempotente className="grid gap-4 sm:grid-cols-3">
             <input type="hidden" name="ventaId" value={venta.id} />
             <Campo etiqueta="Monto (pesos)" htmlFor="pago_monto">
               <Entrada id="pago_monto" name="monto" inputMode="decimal" required />
@@ -382,6 +444,7 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
                 <th scope="col" className="px-4 py-3 font-medium">Folio</th>
                 <th scope="col" className="px-4 py-3 font-medium">Fecha</th>
                 <th scope="col" className="px-4 py-3 font-medium">Forma / origen</th>
+                <th scope="col" className="px-4 py-3 font-medium">Aplicado a</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Monto</th>
                 <th scope="col" className="px-4 py-3 font-medium">Estado</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Acciones</th>
@@ -390,7 +453,7 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
             <tbody>
               {cuenta.pagos.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-tenue">
+                  <td colSpan={7} className="px-4 py-6 text-center text-tenue">
                     Aún no hay pagos registrados.
                   </td>
                 </tr>
@@ -401,16 +464,46 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
                   <td className="px-4 py-2">{formatearFecha(p.fechaPago)}</td>
                   <td className="px-4 py-2">
                     {ETIQUETA_FORMA_PAGO[p.formaPago]} · <span className="text-xs text-tenue">{p.origen}</span>
+                    {p.cuentaBancariaNombre ? (
+                      <p className="text-xs text-tenue">
+                        {[p.cuentaBanco, p.cuentaBancariaNombre].filter(Boolean).join(' · ')}
+                      </p>
+                    ) : null}
                     {p.referenciaExterna ? (
                       <div className="mt-0.5 flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs text-tenue">{p.referenciaExterna}</span>
                         <BotonCopiar texto={p.referenciaExterna} etiqueta="Copiar" />
                       </div>
                     ) : null}
+                    {p.notas ? <p className="mt-0.5 text-xs text-tenue">{p.notas}</p> : null}
+                  </td>
+                  <td className="px-4 py-2 text-xs text-tenue">
+                    {p.aplicaciones.length > 0 ? (
+                      <ul className="grid gap-0.5">
+                        {p.aplicaciones.map((app) => {
+                          const cuota = app.cuotaId ? cuotaPorId.get(app.cuotaId) : undefined
+                          const prefijoCuota = cuota
+                            ? `${ETIQUETA_TIPO_CUOTA[cuota.tipo]}${cuota.tipo === 'mensualidad' || cuota.tipo === 'convenio' ? ` ${cuota.numero}` : ''} · `
+                            : ''
+                          return (
+                            <li key={app.id}>
+                              {prefijoCuota}
+                              {ETIQUETA_CONCEPTO_APP[app.concepto]}:{' '}
+                              <span className="cifra font-medium text-texto">{formatearMxn(app.montoCentavos)}</span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="px-4 py-2 text-right font-semibold tabular-nums">{formatearMxn(p.montoCentavos)}</td>
                   <td className="px-4 py-2">
                     <Insignia tono={p.estado === 'vigente' ? 'exito' : 'peligro'}>{p.estado}</Insignia>
+                    {p.estado === 'cancelado' && p.canceladoMotivo ? (
+                      <p className="mt-1 max-w-48 text-xs text-peligro">{p.canceladoMotivo}</p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-2 text-right">
                     <div className="flex flex-wrap justify-end gap-2">

@@ -1,3 +1,4 @@
+import { infra, obtenerConfiguracionPublica } from '@ruiz/operaciones'
 import type { Metadata } from 'next'
 import { Cormorant_Garamond, Montserrat } from 'next/font/google'
 import type { ReactNode } from 'react'
@@ -46,7 +47,8 @@ export const metadata: Metadata = {
 // La CSP con nonce exige render por petición.
 export const dynamic = 'force-dynamic'
 
-export default function Raiz({ children }: { children: ReactNode }) {
+export default async function Raiz({ children }: { children: ReactNode }) {
+  const config = await obtenerConfiguracionPublica(infra().db).catch(() => undefined)
   return (
     <html lang="es-MX" className={`${montserrat.variable} ${cormorant.variable}`}>
       <body className="relative flex min-h-dvh flex-col bg-fondo text-texto antialiased">
@@ -60,7 +62,7 @@ export default function Raiz({ children }: { children: ReactNode }) {
         <div id="contenido-principal" tabIndex={-1} className="flex-1 focus:outline-none">
           {children}
         </div>
-        <PiePortal />
+        <PiePortal config={config} />
       </body>
     </html>
   )

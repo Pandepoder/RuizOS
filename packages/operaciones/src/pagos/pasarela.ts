@@ -5,6 +5,7 @@
  * recepción idempotente de webhooks firmados y verificación de pagos en línea.
  */
 
+import { randomUUID } from 'node:crypto'
 import { ErrorDePermiso, autorizar } from '@ruiz/auth'
 import { type Tx, esquema } from '@ruiz/db'
 import {
@@ -25,16 +26,18 @@ import {
   validarIdQuentli,
   verificarFirmaWebhookQuentli,
 } from '@ruiz/quentli'
-import { and, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, textoLargo } from '../catalogo/esquemas'
 import { restriccionDe } from '../catalogo/lotes'
 import { type Contexto } from '../contexto'
+import type { ServicioCorreo } from '../infra/correo'
 import { exigirDentroDeLimite } from '../infra/limites'
 import { logger } from '../infra/logger'
 import { enTransaccion, registrarBitacora } from '../transaccion'
-import { actualizarEstadoVentaPorPagos } from './caja'
+import { ETIQUETA_FORMA_PAGO, actualizarEstadoVentaPorPagos } from './caja'
 import { cargarEstadoCuentaEnDb } from './estado-cuenta'
+import { type DatosCorreoConfirmacionPago, cancelarFacturasQuentli, enviarCorreoConfirmacionPago } from './soporte-pasarela'
 
 const { aplicacionesPago, clientes, cobros, cuotas, desarrollos, eventosPasarela, lotes, pagos, ventas } = esquema
 
@@ -105,7 +108,7 @@ async function consultarObjetoEnQuentli(
     return {
       existe: true,
       pagado: s.pagada,
-      cancelado: s.status === 'CANCELED' || s.status === 'CANCELLED',
+      cancelado: s.status === 'CANCELED' || s.status === 'CANCELLED' || s.status === 'EXPIRED',
       customerId: null,
       montoPagadoCentavos: s.amountPaidCentavos,
       formaPago: s.paymentType,
@@ -121,16 +124,39 @@ export interface ResultadoRegistroPasarela {
   estadoVenta?: EstadoVenta
 }
 
+interface EfectosPostPagoPasarela {
+  facturasCancelarIds: (string | null)[]
+  datosCorreo: DatosCorreoConfirmacionPago | null
+}
+
+interface ResultadoRegistroPasarelaInterno extends ResultadoRegistroPasarela {
+  efectos?: EfectosPostPagoPasarela
+}
+
+async function aplicarEfectosPostPagoPasarela(
+  db: Contexto['db'],
+  quentli: ClienteQuentli,
+  correo: ServicioCorreo | undefined,
+  efectos?: EfectosPostPagoPasarela,
+): Promise<void> {
+  if (!efectos) return
+  await cancelarFacturasQuentli(quentli, efectos.facturasCancelarIds)
+  await enviarCorreoConfirmacionPago(correo, efectos.datosCorreo, db)
+}
+
 /**
  * Operación ÚNICA e idempotente para registrar en nuestra contabilidad un cobro pagado en Quentli.
- * La invocan tanto el webhook como `verificarCobroCliente` y `iniciarPagoCuota` (PQ-04, PQ-05, PQ-06).
+ * La invocan tanto el webhook como `verificarCobroCliente`, `verificarCobroStaff` y `iniciarPagoCuota` (PQ-04, PQ-05, PQ-06).
  */
 export async function registrarPagoDePasarela(
   ctx: Contexto,
   quentli: ClienteQuentli,
   cobroId: number,
+  correo?: ServicioCorreo,
 ): Promise<ResultadoRegistroPasarela> {
-  return enTransaccion(ctx, async (tx) => registrarPagoDePasarelaEnTx(tx, ctx, quentli, cobroId))
+  const interno = await enTransaccion(ctx, async (tx) => registrarPagoDePasarelaEnTx(tx, ctx, quentli, cobroId))
+  await aplicarEfectosPostPagoPasarela(ctx.db, quentli, correo, interno.efectos)
+  return { resultado: interno.resultado, pagoId: interno.pagoId, ...(interno.estadoVenta ? { estadoVenta: interno.estadoVenta } : {}) }
 }
 
 async function registrarPagoDePasarelaEnTx(
@@ -139,7 +165,7 @@ async function registrarPagoDePasarelaEnTx(
   quentli: ClienteQuentli,
   cobroId: number,
   verificadoPreviamente?: Awaited<ReturnType<typeof consultarObjetoEnQuentli>>,
-): Promise<ResultadoRegistroPasarela> {
+): Promise<ResultadoRegistroPasarelaInterno> {
   const [cobro] = await tx.select().from(cobros).where(eq(cobros.id, cobroId)).for('update')
   if (!cobro) throw new ErrorDeNegocio('cobro_no_encontrado', 'El cobro no existe.')
 
@@ -240,12 +266,20 @@ async function registrarPagoDePasarelaEnTx(
   }
 
   const saldoObjetivo = cobro.cuotaId ? cuenta.saldos.find((s) => s.cuotaId === cobro.cuotaId) : undefined
+  const cargosDetalleCoinciden =
+    !cobro.desglose.cargosDetalle ||
+    cobro.desglose.cargosDetalle.every((det) => {
+      if (det.montoCentavos <= 0) return true
+      const pendiente = saldoObjetivo?.cargosDetalle.find((c) => c.cargoExtraId === det.cargoExtraId)?.pendienteCentavos ?? 0
+      return pendiente >= det.montoCentavos
+    })
   const desgloseAplicableEnObjetivo =
     saldoObjetivo !== undefined &&
     saldoObjetivo.pendienteTotalCentavos >= cobro.montoCentavos &&
+    saldoObjetivo.recargoPendienteCentavos === cobro.desglose.recargo &&
+    saldoObjetivo.cargosPendientesCentavos === cobro.desglose.cargosExtra &&
     saldoObjetivo.capitalPendienteCentavos >= cobro.desglose.capital &&
-    saldoObjetivo.recargoPendienteCentavos >= cobro.desglose.recargo &&
-    saldoObjetivo.cargosPendientesCentavos >= cobro.desglose.cargosExtra
+    cargosDetalleCoinciden
 
   const aplicaciones = desgloseAplicableEnObjetivo
     ? construirAplicacionesDeCobro(cobro, cuotaTipo)
@@ -255,6 +289,7 @@ async function registrarPagoDePasarelaEnTx(
       cuotaObjetivoId: saldoObjetivo && saldoObjetivo.pendienteTotalCentavos > 0 ? saldoObjetivo.cuotaId : undefined,
       permitirServiciosExcedente: false,
     })
+  const fechaPago = hoyMx(ctx.ahora) // PQ-19 / A-06: fecha de México
   let pagoId: number
   try {
     const [pago] = await tx
@@ -262,7 +297,7 @@ async function registrarPagoDePasarelaEnTx(
       .values({
         ventaId: venta.id,
         clienteId: cobro.clienteId,
-        fechaPago: hoyMx(ctx.ahora), // PQ-19 / A-06: fecha de México
+        fechaPago,
         montoCentavos: cobro.montoCentavos,
         formaPago: q.formaPago, // N-09: forma real reportada por Quentli
         origen: 'pasarela',
@@ -290,8 +325,46 @@ async function registrarPagoDePasarelaEnTx(
   )
 
   await tx.update(cobros).set({ estado: 'pagado', pagadoAt: ctx.ahora, updatedAt: ctx.ahora }).where(eq(cobros.id, cobro.id))
+
+  const cuotasAfectadas = [...new Set(aplicaciones.map((a) => a.cuotaId).filter((x): x is number => x !== null))]
+  const otrosCancelados = await tx
+    .update(cobros)
+    .set({
+      estado: 'cancelado',
+      motivoRevision: `Cancelado automáticamente tras pago en línea #${pagoId}`,
+      updatedAt: ctx.ahora,
+    })
+    .where(
+      and(
+        eq(cobros.ventaId, venta.id),
+        eq(cobros.estado, 'pendiente'),
+        ne(cobros.id, cobro.id),
+        cuotasAfectadas.length > 0 ? or(inArray(cobros.cuotaId, cuotasAfectadas), isNull(cobros.cuotaId)) : isNull(cobros.cuotaId),
+      ),
+    )
+    .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
+
   const estadoVenta = await actualizarEstadoVentaPorPagos(tx, ctx, venta.id)
-  return { resultado: 'registrado', pagoId, estadoVenta }
+  const [cli] = await tx.select({ email: clientes.email }).from(clientes).where(eq(clientes.id, cobro.clienteId))
+
+  return {
+    resultado: 'registrado',
+    pagoId,
+    estadoVenta,
+    efectos: {
+      facturasCancelarIds: otrosCancelados.map((c) => c.pasarelaObjetoId),
+      datosCorreo: {
+        pagoId,
+        clienteEmail: cli?.email ?? null,
+        clienteNombre: cuenta.clienteNombre,
+        desarrolloNombre: cuenta.desarrollo.nombre,
+        loteClave: cuenta.lote.clave,
+        montoCentavos: cobro.montoCentavos,
+        formaPagoEtiqueta: ETIQUETA_FORMA_PAGO[q.formaPago],
+        fechaPago,
+      },
+    },
+  }
 }
 
 /**
@@ -436,6 +509,7 @@ export async function iniciarPagoCuotaEnLinea(
   quentli: ClienteQuentli,
   entrada: unknown,
   portalUrlBase: string,
+  correo?: ServicioCorreo,
 ): Promise<{ yaPagado: boolean; cobroId: number; urlPago: string | null; pagoId?: number | null }> {
   const datos = z.strictObject({ cuotaId: id }).parse(entrada)
   if (ctx.actor.tipo !== 'cliente') throw new ErrorDePermiso('ver_pagos')
@@ -443,8 +517,10 @@ export async function iniciarPagoCuotaEnLinea(
 
   await exigirDentroDeLimite({ db: ctx.db, clave: `pagar:cliente:${clienteId}`, ventanaSegundos: 60, maximo: 20, ahora: ctx.ahora })
 
+  let efectosPostPago: EfectosPostPagoPasarela | undefined
+  let respuesta: { yaPagado: boolean; cobroId: number; urlPago: string | null; pagoId?: number | null }
   try {
-    return await enTransaccion(ctx, async (tx) => {
+    respuesta = await enTransaccion(ctx, async (tx) => {
       const [cuota] = await tx.select().from(cuotas).where(eq(cuotas.id, datos.cuotaId))
       if (!cuota || cuota.estado !== 'vigente') throw new ErrorDeNegocio('cuota_no_encontrada', 'La cuota no existe o no está vigente.')
 
@@ -482,6 +558,7 @@ export async function iniciarPagoCuotaEnLinea(
           const qMulti = await consultarObjetoEnQuentli(quentli, cm.pasarelaObjetoId)
           if (qMulti.existe && qMulti.pagado) {
             const r = await registrarPagoDePasarelaEnTx(tx, ctx, quentli, cm.id, qMulti)
+            efectosPostPago = r.efectos
             return { yaPagado: true, cobroId: cm.id, urlPago: null, pagoId: r.pagoId }
           }
         }
@@ -501,6 +578,7 @@ export async function iniciarPagoCuotaEnLinea(
         // PQ-12 / N-01: si ya estaba pagada en Quentli (webhook no llegó aún), regístrala y NO crees otra factura.
         if (q.existe && q.pagado) {
           const r = await registrarPagoDePasarelaEnTx(tx, ctx, quentli, existente.id, q)
+          efectosPostPago = r.efectos
           return { yaPagado: true, cobroId: existente.id, urlPago: null, pagoId: r.pagoId }
         }
         if (q.existe && !q.pagado && !q.cancelado) {
@@ -583,6 +661,8 @@ export async function iniciarPagoCuotaEnLinea(
     }
     throw e
   }
+  await aplicarEfectosPostPagoPasarela(ctx.db, quentli, correo, efectosPostPago)
+  return respuesta
 }
 
 /**
@@ -594,6 +674,7 @@ export async function iniciarPagoMultiplesCuotasEnLinea(
   quentli: ClienteQuentli,
   entrada: unknown,
   portalUrlBase: string,
+  correo?: ServicioCorreo,
 ): Promise<{ yaPagado: boolean; cobroId: number; urlPago: string | null; pagoId?: number | null }> {
   const datos = z
     .strictObject({
@@ -609,13 +690,15 @@ export async function iniciarPagoMultiplesCuotasEnLinea(
     if (cuentaPre.venta.clienteId !== clienteId) throw new ErrorDePermiso('ver_pagos')
     const primera = cuentaPre.saldos.find((s) => s.pendienteTotalCentavos > 0)
     if (!primera) throw new ErrorDeNegocio('cuota_pagada', 'Esta venta no tiene cuotas pendientes.')
-    return iniciarPagoCuotaEnLinea(ctx, quentli, { cuotaId: primera.cuotaId }, portalUrlBase)
+    return iniciarPagoCuotaEnLinea(ctx, quentli, { cuotaId: primera.cuotaId }, portalUrlBase, correo)
   }
 
   await exigirDentroDeLimite({ db: ctx.db, clave: `pagar:cliente:${clienteId}`, ventanaSegundos: 60, maximo: 20, ahora: ctx.ahora })
 
+  let efectosPostPago: EfectosPostPagoPasarela | undefined
+  let respuesta: { yaPagado: boolean; cobroId: number; urlPago: string | null; pagoId?: number | null }
   try {
-    return await enTransaccion(ctx, async (tx) => {
+    respuesta = await enTransaccion(ctx, async (tx) => {
       const cuenta = await cargarEstadoCuentaEnDb(tx, datos.ventaId, ctx.ahora, { bloquear: true })
       if (cuenta.venta.clienteId !== clienteId) throw new ErrorDePermiso('ver_pagos')
       if (cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada') {
@@ -648,6 +731,7 @@ export async function iniciarPagoMultiplesCuotasEnLinea(
           const qInd = await consultarObjetoEnQuentli(quentli, ind.pasarelaObjetoId)
           if (qInd.existe && qInd.pagado) {
             const r = await registrarPagoDePasarelaEnTx(tx, ctx, quentli, ind.id, qInd)
+            efectosPostPago = r.efectos
             return { yaPagado: true, cobroId: ind.id, urlPago: null, pagoId: r.pagoId }
           }
           if (ind.pasarelaObjetoId.startsWith('inv_')) {
@@ -663,6 +747,7 @@ export async function iniciarPagoMultiplesCuotasEnLinea(
         const q = await consultarObjetoEnQuentli(quentli, existente.pasarelaObjetoId)
         if (q.existe && q.pagado) {
           const r = await registrarPagoDePasarelaEnTx(tx, ctx, quentli, existente.id, q)
+          efectosPostPago = r.efectos
           return { yaPagado: true, cobroId: existente.id, urlPago: null, pagoId: r.pagoId }
         }
         if (q.existe && !q.pagado && !q.cancelado && existente.montoCentavos === montoTotalCentavos && existente.urlPago) {
@@ -717,6 +802,8 @@ export async function iniciarPagoMultiplesCuotasEnLinea(
     }
     throw e
   }
+  await aplicarEfectosPostPagoPasarela(ctx.db, quentli, correo, efectosPostPago)
+  return respuesta
 }
 
 /**
@@ -727,6 +814,7 @@ export async function verificarCobroCliente(
   ctx: Contexto,
   quentli: ClienteQuentli,
   entrada: unknown,
+  correo?: ServicioCorreo,
 ): Promise<ResultadoRegistroPasarela> {
   const datos = z.strictObject({ cobroId: id }).parse(entrada)
   if (ctx.actor.tipo !== 'cliente') throw new ErrorDePermiso('ver_pagos')
@@ -740,7 +828,7 @@ export async function verificarCobroCliente(
   }
 
   try {
-    return await registrarPagoDePasarela(ctx, quentli, cobro.id)
+    return await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
   } catch (e) {
     if (e instanceof ErrorDePasarela) {
       logger.error({ codigo: e.codigo, detalle: e.detalleInterno, cobroId: cobro.id }, 'Error de Quentli al verificar cobro')
@@ -758,6 +846,7 @@ export async function procesarWebhookQuentli(
   ctx: Contexto,
   quentli: ClienteQuentli,
   p: { cuerpoCrudo: string; firmaHeader: string | null; timestampHeader?: string | null; secretoWebhook: string | undefined; exigirTimestamp?: boolean },
+  correo?: ServicioCorreo,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   if (ctx.actor.tipo !== 'sistema' || ctx.actor.proceso !== 'webhook') throw new ErrorDePermiso('registrar_pago')
 
@@ -771,6 +860,23 @@ export async function procesarWebhookQuentli(
   })
   if (!verif.valida) {
     logger.warn({ motivo: verif.motivo }, 'Webhook de Quentli rechazado por firma inválida')
+    await ctx.db
+      .insert(eventosPasarela)
+      .values({
+        pasarela: 'quentli',
+        eventoId: `rechazado:${randomUUID()}`,
+        tipo: 'webhook.rechazado',
+        payload: { motivo: verif.motivo ?? 'firma_invalida' },
+        firmaValida: false,
+        recibidoAt: ctx.ahora,
+        procesadoAt: ctx.ahora,
+        intentos: 1,
+        resultado: 'firma_invalida',
+        error: (verif.motivo ?? 'Firma inválida').slice(0, 400),
+      })
+      .catch((e) => {
+        logger.warn({ err: e instanceof Error ? e.message : 'error' }, 'No se pudo auditar webhook rechazado')
+      })
     return { status: 401, body: { error: 'Firma inválida' } }
   }
 
@@ -778,6 +884,23 @@ export async function procesarWebhookQuentli(
   try {
     evento = parsearEventoWebhookQuentli(p.cuerpoCrudo)
   } catch {
+    await ctx.db
+      .insert(eventosPasarela)
+      .values({
+        pasarela: 'quentli',
+        eventoId: `invalido:${randomUUID()}`,
+        tipo: 'webhook.invalido',
+        payload: { motivo: 'payload_invalido' },
+        firmaValida: true,
+        recibidoAt: ctx.ahora,
+        procesadoAt: ctx.ahora,
+        intentos: 1,
+        resultado: 'payload_invalido',
+        error: 'El cuerpo del webhook no cumple el esquema esperado.',
+      })
+      .catch((e) => {
+        logger.warn({ err: e instanceof Error ? e.message : 'error' }, 'No se pudo auditar webhook con payload inválido')
+      })
     return { status: 400, body: { error: 'Evento inválido' } }
   }
 
@@ -834,6 +957,7 @@ export async function procesarWebhookQuentli(
     }
 
     const r = await enTransaccion(ctx, async (tx) => registrarPagoDePasarelaEnTx(tx, ctx, quentli, cobro.id, q))
+    await aplicarEfectosPostPagoPasarela(ctx.db, quentli, correo, r.efectos)
     await marcarEvento(r.resultado)
     return { status: 200, body: { ok: true, resultado: r.resultado, pagoId: r.pagoId } }
   } catch (e) {
@@ -966,4 +1090,91 @@ export async function resolverCobroRevision(ctx: Contexto, entrada: unknown): Pr
 
     return actualizado!
   })
+}
+
+/** Lista los cobros en línea pendientes de una venta específica para control de caja y portal. */
+export async function listarCobrosPendientesVenta(ctx: Contexto, entrada: unknown): Promise<Cobro[]> {
+  const datos = z.strictObject({ ventaId: id }).parse(entrada)
+  const [venta] = await ctx.db
+    .select({ id: ventas.id, clienteId: ventas.clienteId, vendedorUsuarioId: ventas.vendedorUsuarioId })
+    .from(ventas)
+    .where(eq(ventas.id, datos.ventaId))
+  if (!venta) throw new ErrorDeNegocio('venta_no_encontrada', 'La venta no existe.')
+
+  if (ctx.actor.tipo === 'cliente') {
+    if (venta.clienteId !== ctx.actor.clienteId) throw new ErrorDePermiso('ver_pagos')
+  } else {
+    autorizar(ctx.actor, 'ver_pagos', { propietarioUsuarioId: venta.vendedorUsuarioId })
+  }
+
+  return ctx.db
+    .select()
+    .from(cobros)
+    .where(and(eq(cobros.ventaId, venta.id), eq(cobros.estado, 'pendiente')))
+    .orderBy(desc(cobros.id))
+    .limit(50)
+}
+
+/**
+ * Permite al personal autorizado (`registrar_pago`) consultar en Quentli un cobro pendiente
+ * específico y reflejarlo de inmediato en la contabilidad sin esperar al cron o webhook.
+ */
+export async function verificarCobroStaff(
+  ctx: Contexto,
+  quentli: ClienteQuentli,
+  entrada: unknown,
+  correo?: ServicioCorreo,
+): Promise<ResultadoRegistroPasarela> {
+  const datos = z.strictObject({ cobroId: id }).parse(entrada)
+  autorizar(ctx.actor, 'registrar_pago')
+
+  const [cobro] = await ctx.db.select({ id: cobros.id }).from(cobros).where(eq(cobros.id, datos.cobroId))
+  if (!cobro) throw new ErrorDeNegocio('cobro_no_encontrado', 'El cobro no existe.')
+
+  try {
+    return await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
+  } catch (e) {
+    if (e instanceof ErrorDePasarela) {
+      logger.error({ codigo: e.codigo, detalle: e.detalleInterno, cobroId: cobro.id }, 'Error de Quentli al verificar cobro desde admin')
+      throw new ErrorDeNegocio('pasarela_error', e.message)
+    }
+    throw e
+  }
+}
+
+/**
+ * Conciliación ligera automática al cargar el portal del cliente: revisa hasta 5 cobros
+ * `pendiente` recientes del titular autenticado para reflejar pagos ya liquidados en Quentli
+ * incluso si el navegador cerró la pestaña antes de volver con `?cobro=`.
+ */
+export async function verificarCobrosPendientesCliente(
+  ctx: Contexto,
+  quentli: ClienteQuentli,
+  correo?: ServicioCorreo,
+): Promise<{ revisados: number; registrados: { cobroId: number; pagoId: number }[]; errores: number }> {
+  if (ctx.actor.tipo !== 'cliente') throw new ErrorDePermiso('ver_pagos')
+  const pendientes = await ctx.db
+    .select({ id: cobros.id })
+    .from(cobros)
+    .where(and(eq(cobros.clienteId, ctx.actor.clienteId), eq(cobros.estado, 'pendiente'), isNotNull(cobros.pasarelaObjetoId)))
+    .orderBy(desc(cobros.id))
+    .limit(5)
+
+  const registrados: { cobroId: number; pagoId: number }[] = []
+  let errores = 0
+  for (const c of pendientes) {
+    try {
+      const r = await registrarPagoDePasarela(ctx, quentli, c.id, correo)
+      if (r.resultado === 'registrado' && r.pagoId) {
+        registrados.push({ cobroId: c.id, pagoId: r.pagoId })
+      }
+    } catch (e) {
+      errores++
+      logger.warn(
+        { cobroId: c.id, error: e instanceof Error ? e.message : 'error pasarela' },
+        'Error no bloqueante al verificar cobro pendiente en portal',
+      )
+    }
+  }
+  return { revisados: pendientes.length, registrados, errores }
 }

@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import { formatearMxn } from '@ruiz/dominio'
 import { ETIQUETA_FORMA_PAGO, listarMisPagosPortal } from '@ruiz/operaciones'
 import { Alerta, BarraProgreso, Insignia, SelloSeguridad, Tarjeta } from '@ruiz/ui'
-import { iniciarPagoCuotaAccion } from '@/acciones/portal'
+import { iniciarPagoCuotaAccion, verificarCobroPortalAccion } from '@/acciones/portal'
 import { BotonPagoOnline } from '@/componentes/boton-pago-online'
 import { CalculadoraAdelantoCuotas } from '@/componentes/calculadora-adelanto-cuotas'
+import { FormularioAccion } from '@/componentes/formulario-accion'
 import { contextoDe, requerirCliente } from '@/servidor/auth'
-import { verificarCobroDesdeQuery } from '@/servidor/verificacion-cobro'
+import { autoConciliarCobrosPendientesPortal, verificarCobroDesdeQuery } from '@/servidor/verificacion-cobro'
 
 export const metadata: Metadata = {
   title: 'Mis pagos',
@@ -18,14 +19,29 @@ const formatearFecha = (f: string) => fechaLarga.format(new Date(`${f}T00:00:00Z
 
 const ETIQUETA_TIPO = { apartado: 'Apartado', enganche: 'Enganche', mensualidad: 'Mensualidad', convenio: 'Convenio' } as const
 const ETIQUETA_ESTADO_CUOTA = { pagada: 'Pagada', parcial: 'Parcial', vencida: 'Vencida', por_vencer: 'Por vencer', pendiente: 'Pendiente' } as const
+const ETIQUETA_CONCEPTO_APP = {
+  apartado: 'Apartado',
+  enganche: 'Enganche',
+  capital: 'Capital',
+  recargo: 'Recargo',
+  cargo_extra: 'Cargo extra',
+  servicios: 'Servicios',
+} as const
 
 export default async function PaginaMisPagos({ searchParams }: { searchParams: Promise<{ cobro?: string }> }) {
   const { actor } = await requerirCliente()
   const ctx = await contextoDe(actor)
   const { cobro } = await searchParams
-  const aviso = await verificarCobroDesdeQuery(ctx, cobro)
+  const aviso = (await verificarCobroDesdeQuery(ctx, cobro)) ?? (await autoConciliarCobrosPendientesPortal(ctx))
 
   const { fechaMexico, cuentas } = await listarMisPagosPortal(ctx)
+  const cuentasFormalizadas = cuentas.filter((c) => c.venta.formalizadaAt !== null && c.venta.estado !== 'cancelada')
+  const totalCuotasFormalizadas = cuentasFormalizadas.reduce((acc, c) => acc + c.saldos.length, 0)
+  const cuotasPagadasFormalizadas = cuentasFormalizadas.reduce((acc, c) => acc + c.saldos.filter((s) => s.estado === 'pagada').length, 0)
+  const saldoGlobalOperacion = cuentas.reduce(
+    (acc, c) => acc + (c.venta.estado === 'cancelada' ? 0 : c.resumen.saldoTotalOperacionCentavos),
+    0,
+  )
 
   return (
     <main className="mx-auto grid max-w-5xl gap-6 px-4 py-10">
@@ -48,16 +64,17 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
           </Tarjeta>
           <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
             <p className="text-xs font-medium text-tenue uppercase">Cuotas cubiertas</p>
-            <p className="cifra mt-1.5 text-2xl font-bold text-exito">
-              {cuentas.reduce((acc, c) => acc + c.saldos.filter((s) => s.estado === 'pagada').length, 0)} de{' '}
-              {cuentas.reduce((acc, c) => acc + c.saldos.length, 0)}
-            </p>
+            {totalCuotasFormalizadas > 0 ? (
+              <p className="cifra mt-1.5 text-2xl font-bold text-exito">
+                {cuotasPagadasFormalizadas} de {totalCuotasFormalizadas}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-sm font-semibold text-tenue">Plan por formalizar</p>
+            )}
           </Tarjeta>
           <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
             <p className="text-xs font-medium text-tenue uppercase">Saldo global por liquidar</p>
-            <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">
-              {formatearMxn(cuentas.reduce((acc, c) => acc + c.resumen.saldoTotalRestanteCentavos, 0))}
-            </p>
+            <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">{formatearMxn(saldoGlobalOperacion)}</p>
           </Tarjeta>
         </div>
       ) : null}
@@ -67,10 +84,13 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
       ) : (
         cuentas.map((cuenta) => {
           const cerrada = cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada'
+          const formalizada = cuenta.venta.formalizadaAt !== null
           const primeraPendienteId = cuenta.saldos.find((s) => s.pendienteTotalCentavos > 0)?.cuotaId
           const totalCuotas = cuenta.saldos.length
           const cuotasPagadas = cuenta.saldos.filter((s) => s.estado === 'pagada').length
           const pctCuotas = totalCuotas > 0 ? (cuotasPagadas * 100) / totalCuotas : 0
+          const saldoVisibleCentavos = cuenta.venta.estado === 'cancelada' ? 0 : cuenta.resumen.saldoTotalOperacionCentavos
+          const cuotaPorId = new Map(cuenta.saldos.map((s) => [s.cuotaId, s]))
 
           return (
             <div key={cuenta.venta.id} className="grid gap-4">
@@ -81,9 +101,7 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
                       {cuenta.desarrollo.nombre} · Lote {cuenta.lote.clave} (Venta #{cuenta.venta.id})
                     </h2>
                     <div className="flex flex-wrap items-center gap-3 text-sm">
-                      <span className="cifra font-semibold">
-                        Saldo restante: {formatearMxn(cuenta.resumen.saldoTotalRestanteCentavos)}
-                      </span>
+                      <span className="cifra font-semibold">Saldo restante: {formatearMxn(saldoVisibleCentavos)}</span>
                       <a
                         href={`/api/estado-cuenta/${cuenta.venta.id}/pdf`}
                         className="font-semibold text-editorial underline-offset-4 hover:text-marca-fuerte hover:underline"
@@ -92,12 +110,51 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
                       </a>
                     </div>
                   </div>
-                  {totalCuotas > 0 ? (
+                  {formalizada && totalCuotas > 0 ? (
                     <BarraProgreso
                       porcentaje={pctCuotas}
                       etiqueta="Cuotas cubiertas"
                       detalle={`${cuotasPagadas} de ${totalCuotas}`}
                     />
+                  ) : !cerrada ? (
+                    <p className="text-xs text-tenue">
+                      Plan de mensualidades pendiente de formalización
+                      {cuenta.resumen.saldoPendientePorFormalizarCentavos > 0
+                        ? ` · Saldo por formalizar: ${formatearMxn(cuenta.resumen.saldoPendientePorFormalizarCentavos)}`
+                        : ''}
+                    </p>
+                  ) : null}
+                  {!cerrada && cuenta.cobrosPendientes.length > 0 ? (
+                    <div className="grid gap-2 rounded-control border border-aviso/40 bg-aviso/10 p-3 text-xs">
+                      <p className="font-semibold text-texto">Cobros en línea pendientes en Quentli</p>
+                      {cuenta.cobrosPendientes.map((cp) => (
+                        <div key={cp.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-aviso/20 pt-2 first:border-0 first:pt-0">
+                          <span>
+                            Cobro #{cp.id} ({cp.cuotaId === null ? 'Varias cuotas' : cp.tipo}) ·{' '}
+                            <strong className="cifra">{formatearMxn(cp.montoCentavos)}</strong>
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {cp.urlPago ? (
+                              <a
+                                href={cp.urlPago}
+                                className="inline-flex items-center border border-oscuro bg-oscuro px-2.5 py-1 font-semibold text-sobre-marca hover:bg-oscuro-suave"
+                              >
+                                Continuar pago
+                              </a>
+                            ) : null}
+                            <FormularioAccion
+                              accion={verificarCobroPortalAccion}
+                              textoBoton="Ya pagué · Verificar"
+                              textoEnviando="Verificando…"
+                              variante="secundario"
+                              className="flex flex-wrap items-center gap-2"
+                            >
+                              <input type="hidden" name="cobroId" value={cp.id} />
+                            </FormularioAccion>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   ) : null}
                   {!cerrada ? (
                     <CalculadoraAdelantoCuotas
@@ -170,6 +227,7 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
                         <th scope="col" className="px-4 py-3 font-medium">Folio</th>
                         <th scope="col" className="px-4 py-3 font-medium">Fecha</th>
                         <th scope="col" className="px-4 py-3 font-medium">Forma</th>
+                        <th scope="col" className="px-4 py-3 font-medium">Aplicado a</th>
                         <th scope="col" className="px-4 py-3 text-right font-medium">Monto</th>
                         <th scope="col" className="px-4 py-3 font-medium">Estado</th>
                         <th scope="col" className="px-4 py-3 text-right font-medium">Recibo</th>
@@ -181,15 +239,39 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
                           <td className="px-4 py-2.5 font-mono">#{p.id}</td>
                           <td className="px-4 py-2.5">{formatearFecha(p.fechaPago)}</td>
                           <td className="px-4 py-2.5">{ETIQUETA_FORMA_PAGO[p.formaPago]}</td>
+                          <td className="px-4 py-2.5 text-xs text-tenue">
+                            {p.aplicaciones.length > 0 ? (
+                              <ul className="grid gap-0.5">
+                                {p.aplicaciones.map((app) => {
+                                  const cuota = app.cuotaId ? cuotaPorId.get(app.cuotaId) : undefined
+                                  const prefijoCuota = cuota
+                                    ? `${ETIQUETA_TIPO[cuota.tipo]}${cuota.tipo === 'mensualidad' || cuota.tipo === 'convenio' ? ` ${cuota.numero}` : ''} · `
+                                    : ''
+                                  return (
+                                    <li key={app.id}>
+                                      {prefijoCuota}
+                                      {ETIQUETA_CONCEPTO_APP[app.concepto]}:{' '}
+                                      <span className="cifra font-medium text-texto">{formatearMxn(app.montoCentavos)}</span>
+                                    </li>
+                                  )
+                                })}
+                              </ul>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className="cifra px-4 py-2.5 text-right font-semibold">{formatearMxn(p.montoCentavos)}</td>
                           <td className="px-4 py-2.5">
                             <Insignia tono={p.estado === 'vigente' ? 'exito' : 'peligro'}>
                               {p.estado === 'vigente' ? 'Vigente' : 'Cancelado'}
                             </Insignia>
+                            {p.estado === 'cancelado' && p.canceladoMotivo ? (
+                              <p className="mt-1 text-xs text-peligro">{p.canceladoMotivo}</p>
+                            ) : null}
                           </td>
                           <td className="px-4 py-2.5 text-right">
                             <a href={`/api/recibos/${p.id}`} className="font-semibold text-editorial underline-offset-4 hover:text-marca-fuerte hover:underline">
-                              Descargar PDF
+                              {p.estado === 'cancelado' ? 'Descargar PDF (cancelado)' : 'Descargar PDF'}
                             </a>
                           </td>
                         </tr>

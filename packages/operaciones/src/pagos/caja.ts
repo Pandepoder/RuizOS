@@ -20,17 +20,19 @@ import {
   sumarDias,
   validarTransicionVenta,
 } from '@ruiz/dominio'
+import type { ClienteQuentli } from '@ruiz/quentli'
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, pesos, texto, textoLargo } from '../catalogo/esquemas'
 import { restriccionDe } from '../catalogo/lotes'
+import { obtenerConfiguracionPublica } from '../configuracion/sistema'
 import { type Contexto, idDelActor } from '../contexto'
 import type { ServicioCorreo } from '../infra/correo'
-import { logger } from '../infra/logger'
 import { generarPdfReciboPago } from '../infra/pdf/recibo-pago'
 import { construirMarcaCustodiaPdf } from '../privacidad/antifiltracion'
 import { enTransaccion } from '../transaccion'
 import { cargarEstadoCuentaEnDb } from './estado-cuenta'
+import { cancelarFacturasQuentli, enviarCorreoConfirmacionPago } from './soporte-pasarela'
 
 const { ajustes, aplicacionesPago, clientes, cobros, cotizaciones, cuentasBancarias, desarrollos, lotes, pagos, ventas } = esquema
 
@@ -138,7 +140,12 @@ const EntradaPagoCaja = z.strictObject({
  * bancarias duplicadas en la misma cuenta, reparto en cascada (`repartirPagoEnCuotas`) y envío
  * de recibo por correo al cliente cuando hay dirección disponible.
  */
-export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?: ServicioCorreo): Promise<{ pago: Pago; estadoVenta: EstadoVenta }> {
+export async function registrarPagoCaja(
+  ctx: Contexto,
+  entrada: unknown,
+  correo?: ServicioCorreo,
+  quentli?: ClienteQuentli | null,
+): Promise<{ pago: Pago; estadoVenta: EstadoVenta }> {
   const datos = EntradaPagoCaja.parse(entrada)
   autorizar(ctx.actor, 'registrar_pago')
   const responsable = idDelActor(ctx.actor)
@@ -152,6 +159,7 @@ export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?
     pago: Pago
     estadoVenta: EstadoVenta
     idempotente: boolean
+    facturasCancelarIds: (string | null)[]
     clienteEmail: string | null
     clienteNombre: string
     desarrolloNombre: string
@@ -171,6 +179,7 @@ export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?
             pago: previo,
             estadoVenta: vPrev?.estado ?? 'apartada',
             idempotente: true,
+            facturasCancelarIds: [],
             clienteEmail: null,
             clienteNombre: '',
             desarrolloNombre: '',
@@ -257,7 +266,7 @@ export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?
       )
 
       const cuotasIds = [...new Set(aplicaciones.map((a) => a.cuotaId).filter((x): x is number => x !== null))]
-      await tx
+      const cobrosCancelados = await tx
         .update(cobros)
         .set({ estado: 'cancelado', motivoRevision: 'Cuota modificada por pago en caja', updatedAt: ctx.ahora })
         .where(
@@ -267,6 +276,7 @@ export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?
             cuotasIds.length > 0 ? or(inArray(cobros.cuotaId, cuotasIds), isNull(cobros.cuotaId)) : isNull(cobros.cuotaId),
           ),
         )
+        .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
 
       const estadoVenta = await actualizarEstadoVentaPorPagos(tx, ctx, cuenta.venta.id)
       const [cli] = await tx.select({ email: clientes.email }).from(clientes).where(eq(clientes.id, cuenta.venta.clienteId))
@@ -274,6 +284,7 @@ export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?
         pago: pago!,
         estadoVenta,
         idempotente: false,
+        facturasCancelarIds: cobrosCancelados.map((c) => c.pasarelaObjetoId),
         clienteEmail: cli?.email ?? null,
         clienteNombre: cuenta.clienteNombre,
         desarrolloNombre: cuenta.desarrollo.nombre,
@@ -288,29 +299,22 @@ export async function registrarPagoCaja(ctx: Contexto, entrada: unknown, correo?
     throw e
   }
 
-  if (!resultado.idempotente && correo && resultado.clienteEmail) {
-    try {
-      await correo.enviar({
-        para: resultado.clienteEmail,
-        asunto: `[Recibo de Pago #${resultado.pago.id}] Ruiz Inmobiliaria`,
-        texto: [
-          `Hola ${resultado.clienteNombre},`,
-          '',
-          `Registramos exitosamente tu pago #${resultado.pago.id}:`,
-          `Desarrollo: ${resultado.desarrolloNombre} · Lote ${resultado.loteClave}`,
-          `Monto aplicado: ${formatearMxn(resultado.pago.montoCentavos)}`,
-          `Forma de pago: ${ETIQUETA_FORMA_PAGO[resultado.pago.formaPago]}`,
-          `Fecha de pago: ${resultado.pago.fechaPago}`,
-          '',
-          'Puedes consultar tu estado de cuenta y descargar tu recibo PDF desde tu Portal de Clientes.',
-        ].join('\n'),
-      })
-    } catch (e) {
-      logger.warn(
-        { pagoId: resultado.pago.id, error: e instanceof Error ? e.message : 'error correo' },
-        'No se pudo enviar confirmación de pago por correo al cliente',
-      )
-    }
+  if (!resultado.idempotente) {
+    await cancelarFacturasQuentli(quentli, resultado.facturasCancelarIds)
+    await enviarCorreoConfirmacionPago(
+      correo,
+      {
+        pagoId: resultado.pago.id,
+        clienteEmail: resultado.clienteEmail,
+        clienteNombre: resultado.clienteNombre,
+        desarrolloNombre: resultado.desarrolloNombre,
+        loteClave: resultado.loteClave,
+        montoCentavos: resultado.pago.montoCentavos,
+        formaPagoEtiqueta: ETIQUETA_FORMA_PAGO[resultado.pago.formaPago],
+        fechaPago: resultado.pago.fechaPago,
+      },
+      ctx.db,
+    )
   }
 
   return { pago: resultado.pago, estadoVenta: resultado.estadoVenta }
@@ -359,7 +363,11 @@ export async function cancelarPago(ctx: Contexto, entrada: unknown): Promise<Pag
 }
 
 /** Registra una condonación parcial o total sobre el recargo moratorio acumulado de una cuota. */
-export async function condonarRecargo(ctx: Contexto, entrada: unknown): Promise<typeof ajustes.$inferSelect> {
+export async function condonarRecargo(
+  ctx: Contexto,
+  entrada: unknown,
+  quentli?: ClienteQuentli | null,
+): Promise<typeof ajustes.$inferSelect> {
   const datos = z
     .strictObject({
       ventaId: id,
@@ -372,7 +380,7 @@ export async function condonarRecargo(ctx: Contexto, entrada: unknown): Promise<
   const responsable = idDelActor(ctx.actor)
   if (!responsable) throw new ErrorDePermiso('condonar_recargo')
 
-  return enTransaccion(ctx, async (tx) => {
+  const { ajuste, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
     const cuenta = await cargarEstadoCuentaEnDb(tx, datos.ventaId, ctx.ahora, { bloquear: true })
     if (cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada') {
       throw new ErrorDeNegocio('venta_cerrada', `No se pueden condonar recargos de una venta ${cuenta.venta.estado}.`)
@@ -383,7 +391,7 @@ export async function condonarRecargo(ctx: Contexto, entrada: unknown): Promise<
       throw new ErrorDeNegocio('condonacion_excede_recargo', 'El monto a condonar excede el recargo pendiente de la cuota.')
     }
 
-    const [ajuste] = await tx
+    const [creado] = await tx
       .insert(ajustes)
       .values({
         ventaId: cuenta.venta.id,
@@ -396,14 +404,17 @@ export async function condonarRecargo(ctx: Contexto, entrada: unknown): Promise<
       })
       .returning()
 
-    await tx
+    const cancelados = await tx
       .update(cobros)
       .set({ estado: 'cancelado', motivoRevision: 'Recargo condonado en caja', updatedAt: ctx.ahora })
       .where(and(eq(cobros.ventaId, cuenta.venta.id), eq(cobros.estado, 'pendiente'), or(eq(cobros.cuotaId, saldo.cuotaId), isNull(cobros.cuotaId))))
+      .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
 
     await actualizarEstadoVentaPorPagos(tx, ctx, cuenta.venta.id)
-    return ajuste!
+    return { ajuste: creado!, facturasCancelarIds: cancelados.map((c) => c.pasarelaObjetoId) }
   })
+  await cancelarFacturasQuentli(quentli, facturasCancelarIds)
+  return ajuste
 }
 
 export interface PagoEnLista {
@@ -587,7 +598,7 @@ export async function verificarSelloComprobante(
         tipo: 'estado_cuenta',
         folioId: cuenta.venta.id,
         referenciaId: cuenta.venta.loteId,
-        montoCentavos: cuenta.resumen.saldoTotalRestanteCentavos,
+        montoCentavos: cuenta.resumen.saldoTotalOperacionCentavos,
         fechaISO: cuenta.fechaCalculo,
         estado: cuenta.venta.estado,
       },
@@ -599,7 +610,7 @@ export async function verificarSelloComprobante(
       tipo: 'estado_cuenta',
       folioId: cuenta.venta.id,
       resumen: valido
-        ? `Estado de cuenta Venta #${cuenta.venta.id} (${cuenta.venta.estado}) · Saldo ${formatearMxn(cuenta.resumen.saldoTotalRestanteCentavos)} · ${cuenta.clienteNombre} · Lote ${cuenta.lote.clave} · Corte ${cuenta.fechaCalculo}`
+        ? `Estado de cuenta Venta #${cuenta.venta.id} (${cuenta.venta.estado}) · Saldo ${formatearMxn(cuenta.resumen.saldoTotalOperacionCentavos)} · ${cuenta.clienteNombre} · Lote ${cuenta.lote.clave} · Corte ${cuenta.fechaCalculo}`
         : `El sello no coincide con el estado de cuenta de la venta #${cuenta.venta.id} al ${cuenta.fechaCalculo}.`,
     }
   }
@@ -679,6 +690,7 @@ export async function generarReciboPagoPdf(ctx: Contexto, entrada: unknown): Pro
     estado: fila.pago.estado,
   })
 
+  const cfg = await obtenerConfiguracionPublica(ctx.db)
   const pdf = await generarPdfReciboPago({
     pagoId: fila.pago.id,
     fechaPago: fila.pago.fechaPago,
@@ -696,7 +708,8 @@ export async function generarReciboPagoPdf(ctx: Contexto, entrada: unknown): Pro
       const sufijo = c && c.tipo === 'mensualidad' ? ` (Mensualidad ${c.numero})` : c && c.tipo === 'convenio' ? ` (Convenio ${c.numero})` : ''
       return { descripcion: `${ETIQUETA_CONCEPTO[a.concepto]}${sufijo}`, montoCentavos: a.montoCentavos }
     }),
-    contacto: { telefono: '33 3502 1654', email: 'ventas@ruizinmobiliaria.com' },
+    contacto: { telefono: cfg.contacto.telefonoPrincipal, email: cfg.contacto.correoVentas },
+    marca: { nombreComercial: cfg.identidad.nombreComercial, razonSocial: cfg.identidad.razonSocial },
     selloDigital,
     marcaCustodia: construirMarcaCustodiaPdf(ctx),
   })

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { infra, listarDesarrollosPublicos } from '@ruiz/operaciones'
+import { infra, listarDesarrollosPublicos, obtenerConfiguracionPublica } from '@ruiz/operaciones'
 
 export const metadata: Metadata = {
   title: 'Financiamiento directo',
@@ -41,14 +41,15 @@ const PASOS_COMPRA = [
 ] as const
 
 export default async function PaginaFinanciamiento() {
-  const desarrollos = await listarDesarrollosPublicos(infra().db, new Date())
+  const { db } = infra()
+  const [desarrollos, cfg] = await Promise.all([listarDesarrollosPublicos(db, new Date()), obtenerConfiguracionPublica(db)])
 
   return (
     <main>
       <section className="relative overflow-hidden border-b border-oscuro-suave bg-oscuro pt-28 pb-14 text-sobre-marca">
         <img
           src="/imagenes/arquitectura-fintech.jpg"
-          alt="Simulación financiera patrimonial en Ruiz Inmobiliaria"
+          alt={`Simulación financiera patrimonial en ${cfg.identidad.nombreComercial}`}
           className="pointer-events-none absolute inset-0 size-full object-cover opacity-48"
         />
         <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-oscuro/92 via-oscuro/72 to-oscuro/45" />
@@ -56,10 +57,10 @@ export default async function PaginaFinanciamiento() {
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
           <p className="text-xs font-bold tracking-[0.22em] text-acento uppercase">Transparencia financiera al centavo</p>
           <h1 className="sombra-texto-hero mt-2 text-3xl font-bold tracking-tight uppercase sm:text-5xl">
-            Financiamiento patrimonial
+            {cfg.financiamiento.titulo}
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-sobre-marca/85 sm:text-base">
-            Simula apartado, enganche, plazos mensuales y escenarios de tasa antes de reservar tu terreno.
+            {cfg.financiamiento.subtitulo}
           </p>
         </div>
       </section>

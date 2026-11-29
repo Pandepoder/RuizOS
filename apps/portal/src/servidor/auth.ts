@@ -7,7 +7,7 @@
 import 'server-only'
 import type { Actor } from '@ruiz/auth'
 import { type Auth, type ResultadoActorCliente, crearAuth, resolverActorCliente } from '@ruiz/auth/servidor'
-import { type Contexto, extraerIpDeHeaders, infra } from '@ruiz/operaciones'
+import { type Contexto, extraerIpDeHeaders, infra, obtenerAvisoPrivacidadVigente } from '@ruiz/operaciones'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
@@ -33,7 +33,8 @@ export function auth(): Auth {
 
 export async function actorCliente(): Promise<ResultadoActorCliente> {
   const { db, env } = infra()
-  return resolverActorCliente(auth(), db, await headers(), env.AVISO_PRIVACIDAD_VERSION)
+  const aviso = await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)
+  return resolverActorCliente(auth(), db, await headers(), aviso.version)
 }
 
 export interface SesionCliente {

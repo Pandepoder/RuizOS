@@ -20,15 +20,18 @@ import {
   validarTransicionLote,
   validarTransicionVenta,
 } from '@ruiz/dominio'
+import type { ClienteQuentli } from '@ruiz/quentli'
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, pesos, texto } from '../catalogo/esquemas'
 import { restriccionDe } from '../catalogo/lotes'
 import { cargarClienteAutorizado } from '../clientes/clientes'
+import { resolverPoliticaFinancieraVigente } from '../configuracion/sistema'
 import { type Contexto, idDelActor } from '../contexto'
 import { logger } from '../infra/logger'
 import { actualizarEstadoVentaPorPagos } from '../pagos/caja'
 import { cargarEstadosCuentaEnLote } from '../pagos/estado-cuenta'
+import { cancelarFacturasQuentli } from '../pagos/soporte-pasarela'
 import { crearDevolucionPorCancelacionEnTx } from '../posventa/devoluciones'
 import { enTransaccion, registrarBitacora } from '../transaccion'
 
@@ -233,6 +236,8 @@ export async function formalizarVenta(ctx: Contexto, entrada: unknown): Promise<
     const engancheVenceFecha = sumarDias(hoy, desarrollo!.diasEnganche)
     if (datos.soloVistaPrevia) return { plan, engancheVenceFecha, venta: null }
 
+    const politicaSnapshot = await resolverPoliticaFinancieraVigente(ctx.db, desarrollo!.id)
+
     const [actualizada] = await tx
       .update(ventas)
       .set({
@@ -250,6 +255,7 @@ export async function formalizarVenta(ctx: Contexto, entrada: unknown): Promise<
         fechaContrato: datos.fechaContrato ?? hoy,
         formalizadaAt: ctx.ahora,
         formalizadaPor: responsable,
+        politicaSnapshot,
         updatedAt: ctx.ahora,
       })
       .where(eq(ventas.id, venta.id))
@@ -280,7 +286,7 @@ async function cancelarEnTx(
   venta: Venta,
   motivo: string,
   devolucionOpciones?: { numeroParcialidades?: number; primeraFecha?: FechaISO },
-): Promise<Venta> {
+): Promise<{ venta: Venta; facturasCancelarIds: (string | null)[] }> {
   validarTransicionVenta(venta.estado, 'cancelada')
   const [lote] = await tx.select().from(lotes).where(eq(lotes.id, venta.loteId)).for('update')
   validarTransicionLote(lote!.estado, 'disponible')
@@ -291,7 +297,11 @@ async function cancelarEnTx(
     .where(eq(ventas.id, venta.id))
     .returning()
   await tx.update(cuotas).set({ estado: 'cancelada' }).where(and(eq(cuotas.ventaId, venta.id), eq(cuotas.estado, 'vigente')))
-  await tx.update(cobros).set({ estado: 'cancelado', updatedAt: ctx.ahora }).where(and(eq(cobros.ventaId, venta.id), eq(cobros.estado, 'pendiente')))
+  const cobrosCancelados = await tx
+    .update(cobros)
+    .set({ estado: 'cancelado', updatedAt: ctx.ahora })
+    .where(and(eq(cobros.ventaId, venta.id), eq(cobros.estado, 'pendiente')))
+    .returning({ pasarelaObjetoId: cobros.pasarelaObjetoId })
   await tx
     .update(convenios)
     .set({ estado: 'cancelado', canceladoMotivo: motivo, canceladoPor: idDelActor(ctx.actor), canceladoAt: ctx.ahora, updatedAt: ctx.ahora })
@@ -310,9 +320,10 @@ async function cancelarEnTx(
       motivo,
       numeroParcialidades: devolucionOpciones?.numeroParcialidades,
       primeraFecha: devolucionOpciones?.primeraFecha,
+      politicaDevolucion: venta.politicaSnapshot?.devolucion,
     })
   }
-  return cancelada!
+  return { venta: cancelada!, facturasCancelarIds: cobrosCancelados.map((c) => c.pasarelaObjetoId) }
 }
 
 /**
@@ -320,7 +331,7 @@ async function cancelarEnTx(
  * disponible. Si está formalizada y pagó más del 20% del precio, genera automáticamente la
  * devolución programada (Fase 4).
  */
-export async function cancelarVenta(ctx: Contexto, entrada: unknown): Promise<Venta> {
+export async function cancelarVenta(ctx: Contexto, entrada: unknown, quentli?: ClienteQuentli | null): Promise<Venta> {
   const datos = z
     .strictObject({
       ventaId: id,
@@ -329,7 +340,7 @@ export async function cancelarVenta(ctx: Contexto, entrada: unknown): Promise<Ve
       primeraFechaDevolucion: opcional(fecha),
     })
     .parse(entrada)
-  return enTransaccion(ctx, async (tx) => {
+  const res = await enTransaccion(ctx, async (tx) => {
     const venta = await bloquearVenta(tx, datos.ventaId)
     autorizar(ctx.actor, venta.formalizadaAt ? 'cancelar_venta' : 'cancelar_apartado')
     return cancelarEnTx(tx, ctx, venta, datos.motivo, {
@@ -337,6 +348,8 @@ export async function cancelarVenta(ctx: Contexto, entrada: unknown): Promise<Ve
       primeraFecha: datos.primeraFechaDevolucion ?? undefined,
     })
   })
+  await cancelarFacturasQuentli(quentli, res.facturasCancelarIds)
+  return res.venta
 }
 
 /**
@@ -450,6 +463,9 @@ export interface VentaEnLista {
   lote: string
   desarrollo: string
   precioCentavos: number
+  totalPagadoCentavos: number
+  capitalCubiertoCentavos: number
+  saldoRestanteCentavos: number
   saldoPendiente: boolean
   plazoVencido: boolean
   createdAt: Date
@@ -492,20 +508,37 @@ export async function listarVentas(ctx: Contexto, entrada?: unknown): Promise<Ve
     .orderBy(desc(ventas.id))
     .limit(200)
 
-  const idsVigentes = filas.filter((v) => v.estado === 'apartada' || v.estado === 'en_enganche' || v.estado === 'activa').map((v) => v.id)
-  const cuentas = idsVigentes.length > 0 ? await cargarEstadosCuentaEnLote(ctx.db, idsVigentes, ctx.ahora) : []
+  const idsConCuenta = filas.map((v) => v.id)
+  const cuentas = idsConCuenta.length > 0 ? await cargarEstadosCuentaEnLote(ctx.db, idsConCuenta, ctx.ahora) : []
   const mapaCuentas = new Map(cuentas.map((c) => [c.venta.id, c]))
   const hoy = hoyMx(ctx.ahora)
 
   return filas.map((v) => {
     const c = mapaCuentas.get(v.id)
-    if (!c) return { ...v, saldoPendiente: false, plazoVencido: false }
+    if (!c) {
+      return {
+        ...v,
+        totalPagadoCentavos: 0,
+        capitalCubiertoCentavos: 0,
+        saldoRestanteCentavos: 0,
+        saldoPendiente: false,
+        plazoVencido: false,
+      }
+    }
+    const esActiva = c.venta.estado === 'apartada' || c.venta.estado === 'en_enganche' || c.venta.estado === 'activa'
     const apartadoVencido = c.venta.estado === 'apartada' && !c.venta.formalizadaAt && c.venta.apartadoVenceAt.getTime() <= ctx.ahora.getTime()
     const engancheVencido = c.venta.estado === 'en_enganche' && Boolean(c.venta.engancheVenceFecha) && c.venta.engancheVenceFecha! < hoy
-    const cuotasVencidas = c.saldos.some((s) => s.estaVencida && s.pendienteTotalCentavos > 0)
-    const saldoPendiente =
-      c.resumen.saldoTotalRestanteCentavos > 0 || c.venta.precioCentavos > c.resumen.totalPagadoVigenteCentavos || apartadoVencido || engancheVencido
-    return { ...v, saldoPendiente, plazoVencido: apartadoVencido || engancheVencido || cuotasVencidas }
+    const cuotasVencidas = esActiva && c.saldos.some((s) => s.estaVencida && s.pendienteTotalCentavos > 0)
+    const saldoRestanteCentavos = c.venta.estado === 'cancelada' ? 0 : c.resumen.saldoTotalOperacionCentavos
+    const saldoPendiente = esActiva && (c.resumen.saldoTotalOperacionCentavos > 0 || apartadoVencido || engancheVencido)
+    return {
+      ...v,
+      totalPagadoCentavos: c.resumen.totalPagadoVigenteCentavos,
+      capitalCubiertoCentavos: c.resumen.capitalCubiertoPrecioCentavos,
+      saldoRestanteCentavos,
+      saldoPendiente,
+      plazoVencido: esActiva && (apartadoVencido || engancheVencido || cuotasVencidas),
+    }
   })
 }
 

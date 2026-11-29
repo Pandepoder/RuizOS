@@ -56,6 +56,23 @@ const FiltroEventosSchema = z.strictObject({
   limite: z.coerce.number().int().min(1).max(200).default(60),
 })
 
+function extraerObjetoIdEvento(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null
+  const p = payload as Record<string, unknown>
+  if (typeof p.object_id === 'string') return p.object_id
+  const data = p.data && typeof p.data === 'object' ? (p.data as Record<string, unknown>) : null
+  if (data) {
+    if (typeof data.invoiceId === 'string') return data.invoiceId
+    if (typeof data.sessionId === 'string') return data.sessionId
+    const inv = data.invoice && typeof data.invoice === 'object' ? (data.invoice as Record<string, unknown>) : null
+    if (inv && typeof inv.id === 'string') return inv.id
+    const ses = data.session && typeof data.session === 'object' ? (data.session as Record<string, unknown>) : null
+    if (ses && typeof ses.id === 'string') return ses.id
+  }
+  if (typeof p.id === 'string' && /^(inv|ps)_/.test(p.id)) return p.id
+  return null
+}
+
 /** Lista eventos de webhooks recibidos en `eventos_pasarela` sin exponer payloads crudos completos. */
 export async function listarEventosPasarela(ctx: Contexto, filtro?: unknown): Promise<EventoPasarelaSeguro[]> {
   autorizar(ctx.actor, 'ver_bitacora')
@@ -73,8 +90,7 @@ export async function listarEventosPasarela(ctx: Contexto, filtro?: unknown): Pr
     .limit(f.limite)
 
   return filas.map((ev) => {
-    const p = ev.payload as Record<string, unknown> | null
-    const rawObj = p && typeof p.object_id === 'string' ? p.object_id : p && typeof p.id === 'string' ? p.id : null
+    const rawObj = extraerObjetoIdEvento(ev.payload)
     return {
       id: ev.id,
       pasarela: ev.pasarela,

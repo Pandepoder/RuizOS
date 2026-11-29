@@ -34,6 +34,12 @@ export default async function DisenoPanel({ children }: { children: ReactNode })
     { href: '/cuentas-bancarias', etiqueta: 'Cuentas', grupo: 'Tesorería', visible: puede(actor, 'gestionar_cuentas_bancarias') },
     { href: '/cargos-extra', etiqueta: 'Cargos', grupo: 'Tesorería', visible: puede(actor, 'gestionar_cargos_extra') },
     { href: '/privacidad', etiqueta: 'Privacidad', grupo: 'Gobierno', visible: puede(actor, 'gestionar_arco') || puede(actor, 'administrar_usuarios') },
+    {
+      href: '/configuracion',
+      etiqueta: 'Configuración y portal',
+      grupo: 'Gobierno',
+      visible: puede(actor, 'gestionar_configuracion_sistema') || puede(actor, 'gestionar_contenido_portal'),
+    },
     { href: '/integridad', etiqueta: 'Integridad y respaldos', grupo: 'Gobierno', visible: puede(actor, 'ver_bitacora') },
     { href: '/bitacora', etiqueta: 'Bitácora', grupo: 'Gobierno', visible: puede(actor, 'ver_bitacora') },
     // Ocultar no es proteger: la página y cada operación vuelven a autorizar.

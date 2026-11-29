@@ -10,6 +10,7 @@ import {
   listarDesarrollosPublicos,
   listarMisLotesPortal,
   listarMisTicketsSoporte,
+  obtenerConfiguracionPublica,
   obtenerLotePublicoDisponible,
 } from '@ruiz/operaciones'
 import { IconoFlecha, IconoSoporte, IconoUbicacion, Insignia, Seleccion, SelloSeguridad, Tarjeta } from '@ruiz/ui'
@@ -27,8 +28,10 @@ export default async function PaginaSoporte({
 }: {
   searchParams: Promise<{ asunto?: string; plan?: string; loteId?: string }>
 }) {
-  const [desarrollos, sesion, sp] = await Promise.all([
-    listarDesarrollosPublicos(infra().db, new Date()).catch(() => []),
+  const { db } = infra()
+  const [desarrollos, cfg, sesion, sp] = await Promise.all([
+    listarDesarrollosPublicos(db, new Date()).catch(() => []),
+    obtenerConfiguracionPublica(db),
     actorCliente(),
     searchParams,
   ])
@@ -55,7 +58,7 @@ export default async function PaginaSoporte({
       <div className="mb-8 border border-oscuro-suave bg-oscuro p-6 text-sobre-marca shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2">
-            <SelloSeguridad texto="OTRU ASOCIADOS S.A. DE C.V. · Atención patrimonial" className="border-sobre-marca/25 bg-oscuro-suave text-sobre-marca" />
+            <SelloSeguridad texto={`${cfg.identidad.razonSocial} · Atención patrimonial`} className="border-sobre-marca/25 bg-oscuro-suave text-sobre-marca" />
             <h1 className="text-2xl font-bold tracking-tight uppercase sm:text-3xl">Soporte, citas y asesoría empresarial</h1>
             <p className="max-w-2xl text-sm leading-relaxed text-sobre-marca/85">
               {clienteAutenticado
@@ -79,11 +82,11 @@ export default async function PaginaSoporte({
             <div className="grid gap-3 p-5 text-sm">
               <div className="flex items-start gap-2.5 text-texto">
                 <IconoUbicacion className="mt-0.5 size-4 shrink-0 text-botanico" />
-                <span>Calle Paseo Loma Norte #7806, Col. Loma Dorada, Tonalá, Jalisco.</span>
+                <span>{cfg.contacto.domicilio}</span>
               </div>
               <div className="flex items-center gap-2.5 text-texto">
                 <IconoSoporte className="size-4 shrink-0 text-botanico" />
-                <span>Teléfono directo: 33 3502 1654</span>
+                <span>Teléfono directo: {cfg.contacto.telefonoPrincipal}</span>
               </div>
               {primerDesarrollo ? (
                 <div className="border-t border-borde pt-3 text-xs text-tenue">

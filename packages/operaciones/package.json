@@ -11,7 +11,8 @@
     "test": "vitest run",
     "seed": "tsx --import ./seed/server-only-hook.mjs seed/seed.ts",
     "init-admin": "tsx --conditions=react-server seed/init-admin.ts",
-    "recifrar": "tsx --conditions=react-server seed/recifrar.ts"
+    "recifrar": "tsx --conditions=react-server seed/recifrar.ts",
+    "comparativo": "tsx --conditions=react-server seed/comparativo-estados-cuenta.ts"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",

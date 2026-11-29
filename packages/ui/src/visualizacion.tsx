@@ -97,6 +97,8 @@ export function LineaTiempoPasos({ pasos, className }: { pasos: PasoLineaTiempo[
 export interface SegmentoAnillo {
   etiqueta: string
   valor: number
+  /** Texto opcional formateado para la leyenda (p. ej. moneda MXN); si se omite muestra `valor`. */
+  textoValor?: string
   claseRelleno: string
   clasePunto: string
 }
@@ -159,7 +161,7 @@ export function AnilloOcupacion({
               <span className={cn('inline-block size-2.5 rounded-full', seg.clasePunto)} aria-hidden="true" />
               {seg.etiqueta}
             </span>
-            <span className="cifra font-semibold text-texto">{seg.valor}</span>
+            <span className="cifra font-semibold text-texto">{seg.textoValor ?? seg.valor}</span>
           </li>
         ))}
       </ul>

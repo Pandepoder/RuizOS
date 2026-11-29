@@ -88,6 +88,7 @@ export interface DatosEstadoCuentaPdf {
   totalPagadoCentavos: Centavos
   exigibleHoyCentavos: Centavos
   saldoTotalRestanteCentavos: Centavos
+  saldoPendientePorFormalizarCentavos?: Centavos
   cuotasVencidas: number
   saldos: SaldoCuota[]
   pagos: {
@@ -106,11 +107,14 @@ export interface DatosEstadoCuentaPdf {
     montoCentavos: Centavos
   }[]
   contacto: { telefono: string; email: string }
+  marca?: { nombreComercial: string; razonSocial: string }
   selloDigital?: string
   marcaCustodia?: string
 }
 
 export async function generarPdfEstadoCuenta(d: DatosEstadoCuentaPdf): Promise<Uint8Array> {
+  const nombreComercial = d.marca?.nombreComercial ?? 'Ruiz Inmobiliaria'
+  const razonSocial = d.marca?.razonSocial ?? 'OTRU ASOCIADOS S.A. DE C.V.'
   const vigentes = d.pagos.filter((p) => p.estado === 'vigente')
   const datosGenerales: [string, string][] = [
     ['Titular', d.clienteNombre],
@@ -121,16 +125,19 @@ export async function generarPdfEstadoCuenta(d: DatosEstadoCuentaPdf): Promise<U
       ? ([['Descuento autorizado', `-${formatearMxn(d.descuentoCentavos)}${d.motivoDescuento ? ` (${d.motivoDescuento})` : ''}`]] as [string, string][])
       : []),
     ['Precio pactado final', formatearMxn(d.precioCentavos)],
+    ...(d.saldoPendientePorFormalizarCentavos && d.saldoPendientePorFormalizarCentavos > 0
+      ? ([['Saldo por formalizar (plan de pagos)', formatearMxn(d.saldoPendientePorFormalizarCentavos)]] as [string, string][])
+      : []),
     ['Cuotas vencidas', `${d.cuotasVencidas}`],
   ]
 
   const doc = (
-    <Document title={`Estado de cuenta · Venta #${d.ventaId}`} creator="Ruiz Inmobiliaria" producer="Ruiz Inmobiliaria">
+    <Document title={`Estado de cuenta · Venta #${d.ventaId}`} creator={nombreComercial} producer={nombreComercial}>
       <Page size="LETTER" style={estilos.pagina}>
         <View style={estilos.encabezado}>
           <View>
-            <Text style={estilos.marca}>RUIZ INMOBILIARIA</Text>
-            <Text style={estilos.sub}>OTRU ASOCIADOS S.A. DE C.V. · Estado de cuenta patrimonial</Text>
+            <Text style={estilos.marca}>{nombreComercial.toUpperCase()}</Text>
+            <Text style={estilos.sub}>{razonSocial} · Estado de cuenta patrimonial</Text>
           </View>
           <View style={estilos.tituloDerecha}>
             <Text style={estilos.folio}>Venta #{d.ventaId}</Text>

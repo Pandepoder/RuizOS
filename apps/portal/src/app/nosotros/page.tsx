@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { infra, listarDesarrollosPublicos } from '@ruiz/operaciones'
+import { infra, listarDesarrollosPublicos, obtenerConfiguracionPublica } from '@ruiz/operaciones'
 
 export const metadata: Metadata = {
   title: 'Nosotros',
@@ -74,7 +74,8 @@ const VALORES_EMPRESA = [
 ] as const
 
 export default async function PaginaNosotros() {
-  const desarrollos = await listarDesarrollosPublicos(infra().db, new Date())
+  const { db } = infra()
+  const [desarrollos, cfg] = await Promise.all([listarDesarrollosPublicos(db, new Date()), obtenerConfiguracionPublica(db)])
   const totalDisponibles = desarrollos.reduce((acc, d) => acc + d.lotesDisponibles, 0)
 
   return (
@@ -83,19 +84,17 @@ export default async function PaginaNosotros() {
       <section className="relative overflow-hidden border-b border-oscuro-suave bg-oscuro pt-28 pb-16 text-sobre-marca">
         <img
           src="/imagenes/banner-inversion-patrimonio.jpg"
-          alt="Atrio y pórtico institucional Ruiz Inmobiliaria"
+          alt={`Atrio y pórtico institucional ${cfg.identidad.nombreComercial}`}
           className="pointer-events-none absolute inset-0 size-full object-cover opacity-48"
         />
         <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-oscuro/92 via-oscuro/72 to-oscuro/42" />
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="text-xs font-bold tracking-[0.22em] text-acento uppercase">OTRU ASOCIADOS S.A. DE C.V.</p>
+          <p className="text-xs font-bold tracking-[0.22em] text-acento uppercase">{cfg.identidad.razonSocial}</p>
           <h1 className="sombra-texto-hero mt-2 max-w-3xl text-3xl font-bold tracking-tight uppercase sm:text-5xl">
-            Conoce Ruiz Inmobiliaria
+            {cfg.nosotros.titulo}
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-sobre-marca/85 sm:text-base">
-            Desarrolladora y operadora patrimonial enfocada en comunidades residenciales de alta plusvalía en Jalisco, respaldada por arquitectura contemporánea y control financiero digital al centavo.
-          </p>
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-sobre-marca/85 sm:text-base">{cfg.nosotros.intro}</p>
         </div>
       </section>
 

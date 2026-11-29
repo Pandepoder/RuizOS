@@ -78,26 +78,36 @@ export function SimuladorFinanciamiento({
   montoApartadoCentavos,
   desarrolloIdActual,
   desarrolloNombreActual,
+  simuladorConfig,
 }: {
   desarrollos?: DesarrolloPublico[]
   lotesDisponibles?: LotePublico[]
   montoApartadoCentavos?: number
   desarrolloIdActual?: number
   desarrolloNombreActual?: string
+  simuladorConfig?: DesarrolloPublico['simuladorConfig']
 }) {
   const tieneCatalogo = (desarrollos?.length ?? 0) > 0
   const lotesOrdenados = [...(lotesDisponibles ?? [])].sort((a, b) => a.precioCentavos - b.precioCentavos)
 
   const [desarrolloSelId, setDesarrolloSelId] = useState<number>(desarrolloIdActual ?? desarrollos?.[0]?.id ?? 0)
   const desarrolloActivo = desarrollos?.find((d) => d.id === desarrolloSelId) ?? desarrollos?.[0]
+  const simActivo = simuladorConfig ?? desarrolloActivo?.simuladorConfig ?? null
+
+  const porcentajesEnganche = simActivo
+    ? [...new Set([simActivo.engancheMinimoPct, simActivo.engancheDefaultPct, ...PORCENTAJES_ENGANCHE.filter((p) => p >= simActivo.engancheMinimoPct)])]
+        .sort((a, b) => a - b)
+        .slice(0, 4)
+    : [...PORCENTAJES_ENGANCHE]
+  const plazosDisponibles = simActivo && simActivo.plazosMeses.length > 0 ? simActivo.plazosMeses : [...PLAZOS_MESES]
 
   const [loteSelId, setLoteSelId] = useState<number>(lotesOrdenados[0]?.id ?? 0)
   const [precioPersonalPesos, setPrecioPersonalPesos] = useState<number>(
     desarrolloActivo?.precioDesdeCentavos ? Math.round(desarrolloActivo.precioDesdeCentavos / 100) : 350000,
   )
   const [incluirApartadoEnEnganche, setIncluirApartadoEnEnganche] = useState(true)
-  const [pctEnganche, setPctEnganche] = useState<number>(15)
-  const [plazoMeses, setPlazoMeses] = useState<number>(36)
+  const [pctEnganche, setPctEnganche] = useState<number>(simActivo?.engancheDefaultPct ?? 15)
+  const [plazoMeses, setPlazoMeses] = useState<number>(simActivo?.plazoDefaultMeses ?? 36)
   const [tasaAnual, setTasaAnual] = useState<number>(0)
 
   const seleccionarDesarrollo = (nuevoId: number) => {
@@ -105,6 +115,10 @@ export function SimuladorFinanciamiento({
     const encontrado = desarrollos?.find((d) => d.id === nuevoId)
     if (encontrado?.precioDesdeCentavos) {
       setPrecioPersonalPesos(Math.round(encontrado.precioDesdeCentavos / 100))
+    }
+    if (encontrado?.simuladorConfig) {
+      setPctEnganche(encontrado.simuladorConfig.engancheDefaultPct)
+      setPlazoMeses(encontrado.simuladorConfig.plazoDefaultMeses)
     }
   }
 
@@ -210,7 +224,7 @@ export function SimuladorFinanciamiento({
         <div className="grid gap-1.5">
           <span className="text-xs font-medium text-tenue uppercase">Enganche inicial</span>
           <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Porcentaje de enganche">
-            {PORCENTAJES_ENGANCHE.map((pct) => (
+            {porcentajesEnganche.map((pct) => (
               <button
                 key={pct}
                 type="button"
@@ -231,7 +245,7 @@ export function SimuladorFinanciamiento({
         <div className="grid gap-1.5">
           <span className="text-xs font-medium text-tenue uppercase">Plazo en meses</span>
           <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6" role="group" aria-label="Plazo en meses">
-            {PLAZOS_MESES.map((m) => (
+            {plazosDisponibles.map((m) => (
               <button
                 key={m}
                 type="button"
@@ -334,7 +348,8 @@ export function SimuladorFinanciamiento({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-3">
         <p className="text-xs text-tenue">
-          Total estimado con plazo e intereses: <strong className="cifra text-texto">{formatoMxn(desembolsoTotalEstimado)}</strong>. Cálculos informativos; los términos finales se fijan al formalizar.
+          Total estimado con plazo e intereses: <strong className="cifra text-texto">{formatoMxn(desembolsoTotalEstimado)}</strong>.{' '}
+          {simActivo?.nota ?? 'Cálculos informativos; los términos finales se fijan al formalizar.'}
         </p>
         <div className="flex flex-wrap items-center gap-2.5">
           {tieneCatalogo && desarrolloActivo ? (
