@@ -1,0 +1,348 @@
+# Plan de corrección e implementación de los hallazgos
+
+**Fecha:** 29 nov 2026
+**Fuente:** [`hallazgos-revision-independiente-2026-11.md`](./hallazgos-revision-independiente-2026-11.md). Los códigos `F-xx` y `M-xx` remiten a ese documento.
+**Estado:** plan propuesto. **No se ha modificado código.** Este documento solo organiza el trabajo.
+
+---
+
+## 1. Reglas para no romper lo que ya funciona
+
+Hoy el sistema compila, pasa el lint y pasa **370/370** pruebas sobre PostgreSQL 17. Todo cambio debe mantener ese estado.
+
+| # | Regla | Por qué |
+|---|---|---|
+| R1 | Antes de empezar, congelar una línea base verde (paquete P0) y comparar contra ella. | Hay 91 archivos sin commit. Sin línea base no se distingue una regresión de un cambio ajeno. |
+| R2 | Cada PR corre `pnpm typecheck --force`, `pnpm lint`, `pnpm test` y `pnpm test:e2e` antes de mezclarse. | El caché de Turbo puede ocultar errores (el 28 nov el typecheck salió 100 % de caché). |
+| R3 | Primero la prueba que falla, después el arreglo. Cada hallazgo se cierra con una prueba nueva que fallaba antes y pasa después. | Demuestra que el arreglo corrige el defecto y evita que vuelva. |
+| R4 | No se modifica ni se borra una prueba existente para que pase. Única excepción: que la prueba fije un comportamiento declarado incorrecto en el documento de hallazgos. Hoy el único caso es `numero-a-letras.test.ts:10` (M-03). El PR lo explica. | Las pruebas actuales son la red de seguridad. |
+| R5 | Migraciones SQL solo **aditivas**: columnas nuevas con valor por defecto, índices, `ALTER FUNCTION`. Nada de `DROP` ni cambios de tipo. Se generan con `pnpm db:generate`, pasan `drizzle-kit check` y se prueban sobre una copia de la base antes de producción. | Las migraciones no se pueden deshacer con facilidad. |
+| R6 | Si un cambio altera montos o saldos (P1, P2), se ejecuta el **comparativo de estados de cuenta** (sección 5) y el cambio se aprueba con la lista de ventas afectadas. | Varios cambios mueven dinero de ventas existentes; nadie debe enterarse en caja. |
+| R7 | Las reglas de negocio nuevas entran como **política versionada** (`POLITICA_FINANCIERA_VIGENTE`, `packages/dominio/src/finanzas/politicas.ts`), no como `if` sueltos. | Permite activar, comparar y revertir sin tocar código. |
+| R8 | Un PR por paquete o subpaquete, con commits temáticos. Nunca mezclar paquetes en un mismo PR. | Revisión posible y reversión limpia (`git revert`). |
+| R9 | Lo que dependa de una decisión de negocio (sección 3) **no se implementa** hasta tenerla por escrito en `preguntas-abiertas.md`. | Lo exige `CLAUDE.md` del workspace. |
+| R10 | Cada PR actualiza la columna **Estado** de este plan y la bitácora (sección 7). | Para documentar lo que se va haciendo. |
+
+---
+
+## 2. Paquete 0: consolidar la línea base (antes de todo)
+
+**Objetivo:** que `main` contenga el trabajo que hoy está sin confirmar y que esté verde.
+
+1. Revisar los 91 archivos modificados (más los nuevos) con quien los hizo y separarlos en commits temáticos. Ya incluyen correcciones parciales de F-04, F-08, F-17, F-18 y F-19.
+2. Borrar `apps/*/.next` y `.turbo/cache` (vienen de otro equipo) y correr las cuatro verificaciones de R2.
+3. Si algo falla, se arregla aquí. No se arrastra a los paquetes siguientes.
+4. Etiquetar el commit resultante como `linea-base-2026-11` y hacer push a la rama protegida.
+5. Generar el **comparativo base** de estados de cuenta sobre la base de desarrollo sembrada (sección 5) y guardarlo como referencia.
+
+**Criterio de terminado:** `main` limpio, cuatro verificaciones en verde, etiqueta creada y comparativo base guardado.
+**Esfuerzo estimado:** 0.5 a 1 día.
+
+---
+
+## 3. Decisiones de negocio
+
+Todas se respondieron el **29 nov 2026** y quedaron registradas en `.claude/skills/reglas-financieras-ruiz/references/preguntas-abiertas.md` (en la raíz del workspace).
+
+| ID | Pregunta | Respuesta (29 nov 2026) | Efecto en el plan |
+|---|---|---|---|
+| D1 | Con convenio vigente, ¿a qué se aplica primero un pago? | **Lo más antiguo primero**, sea mensualidad o convenio; apartado y enganche conservan su prioridad. | P1 desbloqueado (F-01). |
+| D2 | ¿Un cargo extra puede tener fecha de inicio pasada? | **No.** Solo de hoy en adelante. | P2 desbloqueado: validación en `crearCargoExtra` y en el formulario (F-02). En P1 ya no hace falta cambiar el cálculo del recargo para cargos retroactivos. |
+| D3 | ¿Una cotización vigente congela precio y descuento? | **Sí, los dos.** La venta respeta el precio de lista y el descuento del PDF. | P10 desbloqueado para F-20. |
+| D4 | ¿Tope de apartados sin pago por cliente y vendedor? | **Sin tope** (como hoy). | F-21 queda como **riesgo aceptado**; no se implementa tope. Opcional, sin cambiar reglas: una bandeja de apartados vencidos para supervisión. |
+| D5 | ¿Quién autoriza descuentos y con qué tope? | **Solo admin, sin tope**, con motivo obligatorio (como hoy). | M-21 queda como **riesgo aceptado** (incluida la autoautorización). No se cambia código; solo se documenta. |
+| D6 | ¿Qué hace la cancelación ARCO mientras decide el abogado? | **Bloquear, no borrar.** La supresión ocurre al vencer el plazo legal que fije el abogado. | P7 desbloqueado para F-12 en modo bloqueo. El plazo sigue pendiente del abogado. |
+| D7 | ¿Cuánto se devuelve al cancelar una venta formalizada? | **Excedente sobre 20 %:** se retiene el 20 % del precio y se devuelve el resto de lo pagado; si lo pagado es ≤ 20 %, no hay devolución. | **Cambio de regla:** el código actual devuelve 20 % del precio. Nueva política versionada en P1. El texto del cuestionario de dirección ("devolución del excedente") ya coincide con la decisión; lo que cambia es el código (F-34). |
+| D7b | ¿Qué cuenta como "lo pagado" para la devolución? | **Solo apartado, enganche y capital.** Recargos y cargos extra no cuentan ni se devuelven. | Se agrega a la nueva política de P1 (resuelve parte de DEV-1). **Sigue abierto:** si cuentan los pagos de un titular anterior tras un traspaso. |
+| D8 | ¿El simulador del portal muestra interés? | **No.** Solo 0 %, igual que lo que se vende. | P6 (M-41): quitar tasas y usar `calcularPlanDeVenta`. |
+| D9 | ¿PITR, archivado propio o aceptar pérdida? | **Aceptar hasta 24 h de pérdida**, con copia diaria fuera del servidor obligatoria y aceptación firmada por dirección. | P8: no se implementa PITR. Se vuelve **obligatoria** la exportación fuera del servidor, así que F-22 (respaldo en bucle) y F-25 (límite de 512 MB) pasan a ser prioritarios. Se corrigen los documentos que afirman PITR. |
+| D10 | ¿La última mensualidad siempre menor o la más cercana? | **Siempre menor** (ratifica la decisión #4). | P1 (M-02): techo de la división; solo planes nuevos. |
+
+Recursos externos que todavía bloquean:
+
+
+| ID | Recurso | Bloquea |
+|---|---|---|
+| X1 | Sandbox o documentación oficial de Quentli: header de firma, timestamp, id de evento, cuerpo de `payment-sessions`, endpoint para cancelar | P4 completo |
+| X2 | Copia (anonimizada si es necesario) de la base del sistema anterior y sus buckets | P9 completo |
+
+---
+
+## 4. Paquetes de trabajo
+
+Formato de cada paquete: hallazgos que cubre · qué se cambia · pruebas que lo demuestran · riesgo de regresión y cómo se evita · dependencias · esfuerzo.
+
+> **Sobre los esfuerzos:** son estimaciones gruesas en días de una persona que ya conoce el código. Sirven para ordenar, no para comprometer fechas.
+
+### P1 · Reglas de cobranza en el dominio
+- **Decisiones aplicables (29 nov):** D1 (lo más antiguo primero), D7/D7b (devolución del excedente sobre el 20 %, contando solo apartado, enganche y capital) y D10 (última siempre menor). Por D2, el cambio 2 de la lista se reduce a una protección defensiva, porque la fecha pasada se bloquea en P2.
+- **Cambio adicional por D7/D7b:** nueva política de devolución en `politicas.ts`: monto = (apartado + enganche + capital pagados) − 20 % del precio, si es mayor que 0. Se guarda en la devolución la regla aplicada y sus insumos. Pruebas: 21 %, 50 %, 80 % y ≤ 20 % con un lote de $500,000 ($5,000 / $150,000 / $300,000 / $0), y una venta con recargos pagados que no deben contar. Riesgo: solo afecta devoluciones **nuevas**; las ya registradas guardan su monto.
+- **Hallazgos:** F-01, F-02 (parte de dominio), M-01, M-02, M-03, M-04, M-05, F-34 (código de la devolución).
+- **Archivos:** `packages/dominio/src/finanzas/{aplicacion-pagos,convenios,politicas}.ts`, `dinero.ts`, `texto/numero-a-letras.ts`, `estados/venta.ts` y sus pruebas.
+- **Cambios:**
+  1. `ordenarCuotasParaCobro`: orden por fecha, con el tipo como desempate, detrás de una política versionada (D1).
+  2. `calcularSaldoCuota`: el recargo de un saldo compuesto solo por cargos extra corre desde el alta del cargo (D2).
+  3. `validarLimiteConvenios`: contar por fecha de creación en (hoy − 12 m, hoy].
+  4. `repartir`: techo de la división, si D10 lo confirma.
+  5. `numero-a-letras`: "DE" tras millón o millones, acentos y rango hasta 999 999 999.
+  6. Reversiones de estado de venta modeladas en el dominio.
+- **Pruebas nuevas:** caso dorado "mensualidad + convenio"; cargo retroactivo que **no** reabre una cuota pagada; frontera exacta de 12 meses y fecha futura en convenios; propiedad fast-check "última ≤ base"; letras de 21, 1 M, 2 M y 21 M; `hoyMx` en abril y julio; transiciones de reversión válidas e inválidas.
+- **Riesgo de regresión:**
+  - (a) F-01 y F-02 cambian saldos y recargos calculados de **ventas existentes**, porque el estado de cuenta se recalcula al vuelo. Se evita con R6: comparativo antes y después, lista de ventas afectadas aprobada por cobranza y aviso a caja.
+  - (b) M-02 y M-03 solo afectan planes y contratos **nuevos**: las cuotas ya formalizadas están guardadas en `cuotas` y los contratos emitidos son PDF guardados. Hay que comprobarlo en la prueba.
+  - (c) Las 97 pruebas actuales del dominio deben seguir pasando. Solo cambia `numero-a-letras.test.ts:10` (R4).
+- **Depende de:** P0, D1, D2, D10.
+- **Esfuerzo:** 3 a 4 días.
+
+### P2 · Caja y estado de cuenta
+- **Hallazgos:** F-03, F-04 (resto), F-02 (validación en la operación), M-06 a M-12.
+- **Archivos:** `packages/operaciones/src/pagos/{caja,cargos-extra,estado-cuenta,crons-pasarela}.ts`, una migración aditiva y `apps/admin` (formulario de caja y de cargos).
+- **Cambios:**
+  1. `cancelarPago` rechaza si alguna aplicación apunta a una cuota no vigente ("cancela primero el convenio").
+  2. `llaveIdempotencia` obligatoria para origen `caja`, y traducir `pagos_idempotencia_unica` a una respuesta idempotente.
+  3. `fechaInicio` de los cargos con el límite que fije D2.
+  4. Orden global de bloqueos venta → cuotas → cobros → cargos.
+  5. Límite y motivo para la fecha de pago retroactiva.
+  6. Cuenta y referencia obligatorias en transferencia, depósito y cheque.
+  7. Estados de cuenta emitidos guardados para verificar el sello.
+  8. `finalizarCargoExtra`.
+  9. FK compuesta o comprobación en el trigger de que cuota y pago son de la misma venta.
+  10. Escrituras del cron de pasarela dentro de `enTransaccion`, con `WHERE estado='pendiente'`.
+- **Pruebas nuevas:** cancelar un pago después de un convenio → error claro; dos `registrarPagoCaja` simultáneos con la misma llave → un solo pago (`Promise.allSettled`); caja y webhook simultáneos sobre la misma venta → sin deadlock; transferencia sin cuenta → rechazo; sello verificado después de un pago posterior; cron que no pisa un cobro `pagado`.
+- **Riesgo de regresión:**
+  - Volver obligatoria la llave rompe a cualquier llamador que no la mande. Las pruebas existentes de caja y la migración llaman `registrarPagoCaja`. Se evita exigiéndola solo cuando `origen = 'caja'` y actualizando los helpers de prueba en el mismo PR.
+  - Exigir cuenta en transferencia puede romper el E2E de caja: hay que revisar `e2e/cobranza-posventa.spec.ts`.
+  - La migración de FK compuesta se prueba primero con `auditarIntegridadSistema` sobre la base sembrada, para confirmar que no hay datos que la violen.
+- **Depende de:** P0 y P1 (comparte `estado-cuenta`). La parte de D2 depende de esa decisión.
+- **Esfuerzo:** 4 a 5 días.
+
+### P3 · Seguridad de cuentas y permisos
+- **Hallazgos:** F-10, M-23 a M-28.
+- **Archivos:** `packages/operaciones/src/clientes/clientes.ts`, `packages/operaciones/src/staff/*`, `packages/auth/src/servidor.ts`, `packages/operaciones/src/documentos/documentos.ts` y una migración (`ALTER FUNCTION ... SET search_path`, `REVOKE TEMPORARY`).
+- **Cambios:**
+  1. `editarCliente` deja de escribir en `usuarios.email`. Si el cliente tiene portal y cambia el correo: se revoca la sesión, se desliga la cuenta y se emite una invitación nueva con reto telefónico (el flujo ya existe), más un aviso al correo anterior.
+  2. El cambio de correo con portal activo queda restringido a admin.
+  3. Recuperación de contraseña en segundo plano y sin errores distinguibles.
+  4. Límite de intentos de login por cuenta.
+  5. Enlace de activación de staff que caduca.
+  6. Rotar el TOTP revoca las demás sesiones.
+  7. `tipo` de documento como enum, restringido por defecto.
+  8. `search_path` fijo en las funciones de trigger.
+- **Pruebas nuevas:** un vendedor externo cambia el correo → `usuarios.email` **no** cambia y la cuenta queda desligada; un admin cambia el correo → invitación nueva y aviso; recuperar con correo inexistente y existente tarda lo mismo y responde lo mismo; una tabla temporal `audit_log` no evade la bitácora.
+- **Riesgo de regresión:**
+  - Las pruebas `clientes.test.ts` y `oleada*` que esperan el cambio de correo propagado van a fallar. Se ajustan con R4: el comportamiento anterior es el defecto F-10.
+  - El enum de documentos necesita migrar los valores existentes: primero un mapeo de los textos actuales y validarlo sobre la base sembrada.
+- **Depende de:** P0.
+- **Esfuerzo:** 3 días.
+
+### P4 · Pagos en línea (Quentli)
+- **Hallazgos:** F-05 a F-09, M-13 a M-18, M-58.
+- **Paso previo obligatorio (X1):** obtener el sandbox y grabar respuestas reales (fixtures) de crear cliente, factura, sesión de pago, cancelar, webhook firmado y listados.
+- **Cambios:**
+  1. `externalId` con espacio de nombres propio (`ruizos-cli-<id>`) y búsqueda que compara el correo.
+  2. Webhook con el formato real; si falta la firma o el timestamp, registrar y reconsultar en lugar de perder el evento.
+  3. Cuerpo de `payment-sessions` según el sandbox.
+  4. Tabla de salida (outbox) de cancelaciones con reintento y alerta, incluyendo `ps_`.
+  5. Estados terminales normalizados en un solo lugar.
+  6. `no_pagado` y `objeto_no_encontrado` con reintentos espaciados.
+  7. Resolución `aplicar_pago_verificado`.
+  8. Llamadas HTTP fuera de las transacciones (dos fases).
+  9. Conciliación con ventana de fechas y paginación.
+- **Pruebas nuevas:** pruebas de contrato con las fixtures reales (no con `mock.ts`); E2E que hace POST firmado a la ruta real con `exigirTimestamp` activo; ids viejos y nuevos que se enciman; cancelación que falla y se reintenta.
+- **Riesgo de regresión:**
+  - Las 14 pruebas de `@ruiz/quentli` y `pasarela-quentli.test.ts` usan el simulador. Primero se actualiza `mock.ts` para que replique exactamente las fixtures reales y después se cambia el cliente.
+  - Sacar las llamadas HTTP de la transacción cambia la atomicidad: cada fase necesita su prueba de fallo intermedio (factura creada sin commit → se limpia).
+- **Depende de:** P0, P2 (bloqueos y cobros) y X1. F-09 también depende de P9.
+- **Esfuerzo:** 6 a 10 días, más el tiempo de obtener el sandbox.
+
+### P5 · Tareas programadas
+- **Hallazgos:** F-15, F-16, M-35 y la parte de `job_runs` de F-26.
+- **Archivos:** `packages/operaciones/src/jobs.ts`, `apps/admin/src/servidor/cron.ts`, `pagos/crons-pasarela.ts`, `posventa/convenios.ts`, `deploy/cron-runner.mjs` y una migración (índice único parcial `cobros(cuota_id) WHERE estado='pendiente'`).
+- **Cambios:**
+  1. `pg_try_advisory_lock` por job, con respuesta 409 "en curso".
+  2. El runner trata 409 y aborto como "en ejecución", con backoff.
+  3. `yaExiste` después del bloqueo de la venta.
+  4. Cursor o exclusión en SQL en los tres crons con `.limit(200)`, más un contador `pendientes_restantes`.
+  5. try/catch por convenio.
+  6. Estado `parcial` en `job_runs` cuando el resumen trae errores.
+- **Pruebas nuevas:** dos ejecuciones simultáneas de `prepararCobrosProximos` → un solo cobro por cuota; con 250 cobros pendientes, una corrida o dos llegan a todos; un convenio que lanza error no detiene a los demás.
+- **Riesgo de regresión:** el índice único parcial puede fallar si ya hay cobros pendientes duplicados en la base. Antes de la migración se ejecuta una consulta de detección y, si hay duplicados, se cancelan con motivo.
+- **Depende de:** P0. Conviene hacerlo antes que P4.
+- **Esfuerzo:** 3 días.
+
+### P6 · Reportes y app admin
+- **Hallazgos:** F-17, F-18 (resto), F-19 (resto), M-20, M-36 a M-41.
+- **Cambios:**
+  1. `obtenerAnaliticaCobranza` con agregados en SQL y periodo por defecto visible.
+  2. Contadores de `/ventas` con `COUNT ... FILTER`.
+  3. El cotizador carga los lotes del desarrollo elegido.
+  4. Buscador de clientes en el servidor en lugar del `<select>` de 200.
+  5. Cartera del vendedor con filtros en SQL.
+  6. El PDF de estado de cuenta oculta al nuevo titular los ajustes anteriores al traspaso.
+  7. Precarga de prospectos por id, no por la URL.
+  8. `/integridad` muestra el último reporte guardado.
+  9. Mensajes de Zod por campo.
+  10. Formalizar con el hash de lo previsualizado.
+  11. `FormularioAccion` maneja los rechazos de red.
+  12. Confirmación y motivo en las acciones de staff.
+  13. Simulador del portal según D8.
+- **Pruebas nuevas:** pruebas con más filas que cada límite anterior (201 ventas, 151 lotes, 5,001 pagos); PDF después de un traspaso sin los motivos del titular anterior.
+- **Riesgo de regresión:** los cambios de interfaz pueden romper selectores del E2E (`e2e/*.spec.ts`). Se corre el E2E completo en cada PR y se actualizan los selectores en el mismo PR.
+- **Depende de:** P0. M-41 depende de D8.
+- **Esfuerzo:** 4 a 5 días.
+
+### P7 · Privacidad
+- **Hallazgos:** F-11, F-12, F-13, M-29 a M-33.
+- **Cambios:**
+  1. Serializador de errores en Pino sin `params` y `ejecutar.ts` sin `e.message` de Drizzle (F-13, sin bloqueo).
+  2. `auditar()` con una lista de columnas personales que guarda solo el nombre de la columna que cambió (F-11, migración aditiva de la función).
+  3. Cancelación ARCO como **bloqueo** (estado nuevo) y supresión diferida al vencer la retención (F-12, D6).
+  4. Cola de borrado de archivos con reintento.
+  5. Recifrado atómico (temporal + rename).
+  6. Antifiltración y pie de custodia también en contratos.
+  7. HKDF por propósito para `LLAVE_HMAC`, con versión.
+- **Pruebas nuevas:** un error de BD forzado → el log no contiene el correo; anonimizar → nombre, correo y teléfono no aparecen en `audit_log` posterior; ARCO con venta liquidada → bloqueado, no suprimido; recifrado interrumpido → archivo original intacto.
+- **Riesgo de regresión:**
+  - F-11 cambia lo que guarda la bitácora **de ahí en adelante**. Las filas históricas no se tocan (son inmutables) y su tratamiento lo decide D6.
+  - Las pruebas que inspeccionan `audit_log.antes` deben revisarse con R4.
+  - HKDF cambia los índices ciegos, así que requiere recalcular `curp_indice` y `rfc_indice` con el mecanismo de recifrado existente, en un PR separado y probado sobre una copia.
+- **Depende de:** P0. F-12 y M-29 dependen de D6.
+- **Esfuerzo:** 4 a 5 días.
+
+### P8 · Infraestructura y respaldos
+- **Decisión (29 nov), D9:** se acepta perder hasta 24 h. **No se implementa PITR (cambio 3).** En su lugar: exportación diaria fuera del servidor **obligatoria** (`BACKUP_AUTO_EXPORT=true` por defecto y `prod:check` falla sin destino externo), corrección de los documentos que afirman PITR y una fila de aceptación en el checklist de dirección. Como la exportación queda siempre activa, F-22 y F-25 son **lo primero** de este paquete.
+- **Hallazgos:** F-14, F-22 a F-26, M-46 a M-50.
+- **Cambios:**
+  1. `migrate` falla en producción sin `APP_DB_PASSWORD`; `prod:check` falla si la app corre como dueño o superusuario; `.env.app` separado; `userlist` de PgBouncer con `ruiz_app` (F-14).
+  2. Exportación e importación en streaming, éxito del respaldo base registrado aparte, backoff y límite diario (F-22, F-25).
+  3. PITR según D9: Postgres administrado, o pgBackRest/WAL-G fuera del host (F-23).
+  4. `backup:restore` con confirmación tecleada, respaldo previo automático y restauración en base temporal (F-24).
+  5. Alertas por SMTP y heartbeat externo (F-26).
+  6. Imágenes fijadas por digest, imagen construida en CI, corrección del drop-in de SSH y respaldo de MinIO.
+- **Pruebas nuevas:** prueba en CI de respaldar → exportar → importar → restaurar → `auditarIntegridadSistema`; prueba en Testcontainers de `hardening-roles-db.sql` (conectada como `ruiz_app`, no puede alterar `audit_log`, `pagos` ni `consentimientos`, y los flujos normales funcionan); un respaldo que falla no se relanza cada minuto.
+- **Riesgo de regresión:**
+  - Hacer obligatorio `ruiz_app` puede dejar sin permisos a flujos que hoy funcionan como superusuario (por ejemplo `DELETE` en tablas transitorias o la purga de `limites_peticiones`). Por eso la prueba de Testcontainers ejecuta **toda la suite de integración** conectada como `ruiz_app` antes de exigirlo.
+  - El ensayo de restauración se hace en una máquina aparte, nunca sobre producción.
+- **Depende de:** P0 y D9 (para PITR).
+- **Esfuerzo:** 6 a 8 días.
+
+### P9 · Migración del sistema anterior
+- **Hallazgos:** F-27 a F-33, F-09 (facturas abiertas), M-51 a M-56.
+- **Paso previo obligatorio (X2):** copia del legado y una prueba de integración que lo levante (esquema reconstruido de `local-dev` más esa copia).
+- **Cambios:**
+  1. Nombres de columna reales y `auth.users` fuera de la transacción.
+  2. Pagos reaplicados con `repartirPagoEnCuotas` y `servicios_extra` como saldo a favor.
+  3. Apartados y enganches ligados a su cuota.
+  4. Devoluciones `C → pagada` y parcialidades migradas.
+  5. Convenios vigentes replicando `crearConvenio`.
+  6. Etapa de archivos con SHA-256.
+  7. Facturas abiertas de Quentli inventariadas y canceladas o importadas.
+  8. Validación Σ legado = Σ migrado + Σ cuarentena, con rollback si no cuadra.
+  9. Usuario técnico `migracion`.
+  10. Flujo de resolución de la cuarentena.
+- **Pruebas nuevas:** migración completa sobre la copia del legado con saldo por cuota igual a `vista_pagos_cliente`; reejecución idempotente; descuadre provocado → rollback.
+- **Riesgo de regresión:** bajo para el sistema en operación, porque la migración es un CLI separado y el modo `--simular` es el predeterminado. Nunca se ejecuta `--ejecutar` contra producción hasta que la simulación cuadre al centavo y cobranza revise una muestra.
+- **Depende de:** P0, P1 (reglas de aplicación definitivas) y X2.
+- **Esfuerzo:** 8 a 15 días.
+
+### P10 · Ventas
+- **Decisiones (29 nov):** D3 = congelar precio y descuento (se implementa). D4 = sin tope y D5 = solo admin sin tope: **no se implementan** los cambios 2 y 4 de la lista; F-21 y M-21 quedan como riesgos aceptados.
+- **Hallazgos:** F-20, F-21 (aceptado), M-19, M-21 (aceptado), M-22.
+- **Cambios:**
+  1. Guardar en la venta el descuento propuesto de la cotización y precargarlo al formalizar (D3).
+  2. Tope de apartados y enfriamiento por cliente (D4).
+  3. Formalizar conserva `engancheVenceFecha`.
+  4. Política de descuentos con tope (D5).
+  5. Extraer `crearApartadoEnTx` para las cuatro copias del flujo.
+- **Pruebas nuevas:** convertir una cotización con descuento → la venta conserva el descuento; apartar por encima del tope → rechazo; formalizar después de una prórroga → la fecha se conserva.
+- **Riesgo de regresión:** la extracción de `crearApartadoEnTx` toca los cuatro flujos de apartado. Se hace en un PR **sin cambios de comportamiento** primero (refactor puro, con las pruebas actuales en verde) y los cambios de regla en un PR posterior.
+- **Depende de:** P0, D3, D4 y D5.
+- **Esfuerzo:** 3 días.
+
+### P11 · Pruebas, gobernanza y documentación
+- **Hallazgos:** F-34, M-57 a M-67, y las afirmaciones falsas sobre PITR y observabilidad.
+- **Cambios:**
+  1. Pruebas de concurrencia en las operaciones de dinero.
+  2. Prueba de la matriz recorriendo las 36 capacidades × roles contra las operaciones.
+  3. Lint que prohíba `drizzle-orm` y `postgres` en `apps/**`.
+  4. E2E de convenio, devolución, cancelación de pago, traspaso y webhook.
+  5. Reorganizar las pruebas `oleada*` por funcionalidad (solo moverlas, sin cambiar aserciones).
+  6. CODEOWNERS con el núcleo financiero y un segundo revisor.
+  7. Repositorio en una organización de la empresa.
+  8. Registro de decisiones en `docs/decisiones/`.
+  9. Corregir `auditoria-estado-actual.md`, `infraestructura-y-operacion.md` y `checklist-aprobacion-direccion.md` (F-34, con D7).
+- **Riesgo de regresión:**
+  - Mover pruebas puede perder alguna sin que se note. Se compara el conteo de pruebas antes y después (370 más las nuevas) y la lista de nombres.
+  - La regla de lint nueva puede marcar código existente; se corrige en el mismo PR.
+- **Depende de:** P0. La reorganización de pruebas va **al final**, para no generar conflictos con P1 a P10.
+- **Esfuerzo:** 4 a 6 días.
+
+---
+
+## 5. Comparativo de estados de cuenta (R6)
+
+Herramienta que se crea en P0 y se usa en P1, P2 y P9. Es un script de solo lectura; no escribe en la base.
+
+1. Para cada venta vigente de la base de desarrollo sembrada (o de una copia), calcular con `cargarEstadoCuentaEnDb` el saldo por cuota: capital, cargos, recargo y estado.
+2. Guardar el resultado como JSON (`comparativo-<rama>.json`) fuera del repositorio.
+3. Después del cambio, generarlo otra vez y producir la diferencia: ventas afectadas, cuota, valor anterior, valor nuevo y motivo esperado.
+4. Si aparece una diferencia que el PR no explica, es una regresión y el PR no se mezcla.
+
+---
+
+## 6. Calendario sugerido
+
+| Ola | Paquetes | Condición para empezar | Estimado |
+|---|---|---|---|
+| 0 | P0 | Ninguna | 0.5 a 1 día |
+| 1 | P3 (F-10), P1, P2, P5, P6 | P0 terminado (las decisiones ya están) | 14 a 18 días |
+| 2 | P7, P8, P10 (F-20, M-19, M-22) | Ola 1 terminada | 11 a 15 días |
+| 3 | P4, P9, P11 | Sandbox (X1) y copia del legado (X2) | 18 a 30 días |
+
+**Total aproximado:** 43 a 63 días de una persona, sin contar la espera de los recursos externos. Bajó un poco porque D4, D5 y D9 eliminaron trabajo (topes y PITR).
+
+**Condiciones para salir a producción:**
+1. P1, P2, P3, P4, P5 y P8 terminados.
+2. P9 ejecutado en simulación con cuadre al centavo.
+3. Decisiones D1 a D10 documentadas (hecho el 29 nov 2026), más la respuesta pendiente de D7b sobre traspasos.
+4. Ensayo de restauración con tiempo medido.
+5. Checklist de dirección corregido y firmado, incluida la aceptación de hasta 24 h de pérdida de datos (D9) y los riesgos aceptados de D4 y D5.
+
+---
+
+## 7. Seguimiento y bitácora
+
+### Estado por paquete
+
+| Paquete | Estado | PR | Pruebas nuevas | Notas |
+|---|---|---|---|---|
+| P0 | En curso | rama `p0/linea-base` (5 commits, sin push) | Comparativo de estados de cuenta | Verificaciones en verde (382/382) y commits hechos. Faltan: E2E (requiere autorización por `db:seed`), etiqueta `linea-base-2026-11`, push y fusión a `main` |
+| P1 | Pendiente, desbloqueado | | | D1, D7, D7b y D10 resueltas |
+| P2 | Pendiente, desbloqueado | | | D2 resuelta |
+| P3 | Pendiente | | | |
+| P4 | Bloqueado (X1) | | | |
+| P5 | Pendiente | | | |
+| P6 | Pendiente, desbloqueado | | | D8 resuelta |
+| P7 | Pendiente, desbloqueado | | | D6 resuelta (bloqueo); el plazo de retención sigue con el abogado |
+| P8 | Pendiente, desbloqueado | | | D9: sin PITR, copia externa obligatoria |
+| P9 | Bloqueado (X2) | | | |
+| P10 | Pendiente, desbloqueado (solo F-20, M-19, M-22) | | | D4 y D5: riesgos aceptados |
+| P11 | Pendiente | | | |
+
+### Bitácora
+
+| Fecha | Qué se hizo | Archivos | Verificación |
+|---|---|---|---|
+| 28 nov 2026 | Revisión independiente del sistema. Línea base comprobada: `pnpm typecheck --force` 10/10, `pnpm lint` sin advertencias, `pnpm test` 370/370. | ninguno (solo lectura) | Salidas de los comandos |
+| 29 nov 2026 | Documento de hallazgos creado y verificado dos veces contra el árbol de trabajo. | `docs/hallazgos-revision-independiente-2026-11.md` | Citas comprobadas con grep/sed sobre el código |
+| 29 nov 2026 | Este plan de corrección. **No se modificó código, pruebas, migraciones ni configuración.** Se agregó un enlace al plan en el documento de hallazgos. | `docs/plan-correccion-hallazgos-2026-11.md`, `docs/hallazgos-revision-independiente-2026-11.md` | Revisión del contenido; no aplica ejecución |
+
+| 29 nov 2026 | Decisiones de negocio D1 a D10 (y D7b) respondidas por el usuario y registradas. Se actualizaron la sección 3, los paquetes P1, P8 y P10, el estado por paquete y el calendario. D7 **sustituye** la regla de devolución del 16 nov. **No se modificó código.** | `.claude/skills/reglas-financieras-ruiz/references/preguntas-abiertas.md` (raíz del workspace), este plan, `docs/hallazgos-revision-independiente-2026-11.md` (sección 5) | Revisión del contenido |
+
+| 29 nov 2026 | **P0 · paso 1 (inventario).** Árbol de trabajo: 91 archivos modificados y 19 nuevos. Entre ellos están la migración `0015_personalizacion_y_gobierno.sql` con su snapshot, los módulos `configuracion` y `medios`, `pagos/soporte-pasarela.ts`, dos suites de prueba nuevas y el E2E `personalizacion-y-gobierno.spec.ts`. No había otra sesión de Claude activa; el último cambio ajeno es de las 14:32. `.agents/` (6 archivos de skills) queda **fuera** de los commits hasta que el usuario confirme si va en el repositorio. | ninguno (solo lectura) | `git status`, `git diff --numstat`, `ListAgents` |
+| 29 nov 2026 | **P0 · paso 2 (limpieza y verificación).** Se borraron las cachés heredadas de otro equipo: `apps/admin/.next` (431 MB), `apps/portal/.next` (342 MB) y `.turbo/cache` (3.1 GB). Antes se confirmó que no había servidores de desarrollo en los puertos 3000, 3001 ni 8787. Resultados sobre el árbol completo: `pnpm typecheck --force` **10/10** (0 de caché); `pnpm lint` **0 errores y 0 advertencias**; `drizzle-kit check` **OK** con las migraciones 0000 a 0015; `pnpm git:check` **0 hallazgos** (490 archivos rastreados); `pnpm test` **382/382** (ui 6, dominio 97, migración 7, auth 13, quentli 14, operaciones 245; son 12 más que las 370 del 28 nov por las suites nuevas). **E2E no ejecutado:** `pnpm test:e2e` corre `db:seed`, que borra todos los usuarios de la base local, así que queda pendiente de autorización. Nota: en Git Bash, `dotenv` puede resolver a otro programa; usar `pnpm exec dotenv` o los scripts de `package.json`. | cachés borradas (regenerables) | Salidas de los comandos |
+| 29 nov 2026 | **P0 · paso 5 (comparativo de estados de cuenta, R6).** Se creó la herramienta de solo lectura `packages/operaciones/seed/comparativo-estados-cuenta.ts` (solo SELECT, sin `FOR UPDATE`). Se registró como `pnpm db:comparativo` (raíz) y `comparativo` (`@ruiz/operaciones`). Foto base sobre la base local de desarrollo con `--fecha 2026-11-29`: **5 ventas, 0 errores**. Al compararla contra sí misma da **0 diferencias**. Se guardó en `.backups/comparativos/comparativo-base-2026-11-29.json`, carpeta ignorada por git. | `packages/operaciones/seed/comparativo-estados-cuenta.ts` (nuevo), `packages/operaciones/package.json` y `package.json` (un script cada uno) | `tsc --noEmit` y `eslint` del archivo nuevo OK; ejecución real con autocomparación |
+
+| 29 nov 2026 | **P0 · paso 3 (commits).** Se creó la rama `p0/linea-base` desde `main` (`92259e6`); `main` no se tocó. Commits por área, todos aprobados por el hook `pre-commit` (`git:check --staged`, 0 hallazgos): `80e8565` feat(configuracion), 56 archivos con la migración 0015; `3fc83cb` fix(pagos), 49 archivos; `9a02ac8` fix(migracion), 2 archivos, que podría atender en parte F-30 (pendiente de verificar en P9); `fb52c4b` feat(ops), herramienta de comparativo; y el commit de documentación que contiene esta fila. Las verificaciones del paso 2 se hicieron sobre el árbol completo final, no sobre cada commit intermedio. `.agents/` sigue sin confirmar. | rama `p0/linea-base` | `git log`, salida del hook |
+
+Cada PR posterior agrega aquí una fila: fecha, paquete, qué cambió, archivos, pruebas nuevas y resultado de las cuatro verificaciones de R2.

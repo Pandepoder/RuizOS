@@ -70,6 +70,7 @@ Las definiciones viven en `packages/db/src/esquema/*.ts` y evolucionan mediante 
 | `privacidad.ts` | `invitaciones_portal`, `consentimientos`, `solicitudes_arco` | Activación por token con hash SHA-256, historial de aceptación de avisos LFPDPPP y solicitudes ARCO. |
 | `soporte.ts` | `tickets_soporte`, `mensajes_soporte`, `prospectos`, `cotizaciones` | Mesa de ayuda del portal, pipeline CRM comercial y cotizaciones congeladas con trazabilidad a ventas. |
 | `migracion.ts` | `migracion_ids`, `migracion_incidencias` | Mapa de idempotencia del sistema anterior y registro de cuarentena durante migración. |
+| `configuracion.ts` | `medios_publicos`, `configuracion_sistema`, `noticias_portal`, `bloques_portal`, `avisos_privacidad` | Personalización gobernable y auditada del portal/empresa, biblioteca pública de imágenes (EXIF eliminado, aislada de `documentos`), CMS tipado y versiones inmutables de avisos LFPDPPP (migración `0015_personalizacion_y_gobierno.sql`). |
 
 ### 2.2 Restricciones de integridad, índices únicos parciales y triggers SQL
 
@@ -83,11 +84,11 @@ Las definiciones viven en `packages/db/src/esquema/*.ts` y evolucionan mediante 
   - `pagos_idempotencia_unica` (`llave_idempotencia` no nula) y `pagos_referencia_bancaria_unica` (`cuenta_bancaria_id, lower(trim(referencia_externa))` en `pagos` vigentes): evitan doble registro de caja y doble uso de referencia bancaria.
   - `cuentas_bancarias_clabe_valida` / `cuentas_bancarias_clabe_unica`: exige exactamente 18 dígitos numéricos.
   - `ventas_precio_coherente`, `ventas_descuento_autorizado`, `ventas_sin_interes`, `ventas_terminos_completos`, `ventas_propuesta_valida`, `lotes_bloqueo_coherente`, `traspasos_clientes_distintos`, `contratos_firmado_coherente`, `cotizaciones_montos_coherentes`.
-- **Triggers de auditoría e inmutabilidad verificados por `auditarIntegridadSistema` (`TRIGGERS_INMUTABLES_REQUERIDOS`, 19 triggers):**
-  1. `audit_log_solo_insercion`, `audit_log_sin_truncate`, `consentimientos_solo_insercion`.
-  2. `*_sin_borrado` en `pagos`, `aplicaciones_pago`, `ventas`, `contratos`, `cotizaciones`, `cuotas`, `ajustes`, `cobros`, `convenios`, `devoluciones`, `devolucion_parcialidades`, `traspasos` y `documentos`.
+- **Triggers de auditoría e inmutabilidad verificados por `auditarIntegridadSistema` (`TRIGGERS_INMUTABLES_REQUERIDOS`, 23 triggers):**
+  1. `audit_log_solo_insercion`, `audit_log_sin_truncate`, `consentimientos_solo_insercion`, `avisos_privacidad_texto_inmutable`.
+  2. `*_sin_borrado` en `pagos`, `aplicaciones_pago`, `ventas`, `contratos`, `cotizaciones`, `cuotas`, `ajustes`, `cobros`, `convenios`, `devoluciones`, `devolucion_parcialidades`, `traspasos`, `documentos`, `avisos_privacidad`, `medios_publicos` y `configuracion_sistema`.
   3. Candados diferidos (`DEFERRABLE INITIALLY DEFERRED`): `aplicaciones_sin_sobrepago_capital_chk`, `pagos_suma_aplicaciones_chk` y `aplicaciones_pago_suma_chk`.
-  - Adicionalmente valida que los triggers críticos `*_auditar` permanezcan habilitados (`tgenabled = 'O'`).
+  - Adicionalmente valida que los triggers críticos `*_auditar` permanezcan habilitados (`tgenabled = 'O'`) y que cada archivo activo en `documentos`, `contratos` y `medios_publicos` coincida exactamente con su tamaño y huella `SHA-256`.
   - Los triggers `*_auditar` (`AFTER INSERT OR UPDATE OR DELETE`) cubren catálogo, personas (`clientes` excluye `curp_cifrado`, `rfc_cifrado`, `clave_elector_cifrada` dejando intactos los índices HMAC), ventas, finanzas, posventa, documentos (`contratos` excluye JSON `datos`), privacidad (`invitaciones_portal` excluye `token_hash`), `perfiles_staff`, soporte, `prospectos` y `cotizaciones`.
 - **Integridad contable diferida (`0008_fases_3_a_8_bitacora.sql`):** `pagos_suma_aplicaciones_chk` y `aplicaciones_pago_suma_chk` verifican al confirmar la transacción que la suma de `aplicaciones_pago.monto_centavos` coincida exactamente con `pagos.monto_centavos`.
 - **Mínimo privilegio en PostgreSQL (`scripts/hardening-roles-db.sql`):** define separación entre el rol migrador (`DATABASE_URL_MIGRACIONES`) y el rol runtime `ruiz_app`, revocando `CREATE` en `public`, habilitando lectura de `drizzle`, restringiendo `DELETE` únicamente a las 6 tablas operativas transitorias (`limites_peticiones`, `sesiones`, `verificaciones`, `beneficiarios`, `cuentas`, `dos_factores`) y prohibiendo `UPDATE/DELETE/TRUNCATE` sobre `audit_log` y `consentimientos`.
