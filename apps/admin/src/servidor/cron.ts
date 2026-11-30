@@ -6,7 +6,7 @@
 
 import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
-import { type Contexto, ErrorJobEnCurso, type ResumenAnterior, ejecutarJob, infra, logger } from '@ruiz/operaciones'
+import { type Contexto, ErrorJobEnCurso, type ResumenAnterior, ejecutarJob, infra, logger, registrarErrorInesperado } from '@ruiz/operaciones'
 
 function secretoValido(recibido: string | null, esperado: string): boolean {
   const a = Buffer.from(recibido ?? '')
@@ -33,10 +33,7 @@ export async function responderCron<T extends object>(
       logger.info({ app: 'admin', job }, 'Tarea programada ya en ejecución; se omite esta corrida')
       return Response.json({ enCurso: true, job }, { status: 409 })
     }
-    logger.error(
-      { app: 'admin', job, err: e instanceof Error ? `${e.name}: ${e.message}` : 'error desconocido' },
-      'Fallo en ejecución de tarea programada (cron)',
-    )
-    return Response.json({ error: 'La tarea falló' }, { status: 500 })
+    const folio = registrarErrorInesperado(e, { app: 'admin', origen: 'cron', job }, 'Fallo en ejecución de tarea programada (cron)')
+    return Response.json({ error: 'La tarea falló', folio }, { status: 500 })
   }
 }

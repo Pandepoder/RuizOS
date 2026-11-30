@@ -73,6 +73,14 @@ export {
 } from './infra/respaldo'
 export { type MensajeCorreo, type ServicioCorreo, crearCorreoEnMemoria, crearServicioCorreo } from './infra/correo'
 export { exigirDentroDeLimite, verificarLimitePeticiones } from './infra/limites'
-export { CAMPOS_REDACTADOS_LOG, crearOpcionesLogger, logger } from './infra/logger'
+export { CAMPOS_REDACTADOS_LOG, crearOpcionesLogger, logger, registrarErrorInesperado } from './infra/logger'
+export {
+  type ErrorSeguro,
+  crearFolioError,
+  describirErrorSeguro,
+  limpiarTextoError,
+  protegerConsolaDeErrores,
+  textoErrorSeguro,
+} from './infra/errores'
 export * from './infra/operacion'
 export * from './infra'

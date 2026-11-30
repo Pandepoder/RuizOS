@@ -8,6 +8,7 @@ import { ErrorDePermiso } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 import type { Contexto } from './contexto'
+import { textoErrorSeguro } from './infra/errores'
 
 /** Una corrida `corriendo` más vieja que esto se considera abandonada (proceso caído) y deja de bloquear. */
 export const MINUTOS_JOB_ABANDONADO = 30
@@ -99,7 +100,7 @@ export class ErrorJobEnCurso extends Error {
 
 /**
  * Corre una tarea programada y deja su rastro en `job_runs` (inicio, fin, resumen o error).
- * El error se registra SIN datos personales: solo nombre y mensaje.
+ * El error se registra SIN datos personales (F-13: `textoErrorSeguro`).
  *
  * F-15: no deja correr la misma tarea dos veces a la vez. El candado es la fila `corriendo` de
  * `job_runs`, que se revisa y se crea en una transacción corta serializada con
@@ -145,7 +146,8 @@ export async function ejecutarJob<T extends object>(ctx: Contexto, job: string, 
       .where(eq(esquema.jobRuns.id, corrida.id))
     return resumen
   } catch (e) {
-    const error = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 500) : 'error desconocido'
+    // F-13: `job_runs.error` se ve en /integridad; nunca guarda el mensaje crudo de un error de base.
+    const error = textoErrorSeguro(e).slice(0, 500)
     await ctx.db.update(esquema.jobRuns).set({ estado: 'error', terminadoAt: new Date(), error }).where(eq(esquema.jobRuns.id, corrida.id))
     throw e
   }

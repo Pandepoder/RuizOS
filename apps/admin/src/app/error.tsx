@@ -3,7 +3,7 @@
 import Link from 'next/link'
 
 export default function ErrorAdmin({
-  error: _error,
+  error,
   reset,
 }: {
   error: Error & { digest?: string }
@@ -17,6 +17,11 @@ export default function ErrorAdmin({
         <p className="mt-2 text-sm text-tenue">
           La operación se detuvo de forma segura. Puedes reintentar o volver al tablero principal.
         </p>
+        {error.digest ? (
+          <p className="mt-3 font-mono text-xs text-tenue">
+            Folio del error: <span className="font-semibold text-texto">{error.digest}</span>
+          </p>
+        ) : null}
         <div className="mt-6 flex flex-wrap justify-center gap-3 text-xs font-semibold uppercase">
           <button
             type="button"

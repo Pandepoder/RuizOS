@@ -7,7 +7,7 @@
 import 'server-only'
 import { ErrorDePermiso } from '@ruiz/auth'
 import { ErrorDeNegocio } from '@ruiz/dominio'
-import { logger } from '@ruiz/operaciones'
+import { registrarErrorInesperado } from '@ruiz/operaciones'
 
 const HEADERS_API_ERROR = {
   'Cache-Control': 'no-store',
@@ -36,6 +36,6 @@ export function respuestaErrorApi(e: unknown): Response {
     return Response.json({ error: e.message }, { status, headers: HEADERS_API_ERROR })
   }
   if (e instanceof Error && e.name === 'ZodError') return Response.json({ error: 'Solicitud inválida.' }, { status: 400, headers: HEADERS_API_ERROR })
-  logger.error({ app: 'admin', error: e instanceof Error ? `${e.name}: ${e.message}` : 'error desconocido' }, 'Error inesperado en ruta API')
-  return Response.json({ error: 'No se pudo generar la descarga.' }, { status: 500, headers: HEADERS_API_ERROR })
+  const folio = registrarErrorInesperado(e, { app: 'admin', origen: 'api' }, 'Error inesperado en ruta API')
+  return Response.json({ error: `No se pudo generar la descarga. Folio del error: ${folio}`, folio }, { status: 500, headers: HEADERS_API_ERROR })
 }
