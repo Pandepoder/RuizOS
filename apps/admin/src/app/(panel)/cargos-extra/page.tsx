@@ -68,7 +68,7 @@ export default async function PaginaCargosExtra() {
             <Entrada id="ce_monto" name="monto" inputMode="decimal" required />
           </Campo>
           <Campo etiqueta="Fecha de inicio de vigencia" htmlFor="ce_inicio">
-            <Entrada id="ce_inicio" name="fechaInicio" type="date" defaultValue={hoyMx(ctx.ahora)} required />
+            <Entrada id="ce_inicio" name="fechaInicio" type="date" defaultValue={hoyMx(ctx.ahora)} min={hoyMx(ctx.ahora)} required />
           </Campo>
           <Campo etiqueta="Fecha fin (opcional)" htmlFor="ce_fin">
             <Entrada id="ce_fin" name="fechaFin" type="date" />

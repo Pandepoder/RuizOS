@@ -82,8 +82,8 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
 - **Cómo se corrige:** ordenar por fecha de vencimiento (y número) y usar el tipo solo para desempatar; apartado y enganche conservan su prioridad. Si negocio quiere priorizar el convenio, hacerlo solo con cuotas de convenio ya exigibles (vencimiento ≤ hoy). Agregar como prueba el caso dorado "mensualidad + convenio" para `ordenarCuotasParaCobro` y `repartirPagoEnCuotas`, y otra prueba del flujo del portal.
 
 #### F-02 · Un cargo extra con fecha de inicio pasada reabre cuotas pagadas y les cobra recargo
-- **Severidad:** Alta · **Estado actual:** ABIERTO
-- **Dónde:**
+- **Severidad:** Alta · **Estado actual:** CORREGIDO (29 nov 2026, rama `p2/f02-cargo-fecha-pasada`; decisión D2; ver la bitácora del plan). `crearCargoExtra` rechaza `fechaInicio` anterior a hoy (`fecha_inicio_pasada`) y el formulario del admin tiene `min` = hoy. Pruebas: `packages/operaciones/test/cargos-extra-fecha.test.ts`. No se corrigió el cálculo de recargo para cargos retroactivos que ya existan: con D2 ya no se pueden crear y v2 todavía no tiene datos reales. Si la migración (P9) trae cargos retroactivos, hay que revisarlo ahí.
+- **Dónde (antes de la corrección):**
   - `packages/operaciones/src/pagos/cargos-extra.ts:30`: `fechaInicio: fecha`, sin límite inferior; el formulario no tiene `min`.
   - `packages/dominio/src/finanzas/aplicacion-pagos.ts:85-88`: el cargo se asigna a toda cuota que venza dentro de su rango.
   - `aplicacion-pagos.ts:164-176`: si hay un cargo pendiente, `liquidadoPrincipal=false` y el recargo se calcula desde el vencimiento original hasta hoy.

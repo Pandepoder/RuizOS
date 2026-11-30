@@ -6,7 +6,7 @@
 
 import { autorizar } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
-import { ErrorDeNegocio, type FechaISO, esFechaISO } from '@ruiz/dominio'
+import { ErrorDeNegocio, type FechaISO, esFechaISO, hoyMx } from '@ruiz/dominio'
 import type { ClienteQuentli } from '@ruiz/quentli'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -73,6 +73,11 @@ export async function listarCargosExtra(ctx: Contexto, filtro?: unknown): Promis
 export async function crearCargoExtra(ctx: Contexto, entrada: unknown, quentli?: ClienteQuentli | null): Promise<CargoExtra> {
   const datos = EntradaCrearCargo.parse(entrada)
   autorizar(ctx.actor, 'gestionar_cargos_extra')
+  // F-02 / decisión D2 (29 nov 2026): un cargo retroactivo reabría cuotas pagadas a tiempo y les
+  // cobraba recargo desde su vencimiento original. El cargo solo puede empezar hoy o después.
+  if (datos.fechaInicio < hoyMx(ctx.ahora)) {
+    throw new ErrorDeNegocio('fecha_inicio_pasada', 'La fecha de inicio del cargo no puede ser anterior a hoy.')
+  }
   if (datos.fechaFin && datos.fechaFin < datos.fechaInicio) {
     throw new ErrorDeNegocio('fechas_invalidas', 'La fecha fin no puede ser anterior a la fecha inicio.')
   }
