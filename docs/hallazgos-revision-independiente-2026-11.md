@@ -170,8 +170,8 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
 ### 3.3 Seguridad, permisos y privacidad
 
 #### F-10 · Cambiar el correo de un cliente desde el admin permite quedarse con su cuenta del portal
-- **Severidad:** Alta · **Estado actual:** ABIERTO
-- **Dónde:** `packages/operaciones/src/clientes/clientes.ts:176-206`. Cuando cambia el correo de un cliente con cuenta, hace `tx.update(usuarios).set({ email: emailNuevo })`, sin verificar la dirección nueva ni avisar a la anterior. Solo exige `editar_clientes`, que tienen admin, vendedor, **vendedor_externo (sus propios clientes)**, contratos y desarrollo_ri (`packages/auth/src/capacidades.ts:36`). Better Auth envía la recuperación a `user.email` (`packages/auth/src/servidor.ts:71-72`) y los clientes no tienen 2FA obligatorio.
+- **Severidad:** Alta · **Estado actual:** CORREGIDO (29 nov 2026, rama `p3/f10-correo-portal`; ver la bitácora del plan). El correo que captura el personal ya no se copia al correo de acceso: la cuenta anterior se suspende (`sin-correo-c<cliente>-<usuario>@suspendido.invalid`), se desliga del expediente y se recupera solo con una invitación nueva. Pruebas: `packages/operaciones/test/seguridad-cuenta-portal.test.ts`.
+- **Dónde (antes de la corrección):** `packages/operaciones/src/clientes/clientes.ts:176-206`. Cuando cambia el correo de un cliente con cuenta, hace `tx.update(usuarios).set({ email: emailNuevo })`, sin verificar la dirección nueva ni avisar a la anterior. Solo exige `editar_clientes`, que tienen admin, vendedor, **vendedor_externo (sus propios clientes)**, contratos y desarrollo_ri (`packages/auth/src/capacidades.ts:36`). Better Auth envía la recuperación a `user.email` (`packages/auth/src/servidor.ts:71-72`) y los clientes no tienen 2FA obligatorio.
 - **Escenario:**
   1. Un vendedor externo cambia el correo de su cliente a uno que él controla.
   2. Pide "recuperar contraseña" en el portal y entra como el cliente.

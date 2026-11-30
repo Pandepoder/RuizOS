@@ -167,10 +167,15 @@ export async function editarCliente(ctx: Contexto, entrada: unknown): Promise<Cl
 
       const emailNuevo = datos.email ?? null
       const emailCambio = emailNuevo !== (bloqueado.email ?? null)
+      // F-10: el correo que captura el personal es dato de contacto. Si el cliente ya tiene cuenta en
+      // el portal, NO se copia a su correo de acceso (eso permitiría tomar la cuenta con "recuperar
+      // contraseña"). La cuenta anterior se suspende y se desliga; el acceso se recupera solo con una
+      // invitación nueva al correo nuevo, que emite quien tiene `invitar_cliente_portal`.
+      const desligarCuenta = emailCambio && bloqueado.usuarioId !== null
 
       const [actualizado] = await tx
         .update(clientes)
-        .set({ ...confidenciales(datos), ...restringidos(ctx, datos), updatedAt: ctx.ahora })
+        .set({ ...confidenciales(datos), ...restringidos(ctx, datos), ...(desligarCuenta ? { usuarioId: null } : {}), updatedAt: ctx.ahora })
         .where(eq(clientes.id, datos.id))
         .returning()
 
@@ -192,10 +197,11 @@ export async function editarCliente(ctx: Contexto, entrada: unknown): Promise<Cl
               throw new ErrorDeNegocio('email_en_uso', 'Ya existe un cliente activo con ese correo.')
             }
           }
+          // Correo de acceso imposible de recibir y único por cuenta (usuarios.email es UNIQUE).
           await tx
             .update(usuarios)
             .set({
-              email: emailNuevo ? emailNuevo.toLowerCase() : `sin-correo-${bloqueado.id}@suspendido.invalid`,
+              email: `sin-correo-c${bloqueado.id}-${bloqueado.usuarioId}@suspendido.invalid`.toLowerCase(),
               updatedAt: ctx.ahora,
             })
             .where(eq(usuarios.id, bloqueado.usuarioId))
@@ -203,7 +209,7 @@ export async function editarCliente(ctx: Contexto, entrada: unknown): Promise<Cl
             accion: 'cambio_email_revocacion_sesion',
             tabla: 'clientes',
             registroId: bloqueado.id,
-            detalle: { usuarioId: bloqueado.usuarioId },
+            detalle: { usuarioId: bloqueado.usuarioId, cuentaPortalDesligada: true },
           })
         }
       }

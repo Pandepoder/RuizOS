@@ -162,8 +162,13 @@ describe('Seguridad avanzada, anti-suplantación, integridad criptográfica y re
     expect(invDespues?.revocadaAt).not.toBeNull()
     expect(await db.select().from(sesiones).where(eq(sesiones.userId, uId))).toHaveLength(0)
 
+    // F-10 (29 nov 2026): antes se esperaba que el correo de acceso pasara a 'marco.nuevo@ruiz.test'.
+    // Ese era el defecto: permitía tomar la cuenta con "recuperar contraseña". Ahora la cuenta se
+    // suspende con un correo inválido y se desliga del expediente (ver seguridad-cuenta-portal.test.ts).
     const [usrDespues] = await db.select().from(usuarios).where(eq(usuarios.id, uId))
-    expect(usrDespues?.email).toBe('marco.nuevo@ruiz.test')
+    expect(usrDespues?.email).toMatch(/@suspendido\.invalid$/)
+    const [cliDespues] = await db.select().from(clientes).where(eq(clientes.id, cli.id))
+    expect(cliDespues?.usuarioId).toBeNull()
 
     const logs = await db.select().from(auditLog).where(and(eq(auditLog.accion, 'cambio_email_revocacion_sesion'), eq(auditLog.tabla, 'clientes')))
     expect(logs.length).toBeGreaterThanOrEqual(1)
