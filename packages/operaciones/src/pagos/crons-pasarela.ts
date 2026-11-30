@@ -9,10 +9,11 @@ import { ErrorDePermiso } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { hoyMx, sumarDias } from '@ruiz/dominio'
 import { type ClienteQuentli, validarIdQuentli } from '@ruiz/quentli'
-import { and, asc, eq, gte, inArray, isNull, like, lt, lte, or } from 'drizzle-orm'
+import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, notExists, or, sql } from 'drizzle-orm'
 import { type Contexto } from '../contexto'
 import type { ServicioCorreo } from '../infra/correo'
 import { logger } from '../infra/logger'
+import { type AvanceRecorrido, type OpcionesRecorrido, recorrerPorPaginas } from '../jobs'
 import { enTransaccion } from '../transaccion'
 import { cargarEstadoCuentaEnDb } from './estado-cuenta'
 import { procesarWebhookQuentli, registrarPagoDePasarela } from './pasarela'
@@ -67,243 +68,290 @@ export async function vencerEnganches(
 /**
  * Crea cobros y facturas en Quentli para cuotas vigentes de ventas activas que vencen
  * en los próximos 7 días y aún no tienen cobro pendiente.
+ *
+ * F-16: las cuotas que ya tienen cobro pendiente se descartan en la consulta y el resto se recorre
+ * por páginas con cursor (`opciones.desdeId` continúa donde se quedó la corrida anterior).
  */
-export async function prepararCobrosProximos(ctx: Contexto, quentli: ClienteQuentli): Promise<{ creados: number; errores: number }> {
+export async function prepararCobrosProximos(
+  ctx: Contexto,
+  quentli: ClienteQuentli,
+  opciones?: OpcionesRecorrido,
+): Promise<{ creados: number; errores: number } & AvanceRecorrido> {
   exigirCron(ctx)
   const hoy = hoyMx(ctx.ahora)
   const limite = sumarDias(hoy, 7)
 
-  const candidatas = await ctx.db
-    .select({
-      cuotaId: cuotas.id,
-      ventaId: cuotas.ventaId,
-      numero: cuotas.numero,
-      tipo: cuotas.tipo,
-      fechaVencimiento: cuotas.fechaVencimiento,
-    })
-    .from(cuotas)
-    .innerJoin(ventas, eq(ventas.id, cuotas.ventaId))
-    .where(and(eq(ventas.estado, 'activa'), eq(cuotas.estado, 'vigente'), gte(cuotas.fechaVencimiento, hoy), lte(cuotas.fechaVencimiento, limite)))
-    .orderBy(asc(cuotas.id))
-    .limit(200)
+  const sinCobroPendiente = notExists(
+    ctx.db
+      .select({ uno: sql`1` })
+      .from(cobros)
+      .where(and(eq(cobros.ventaId, cuotas.ventaId), eq(cobros.estado, 'pendiente'), or(eq(cobros.cuotaId, cuotas.id), isNull(cobros.cuotaId)))),
+  )
+  const filtro = and(
+    eq(ventas.estado, 'activa'),
+    eq(cuotas.estado, 'vigente'),
+    inArray(cuotas.tipo, ['mensualidad', 'convenio']),
+    gte(cuotas.fechaVencimiento, hoy),
+    lte(cuotas.fechaVencimiento, limite),
+    sinCobroPendiente,
+  )
 
   let creados = 0
   let errores = 0
-  for (const c of candidatas) {
-    if (c.tipo !== 'mensualidad' && c.tipo !== 'convenio') continue
-    try {
-      const hecho = await enTransaccion(ctx, async (tx) => {
-        // F-15: bloquear la venta ANTES de revisar si ya existe el cobro. Así dos corridas encimadas
-        // se forman en fila y la segunda ve el cobro que creó la primera.
-        const cuenta = await cargarEstadoCuentaEnDb(tx, c.ventaId, ctx.ahora, { bloquear: true })
-        const yaExiste = await tx
-          .select({ id: cobros.id })
-          .from(cobros)
-          .where(
-            and(
-              eq(cobros.ventaId, c.ventaId),
-              eq(cobros.estado, 'pendiente'),
-              or(eq(cobros.cuotaId, c.cuotaId), isNull(cobros.cuotaId)),
-            ),
-          )
-          .limit(1)
-        if (yaExiste.length > 0) return false
+  const avance = await recorrerPorPaginas(
+    opciones,
+    {
+      pagina: (despuesDeId, n) =>
+        ctx.db
+          .select({ id: cuotas.id, ventaId: cuotas.ventaId, numero: cuotas.numero, fechaVencimiento: cuotas.fechaVencimiento })
+          .from(cuotas)
+          .innerJoin(ventas, eq(ventas.id, cuotas.ventaId))
+          .where(and(filtro, gt(cuotas.id, despuesDeId)))
+          .orderBy(asc(cuotas.id))
+          .limit(n),
+      contarDespuesDe: async (id) => {
+        const [r] = await ctx.db
+          .select({ n: count() })
+          .from(cuotas)
+          .innerJoin(ventas, eq(ventas.id, cuotas.ventaId))
+          .where(and(filtro, gt(cuotas.id, id)))
+        return r?.n ?? 0
+      },
+    },
+    async (c) => {
+      try {
+        const hecho = await enTransaccion(ctx, async (tx) => {
+          // F-15: bloquear la venta ANTES de revisar si ya existe el cobro. Así dos corridas encimadas
+          // se forman en fila y la segunda ve el cobro que creó la primera.
+          const cuenta = await cargarEstadoCuentaEnDb(tx, c.ventaId, ctx.ahora, { bloquear: true })
+          const yaExiste = await tx
+            .select({ id: cobros.id })
+            .from(cobros)
+            .where(
+              and(
+                eq(cobros.ventaId, c.ventaId),
+                eq(cobros.estado, 'pendiente'),
+                or(eq(cobros.cuotaId, c.id), isNull(cobros.cuotaId)),
+              ),
+            )
+            .limit(1)
+          if (yaExiste.length > 0) return false
 
-        const saldo = cuenta.saldos.find((s) => s.cuotaId === c.cuotaId)
-        if (!saldo || saldo.pendienteTotalCentavos <= 0) return false
+          const saldo = cuenta.saldos.find((s) => s.cuotaId === c.id)
+          if (!saldo || saldo.pendienteTotalCentavos <= 0) return false
 
-        const [cli] = await tx.select().from(clientes).where(eq(clientes.id, cuenta.venta.clienteId))
-        let qCus = cli?.quentliCustomerId ?? null
-        if (!qCus) {
-          qCus = await quentli.buscarOCrearCliente({
-            externalId: String(cuenta.venta.clienteId),
-            nombre: cuenta.clienteNombre,
-            email: cli?.email,
-            telefono: cli?.telefono,
+          const [cli] = await tx.select().from(clientes).where(eq(clientes.id, cuenta.venta.clienteId))
+          let qCus = cli?.quentliCustomerId ?? null
+          if (!qCus) {
+            qCus = await quentli.buscarOCrearCliente({
+              externalId: String(cuenta.venta.clienteId),
+              nombre: cuenta.clienteNombre,
+              email: cli?.email,
+              telefono: cli?.telefono,
+            })
+            await tx.update(clientes).set({ quentliCustomerId: qCus, updatedAt: ctx.ahora }).where(eq(clientes.id, cuenta.venta.clienteId))
+          }
+
+          const desglose = {
+            capital: saldo.capitalPendienteCentavos,
+            recargo: saldo.recargoPendienteCentavos,
+            cargosExtra: saldo.cargosPendientesCentavos,
+            cargosDetalle: saldo.cargosDetalle.filter((x) => x.pendienteCentavos > 0).map((x) => ({ cargoExtraId: x.cargoExtraId, montoCentavos: x.pendienteCentavos })),
+          }
+
+          const [nuevoCobro] = await tx
+            .insert(cobros)
+            .values({
+              ventaId: cuenta.venta.id,
+              clienteId: cuenta.venta.clienteId,
+              tipo: 'cuota',
+              cuotaId: c.id,
+              montoCentavos: saldo.pendienteTotalCentavos,
+              desglose,
+              createdAt: ctx.ahora,
+              updatedAt: ctx.ahora,
+            })
+            .returning()
+
+          const fac = await quentli.crearFactura({
+            customerId: qCus,
+            dueDateISO: c.fechaVencimiento,
+            items: [{ nombre: `Cuota ${c.numero} · Lote ${cuenta.lote.clave} (Venta #${cuenta.venta.id})`, montoCentavos: saldo.pendienteTotalCentavos }],
+            metadata: { cobro_id: String(nuevoCobro!.id), cuota_id: String(c.id), venta_id: String(cuenta.venta.id), cliente_id: String(cuenta.venta.clienteId) },
           })
-          await tx.update(clientes).set({ quentliCustomerId: qCus, updatedAt: ctx.ahora }).where(eq(clientes.id, cuenta.venta.clienteId))
-        }
 
-        const desglose = {
-          capital: saldo.capitalPendienteCentavos,
-          recargo: saldo.recargoPendienteCentavos,
-          cargosExtra: saldo.cargosPendientesCentavos,
-          cargosDetalle: saldo.cargosDetalle.filter((x) => x.pendienteCentavos > 0).map((x) => ({ cargoExtraId: x.cargoExtraId, montoCentavos: x.pendienteCentavos })),
-        }
-
-        const [nuevoCobro] = await tx
-          .insert(cobros)
-          .values({
-            ventaId: cuenta.venta.id,
-            clienteId: cuenta.venta.clienteId,
-            tipo: 'cuota',
-            cuotaId: c.cuotaId,
-            montoCentavos: saldo.pendienteTotalCentavos,
-            desglose,
-            createdAt: ctx.ahora,
-            updatedAt: ctx.ahora,
-          })
-          .returning()
-
-        const fac = await quentli.crearFactura({
-          customerId: qCus,
-          dueDateISO: c.fechaVencimiento,
-          items: [{ nombre: `Cuota ${c.numero} · Lote ${cuenta.lote.clave} (Venta #${cuenta.venta.id})`, montoCentavos: saldo.pendienteTotalCentavos }],
-          metadata: { cobro_id: String(nuevoCobro!.id), cuota_id: String(c.cuotaId), venta_id: String(cuenta.venta.id), cliente_id: String(cuenta.venta.clienteId) },
+          await tx.update(cobros).set({ pasarelaObjetoId: fac.id, urlPago: fac.url, updatedAt: ctx.ahora }).where(eq(cobros.id, nuevoCobro!.id))
+          return true
         })
-
-        await tx.update(cobros).set({ pasarelaObjetoId: fac.id, urlPago: fac.url, updatedAt: ctx.ahora }).where(eq(cobros.id, nuevoCobro!.id))
-        return true
-      })
-      if (hecho) creados++
-    } catch (e) {
-      errores++
-      logger.error({ cuotaId: c.cuotaId, ventaId: c.ventaId, err: e instanceof Error ? e.message : 'error' }, 'Error al preparar cobro próximo en Quentli')
-    }
-  }
-  return { creados, errores }
+        if (hecho) creados++
+      } catch (e) {
+        errores++
+        logger.error({ cuotaId: c.id, ventaId: c.ventaId, err: e instanceof Error ? e.message : 'error' }, 'Error al preparar cobro próximo en Quentli')
+      }
+    },
+  )
+  return { creados, errores, ...avance }
 }
 
 /**
  * Recalcula los cobros pendientes vencidos y actualiza su monto en Quentli (recargo del día).
  * Para facturas individuales (`inv_*`) actualiza el monto o registra el pago (N-01); para sesiones
  * multi-cuota (`ps_*`, `cuotaId = null`) reconcilia si ya están pagadas o las cancela si su monto quedó desfasado.
+ *
+ * F-16: recorre TODOS los cobros pendientes por páginas con cursor. Antes tomaba siempre los 200 más
+ * antiguos (los de clientes morosos permanentes) y los demás nunca recibían el recargo ni el sondeo
+ * de pago, que es la red de seguridad si se pierde el webhook.
  */
 export async function actualizarCobrosVencidos(
   ctx: Contexto,
   quentli: ClienteQuentli,
   correo?: ServicioCorreo,
-): Promise<{ actualizados: number; registrados: number; errores: number }> {
+  opciones?: OpcionesRecorrido,
+): Promise<{ actualizados: number; registrados: number; errores: number } & AvanceRecorrido> {
   exigirCron(ctx)
-  const pendientes = await ctx.db
-    .select()
-    .from(cobros)
-    .where(and(eq(cobros.estado, 'pendiente'), inArray(cobros.tipo, ['cuota', 'apartado', 'enganche'])))
-    .orderBy(asc(cobros.id))
-    .limit(200)
+  const filtro = and(eq(cobros.estado, 'pendiente'), inArray(cobros.tipo, ['cuota', 'apartado', 'enganche']), isNotNull(cobros.pasarelaObjetoId))
 
   let actualizados = 0
   let registrados = 0
   let errores = 0
-  for (const cobro of pendientes) {
-    if (!cobro.pasarelaObjetoId) continue
-    try {
-      if ((cobro.tipo === 'apartado' || cobro.tipo === 'enganche') && cobro.pasarelaObjetoId.startsWith('ps_')) {
-        const ses = await quentli.obtenerSesionPago(cobro.pasarelaObjetoId)
-        if (!ses) continue
-        if (ses.pagada) {
-          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
-          if (r.resultado === 'registrado') registrados++
-        } else if (ses.status === 'CANCELED' || ses.status === 'EXPIRED') {
-          await ctx.db
-            .update(cobros)
-            .set({ estado: 'cancelado', motivoRevision: `Sesión ${ses.status} en pasarela`, updatedAt: ctx.ahora })
-            .where(eq(cobros.id, cobro.id))
-          actualizados++
-        }
-        continue
-      }
-
-      if (cobro.cuotaId === null && cobro.pasarelaObjetoId.startsWith('ps_')) {
-        const ses = await quentli.obtenerSesionPago(cobro.pasarelaObjetoId)
-        if (!ses) continue
-        if (ses.pagada) {
-          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
-          if (r.resultado === 'registrado') registrados++
-          continue
-        }
-        const cuenta = await cargarEstadoCuentaEnDb(ctx.db, cobro.ventaId, ctx.ahora)
-        const cerrada = cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada'
-        let sigueVigente = false
-        if (!cerrada) {
-          const cuotasPendientes = cuenta.saldos.filter((s) => s.pendienteTotalCentavos > 0)
-          let acumTotal = 0
-          let acumRecargo = 0
-          let acumCargos = 0
-          for (const s of cuotasPendientes) {
-            acumTotal += s.pendienteTotalCentavos
-            acumRecargo += s.recargoPendienteCentavos
-            acumCargos += s.cargosPendientesCentavos
-            if (
-              acumTotal === cobro.montoCentavos &&
-              acumRecargo === cobro.desglose.recargo &&
-              acumCargos === cobro.desglose.cargosExtra
-            ) {
-              sigueVigente = true
-              break
-            }
-            if (acumTotal > cobro.montoCentavos) break
+  const avance = await recorrerPorPaginas(
+    opciones,
+    {
+      pagina: (despuesDeId, n) =>
+        ctx.db
+          .select()
+          .from(cobros)
+          .where(and(filtro, gt(cobros.id, despuesDeId)))
+          .orderBy(asc(cobros.id))
+          .limit(n),
+      contarDespuesDe: async (id) => {
+        const [r] = await ctx.db
+          .select({ n: count() })
+          .from(cobros)
+          .where(and(filtro, gt(cobros.id, id)))
+        return r?.n ?? 0
+      },
+    },
+    async (cobro) => {
+      if (!cobro.pasarelaObjetoId) return
+      try {
+        if ((cobro.tipo === 'apartado' || cobro.tipo === 'enganche') && cobro.pasarelaObjetoId.startsWith('ps_')) {
+          const ses = await quentli.obtenerSesionPago(cobro.pasarelaObjetoId)
+          if (!ses) return
+          if (ses.pagada) {
+            const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
+            if (r.resultado === 'registrado') registrados++
+          } else if (ses.status === 'CANCELED' || ses.status === 'EXPIRED') {
+            await ctx.db
+              .update(cobros)
+              .set({ estado: 'cancelado', motivoRevision: `Sesión ${ses.status} en pasarela`, updatedAt: ctx.ahora })
+              .where(eq(cobros.id, cobro.id))
+            actualizados++
           }
+          return
         }
-        if (!sigueVigente) {
+
+        if (cobro.cuotaId === null && cobro.pasarelaObjetoId.startsWith('ps_')) {
+          const ses = await quentli.obtenerSesionPago(cobro.pasarelaObjetoId)
+          if (!ses) return
+          if (ses.pagada) {
+            const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
+            if (r.resultado === 'registrado') registrados++
+            return
+          }
+          const cuenta = await cargarEstadoCuentaEnDb(ctx.db, cobro.ventaId, ctx.ahora)
+          const cerrada = cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada'
+          let sigueVigente = false
+          if (!cerrada) {
+            const cuotasPendientes = cuenta.saldos.filter((s) => s.pendienteTotalCentavos > 0)
+            let acumTotal = 0
+            let acumRecargo = 0
+            let acumCargos = 0
+            for (const s of cuotasPendientes) {
+              acumTotal += s.pendienteTotalCentavos
+              acumRecargo += s.recargoPendienteCentavos
+              acumCargos += s.cargosPendientesCentavos
+              if (
+                acumTotal === cobro.montoCentavos &&
+                acumRecargo === cobro.desglose.recargo &&
+                acumCargos === cobro.desglose.cargosExtra
+              ) {
+                sigueVigente = true
+                break
+              }
+              if (acumTotal > cobro.montoCentavos) break
+            }
+          }
+          if (!sigueVigente) {
+            await ctx.db.update(cobros).set({ estado: 'cancelado', updatedAt: ctx.ahora }).where(eq(cobros.id, cobro.id))
+            actualizados++
+          }
+          return
+        }
+
+        if (!cobro.cuotaId || !cobro.pasarelaObjetoId.startsWith('inv_')) return
+        const fac = await quentli.obtenerFactura(cobro.pasarelaObjetoId)
+        if (!fac) return
+        if (fac.isPaid) {
+          const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
+          if (r.resultado === 'registrado') registrados++
+          return
+        }
+        if (fac.canceledAt !== null) {
           await ctx.db.update(cobros).set({ estado: 'cancelado', updatedAt: ctx.ahora }).where(eq(cobros.id, cobro.id))
           actualizados++
+          return
         }
-        continue
-      }
 
-      if (!cobro.cuotaId || !cobro.pasarelaObjetoId.startsWith('inv_')) continue
-      const fac = await quentli.obtenerFactura(cobro.pasarelaObjetoId)
-      if (!fac) continue
-      if (fac.isPaid) {
-        const r = await registrarPagoDePasarela(ctx, quentli, cobro.id, correo)
-        if (r.resultado === 'registrado') registrados++
-        continue
-      }
-      if (fac.canceledAt !== null) {
-        await ctx.db.update(cobros).set({ estado: 'cancelado', updatedAt: ctx.ahora }).where(eq(cobros.id, cobro.id))
-        actualizados++
-        continue
-      }
+        const accionInv = await enTransaccion(ctx, async (tx) => {
+          const [cobroBloq] = await tx.select().from(cobros).where(eq(cobros.id, cobro.id)).for('update')
+          if (!cobroBloq || cobroBloq.estado !== 'pendiente' || !cobroBloq.cuotaId || !cobroBloq.pasarelaObjetoId) {
+            return 'ignorar' as const
+          }
+          const cuenta = await cargarEstadoCuentaEnDb(tx, cobroBloq.ventaId, ctx.ahora, { bloquear: true })
+          const saldo = cuenta.saldos.find((s) => s.cuotaId === cobroBloq.cuotaId)
+          const cerrada = cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada'
+          if (cerrada || !saldo || saldo.pendienteTotalCentavos <= 0) {
+            await tx
+              .update(cobros)
+              .set({ estado: 'cancelado', motivoRevision: cerrada ? 'Venta cerrada' : 'Cuota cubierta previamente', updatedAt: ctx.ahora })
+              .where(eq(cobros.id, cobroBloq.id))
+            return 'cancelar_en_pasarela' as const
+          }
+          if (saldo.pendienteTotalCentavos === cobroBloq.montoCentavos) return 'ignorar' as const
 
-      const accionInv = await enTransaccion(ctx, async (tx) => {
-        const [cobroBloq] = await tx.select().from(cobros).where(eq(cobros.id, cobro.id)).for('update')
-        if (!cobroBloq || cobroBloq.estado !== 'pendiente' || !cobroBloq.cuotaId || !cobroBloq.pasarelaObjetoId) {
-          return 'ignorar' as const
-        }
-        const cuenta = await cargarEstadoCuentaEnDb(tx, cobroBloq.ventaId, ctx.ahora, { bloquear: true })
-        const saldo = cuenta.saldos.find((s) => s.cuotaId === cobroBloq.cuotaId)
-        const cerrada = cuenta.venta.estado === 'cancelada' || cuenta.venta.estado === 'liquidada'
-        if (cerrada || !saldo || saldo.pendienteTotalCentavos <= 0) {
+          await quentli.actualizarFactura(cobroBloq.pasarelaObjetoId, [
+            { nombre: `Cuota ${saldo.numero} · Lote ${cuenta.lote.clave} (Venta #${cuenta.venta.id})`, montoCentavos: saldo.pendienteTotalCentavos },
+          ])
           await tx
             .update(cobros)
-            .set({ estado: 'cancelado', motivoRevision: cerrada ? 'Venta cerrada' : 'Cuota cubierta previamente', updatedAt: ctx.ahora })
+            .set({
+              montoCentavos: saldo.pendienteTotalCentavos,
+              desglose: {
+                capital: saldo.capitalPendienteCentavos,
+                recargo: saldo.recargoPendienteCentavos,
+                cargosExtra: saldo.cargosPendientesCentavos,
+                cargosDetalle: saldo.cargosDetalle.filter((x) => x.pendienteCentavos > 0).map((x) => ({ cargoExtraId: x.cargoExtraId, montoCentavos: x.pendienteCentavos })),
+              },
+              updatedAt: ctx.ahora,
+            })
             .where(eq(cobros.id, cobroBloq.id))
-          return 'cancelar_en_pasarela' as const
+          return 'actualizado' as const
+        })
+        if (accionInv === 'cancelar_en_pasarela') {
+          await quentli.cancelarFactura(cobro.pasarelaObjetoId).catch(() => {})
+          actualizados++
+        } else if (accionInv === 'actualizado') {
+          actualizados++
         }
-        if (saldo.pendienteTotalCentavos === cobroBloq.montoCentavos) return 'ignorar' as const
-
-        await quentli.actualizarFactura(cobroBloq.pasarelaObjetoId, [
-          { nombre: `Cuota ${saldo.numero} · Lote ${cuenta.lote.clave} (Venta #${cuenta.venta.id})`, montoCentavos: saldo.pendienteTotalCentavos },
-        ])
-        await tx
-          .update(cobros)
-          .set({
-            montoCentavos: saldo.pendienteTotalCentavos,
-            desglose: {
-              capital: saldo.capitalPendienteCentavos,
-              recargo: saldo.recargoPendienteCentavos,
-              cargosExtra: saldo.cargosPendientesCentavos,
-              cargosDetalle: saldo.cargosDetalle.filter((x) => x.pendienteCentavos > 0).map((x) => ({ cargoExtraId: x.cargoExtraId, montoCentavos: x.pendienteCentavos })),
-            },
-            updatedAt: ctx.ahora,
-          })
-          .where(eq(cobros.id, cobroBloq.id))
-        return 'actualizado' as const
-      })
-      if (accionInv === 'cancelar_en_pasarela') {
-        await quentli.cancelarFactura(cobro.pasarelaObjetoId).catch(() => {})
-        actualizados++
-      } else if (accionInv === 'actualizado') {
-        actualizados++
+      } catch (e) {
+        errores++
+        logger.error({ cobroId: cobro.id, err: e instanceof Error ? e.message : 'error' }, 'Error al actualizar cobro vencido en Quentli')
       }
-    } catch (e) {
-      errores++
-      logger.error({ cobroId: cobro.id, err: e instanceof Error ? e.message : 'error' }, 'Error al actualizar cobro vencido en Quentli')
-    }
-  }
+    },
+  )
 
-  return { actualizados, registrados, errores }
+  return { actualizados, registrados, errores, ...avance }
 }
 
 export interface ReporteConciliacionQuentli {

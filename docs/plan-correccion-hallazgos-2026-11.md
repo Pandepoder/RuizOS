@@ -321,7 +321,7 @@ Herramienta que se crea en P0 y se usa en P1, P2 y P9. Es un script de solo lect
 | P2 | En curso | F-02 en `main` (`fb6d3c2`); F-03 en `main` (`e664839`) | `cargos-extra-fecha.test.ts` (4), `cancelar-pago-convenio.test.ts` (2) | F-02 y F-03 en `main`; F-04 terminado y en `main` (`3df82f9`; 407/407, E2E 18/18). Faltan M-06, M-07 y M-09 a M-12 (M-08 quedó cubierto con F-04) |
 | P3 | En curso | F-10 en `main` (`4bd9590`) | `seguridad-cuenta-portal.test.ts` (4) | F-10 corregido, verificado (386/386, E2E 18/18) y fusionado. Faltan M-23 a M-28 |
 | P4 | Bloqueado (X1) | | | |
-| P5 | En curso | F-15 en `main` (`8183c1f`) | `crons-sin-encimarse.test.ts` (4) | F-15 corregido y verificado (411/411, E2E 18/18). Faltan F-16, M-35 y el estado `parcial` de `job_runs` (F-26) |
+| P5 | En curso | F-15 en `main` (`8183c1f`); F-16, M-35 y estado `parcial` en la rama `p5/f16-crons-paginados` | `crons-sin-encimarse.test.ts` (4), `crons-paginados.test.ts` (8) | F-15 en `main`. F-16, M-35 y el estado `parcial` de `job_runs` corregidos en rama, pendientes de fusionar. Con eso P5 queda completo; los avisos de F-26 van en P8 |
 | P6 | Pendiente, desbloqueado | | | D8 resuelta |
 | P7 | Pendiente, desbloqueado | | | D6 resuelta (bloqueo); el plazo de retención sigue con el abogado |
 | P8 | Pendiente, desbloqueado | | | D9: sin PITR, copia externa obligatoria |

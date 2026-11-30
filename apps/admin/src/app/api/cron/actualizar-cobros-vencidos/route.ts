@@ -5,10 +5,12 @@
  */
 
 import { responderCron } from '@/servidor/cron'
-import { actualizarCobrosVencidos, exigirQuentli, infra } from '@ruiz/operaciones'
+import { actualizarCobrosVencidos, continuarDesdeId, exigirQuentli, infra } from '@ruiz/operaciones'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(peticion: Request) {
-  return responderCron(peticion, 'actualizar_cobros_vencidos', (ctx) => actualizarCobrosVencidos(ctx, exigirQuentli(), infra().correo))
+  return responderCron(peticion, 'actualizar_cobros_vencidos', (ctx, anterior) =>
+    actualizarCobrosVencidos(ctx, exigirQuentli(), infra().correo, { desdeId: continuarDesdeId(anterior) }),
+  )
 }

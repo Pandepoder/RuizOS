@@ -106,7 +106,7 @@ export default async function PaginaIntegridad({
 
   const sp = await searchParams
   const tab = sp.tab === 'crons' || sp.tab === 'pasarela' || sp.tab === 'migracion' ? sp.tab : 'auditoria'
-  const estadoJob = sp.estado === 'ok' || sp.estado === 'error' || sp.estado === 'corriendo' ? sp.estado : undefined
+  const estadoJob = sp.estado === 'ok' || sp.estado === 'parcial' || sp.estado === 'error' || sp.estado === 'corriendo' ? sp.estado : undefined
   const soloPendientes = sp.soloPendientes === '1'
   const severidad = sp.severidad === 'advertencia' || sp.severidad === 'cuarentena' ? sp.severidad : undefined
   const puedeResolverMigracion = puede(actor, 'administrar_usuarios')
@@ -299,6 +299,7 @@ export default async function PaginaIntegridad({
                 <Seleccion id="job_estado" name="estado" defaultValue={estadoJob ?? ''}>
                   <option value="">Todos</option>
                   <option value="ok">Exitosas (ok)</option>
+                  <option value="parcial">Parciales (con errores o pendientes)</option>
                   <option value="error">Con error</option>
                   <option value="corriendo">En ejecución</option>
                 </Seleccion>

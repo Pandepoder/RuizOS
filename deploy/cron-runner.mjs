@@ -133,6 +133,14 @@ function guardarEstadoCron(rutaEstado, ultimoEjecutado) {
 
 let cicloEnEjecucion = false
 
+/**
+ * P5: el `fetch` se cortó por tiempo, pero el servidor ya recibió la petición y la tarea sigue corriendo
+ * allá (su resultado queda en `job_runs`). No es un fallo de conexión.
+ */
+export function esTiempoAgotado(error) {
+  return typeof error === 'object' && error !== null && 'name' in error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+}
+
 async function ejecutarCiclo(baseUrl, cronSecret, ultimoEjecutado, rutaEstado = null) {
   if (cicloEnEjecucion) return
   cicloEnEjecucion = true
@@ -158,7 +166,15 @@ async function ejecutarCiclo(baseUrl, cronSecret, ultimoEjecutado, rutaEstado = 
           console.info(`[cron-runner] ${job.nombre} OK (${res.status})`)
         }
       } catch (e) {
-        console.error(`[cron-runner] Error ejecutando ${job.nombre}:`, e instanceof Error ? e.message : e)
+        if (esTiempoAgotado(e)) {
+          // P5: la tarea pasó de 60 s y sigue en el servidor. Se da por iniciada para no volver a lanzarla
+          // completa en cuanto termine; la siguiente corrida es la de su horario normal.
+          ultimoEjecutado.set(job.nombre, Date.now())
+          guardarEstadoCron(rutaEstado, ultimoEjecutado)
+          console.info(`[cron-runner] ${job.nombre} sigue en el servidor después de 60 s; su resultado queda en job_runs`)
+        } else {
+          console.error(`[cron-runner] Error ejecutando ${job.nombre}:`, e instanceof Error ? e.message : e)
+        }
       }
     }
 

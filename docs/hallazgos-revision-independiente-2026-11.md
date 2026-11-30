@@ -241,7 +241,8 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
   5. Sacar las llamadas HTTP de la transacción.
 
 #### F-16 · Crons con `.limit(200)` sin cursor: siempre procesan los mismos registros
-- **Severidad:** Alta → Media (verificada) · **Estado actual:** ABIERTO (`crons-pasarela.ts:88` y `:181`, `posventa/convenios.ts:373` en `sincronizarConvenios`).
+- **Severidad:** Alta → Media (verificada) · **Estado actual:** CORREGIDO (30 nov 2026, rama `p5/f16-crons-paginados`, pendiente de fusionar a `main`; ver la bitácora del plan). Los tres crons recorren su tabla por páginas con cursor (`recorrerPorPaginas` en `packages/operaciones/src/jobs.ts`) hasta el final, con un tope de 1,000 registros por corrida. Si el tope no alcanza, el resumen trae `pendientesRestantes` y `continuarDesdeId`, y la corrida siguiente sigue desde ahí (`ejecutarJob` le pasa el resumen de la anterior). `prepararCobrosProximos` descarta en la consulta (`NOT EXISTS`) las cuotas que ya tienen cobro pendiente. Pruebas: `packages/operaciones/test/crons-paginados.test.ts`; con 250 cobros pendientes, el código anterior revisaba solo 200. **Pendiente (F-26):** avisar cuando `pendientesRestantes` sea mayor que 0.
+- **Dónde (antes de la corrección):** `crons-pasarela.ts:88` y `:181`, `posventa/convenios.ts:373` en `sincronizarConvenios`.
 - **Qué falla:** `actualizarCobrosVencidos` toma los 200 cobros pendientes más antiguos por id, que son justo los de clientes morosos permanentes. Los demás nunca reciben la actualización del recargo ni el sondeo de pago, que es la red de seguridad si se pierde el webhook. Lo mismo pasa con `prepararCobrosProximos` y `sincronizarConvenios`.
 - **Cómo se corrige:**
   1. Excluir en SQL lo que no requiere acción (`NOT EXISTS` cobro pendiente).
@@ -319,7 +320,7 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
 - **Cómo se corrige:** importar y exportar en streaming; agregar al CI una prueba de respaldar → exportar → importar → restaurar → `auditarIntegridadSistema`; programar un simulacro mensual que mida el tiempo de recuperación.
 
 #### F-26 · Ninguna falla avisa a nadie
-- **Severidad:** Alta · **Estado actual:** ABIERTO
+- **Severidad:** Alta · **Estado actual:** PARCIAL. El punto 2 está corregido (30 nov 2026, con F-16, rama `p5/f16-crons-paginados`): `ejecutarJob` marca la corrida como `parcial` cuando su resumen trae `errores` o `pendientesRestantes` mayores que 0, y `/integridad` permite filtrarlas. Siguen abiertos los avisos (punto 1) y el heartbeat (punto 3), en P8.
 - **Dónde:**
   - El planificador solo hace `console.error` (`deploy/cron-runner.mjs:151,158,208`).
   - Un 401 por `CRON_SECRET` mal configurado no deja fila en `job_runs` (`apps/admin/src/servidor/cron.ts:19-21`).
@@ -457,7 +458,7 @@ Están confirmados por la revisión de su área, pero no tuvieron una segunda re
 | ID | Hallazgo | Dónde | Cómo se corrige |
 |---|---|---|---|
 | M-34 | Al cancelar o incumplir un convenio, el excedente se registra como "recargo" de la primera cuota | `posventa/convenios.ts:249` | Volver a repartir con `repartirPagoEnCuotas` |
-| M-35 | `sincronizarConvenios` no aísla errores: un convenio que falla detiene a los demás | `posventa/convenios.ts:358` | try/catch por convenio |
+| M-35 | `sincronizarConvenios` no aísla errores: un convenio que falla detiene a los demás | `posventa/convenios.ts:358` | try/catch por convenio. **CORREGIDO** (30 nov 2026, con F-16): el convenio que falla se cuenta en `errores`, se registra en el log y los demás siguen |
 
 ### Apps
 | ID | Hallazgo | Dónde | Cómo se corrige |

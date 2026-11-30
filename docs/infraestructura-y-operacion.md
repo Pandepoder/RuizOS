@@ -107,7 +107,7 @@ La verificación se hace en tiempo constante (`timingSafeEqual` en `apps/admin/s
 
 ### Planificador interno (`deploy/cron-runner.mjs`) y ejemplo alternativo en `crontab`
 
-En `docker-compose.prod.yml`, el servicio `cron` ejecuta `node deploy/cron-runner.mjs` con bloqueo anti-solapamiento, persistencia de estado diaria (evita ráfagas al reiniciar si `CRON_RUN_MISSED_ON_START` no es `'true'`) y reintentos ante error HTTP. Si prefieres `crontab` externo en servidor:
+En `docker-compose.prod.yml`, el servicio `cron` ejecuta `node deploy/cron-runner.mjs` con bloqueo anti-solapamiento, persistencia de estado diaria (evita ráfagas al reiniciar si `CRON_RUN_MISSED_ON_START` no es `'true'`) y reintentos ante error HTTP. Si el servidor responde 409, la corrida anterior de esa tarea sigue en curso y se reintenta en el siguiente ciclo. Si la petición pasa de 60 s, la tarea se da por iniciada, porque sigue corriendo en el servidor y su resultado queda en `job_runs`. Así no se vuelve a lanzar completa en cuanto termina. Si prefieres `crontab` externo en servidor:
 
 ```cron
 # Ajustar ADMIN_INTERNAL_URL (p. ej. http://127.0.0.1:3000) y CRON_SECRET desde archivo protegido root-only
@@ -249,7 +249,7 @@ Devuelven HTTP `200` (`ok: true`) o `503` (`ok: false`, `db: "error"`) con `Cach
 
 | Señal | Dónde consultar | Acción operativa |
 |---|---|---|
-| Fallo en tareas cron | `SELECT * FROM job_runs WHERE estado = 'error' ORDER BY iniciado_at DESC` o ausencias de corrida esperada | Revisar logs de `apps/admin`, validar `CRON_SECRET` y disponibilidad de Quentli; re-ejecutar manualmente la ruta `GET /api/cron/...`. |
+| Fallo en tareas cron | `SELECT * FROM job_runs WHERE estado IN ('error', 'parcial') ORDER BY iniciado_at DESC` (o el filtro de estado en `/integridad`, pestaña Crons) o ausencias de corrida esperada | `error`: revisar logs de `apps/admin`, validar `CRON_SECRET` y disponibilidad de Quentli; re-ejecutar manualmente la ruta `GET /api/cron/...`. `parcial`: la corrida terminó, pero su resumen trae `errores` (registros que fallaron, con detalle en el log) o `pendientesRestantes` (pasó del tope de 1,000 por corrida; la siguiente continúa desde `continuarDesdeId`). Si `pendientesRestantes` se repite en varias corridas seguidas, el volumen ya supera el tope. |
 | Discrepancia en conciliación Quentli | Logs `Diferencias detectadas en conciliación diaria de Quentli` (`crons-pasarela.ts`) | Revisar `cobros` en `en_revision` y `eventos_pasarela`; contrastar contra panel Quentli. |
 | Pagos tardíos sobre ventas cerradas | `SELECT * FROM cobros WHERE revisar_reembolso = true OR estado = 'en_revision'` | Gestionar reembolso o revisión manual en `/pagos`. |
 | Eventos webhook sin procesar | `SELECT * FROM eventos_pasarela WHERE firma_valida = true AND procesado_at IS NULL` | Verificar `/api/cron/reprocesar-eventos`; si `intentos >= 5`, inspeccionar payload. |

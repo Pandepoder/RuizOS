@@ -18,10 +18,12 @@ import {
   validarLimiteConvenios,
 } from '@ruiz/dominio'
 import type { ClienteQuentli } from '@ruiz/quentli'
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, pesos, texto } from '../catalogo/esquemas'
 import { type Contexto, idDelActor } from '../contexto'
+import { logger } from '../infra/logger'
+import { type AvanceRecorrido, type OpcionesRecorrido, recorrerPorPaginas } from '../jobs'
 import { enTransaccion } from '../transaccion'
 import { actualizarEstadoVentaPorPagos } from '../pagos/caja'
 import { cargarEstadoCuentaEnDb } from '../pagos/estado-cuenta'
@@ -362,19 +364,51 @@ export async function listarConvenios(ctx: Contexto, filtro?: unknown): Promise<
 /**
  * Cron (A-16): evalúa convenios vigentes revisando sus pagos reales antes de marcarlos
  * como `cumplido` o `incumplido`. Nunca marca incumplido solo por fecha si están pagados.
+ *
+ * F-16: recorre todos los convenios vigentes por páginas con cursor (antes, siempre los mismos 200).
+ * M-35: un convenio que falla se registra como error y no detiene a los demás.
  */
 export async function sincronizarConvenios(
   ctx: Contexto,
   quentli?: ClienteQuentli | null,
-): Promise<{ cumplidos: number; incumplidos: number }> {
+  opciones?: OpcionesRecorrido,
+): Promise<{ cumplidos: number; incumplidos: number; errores: number } & AvanceRecorrido> {
   if (ctx.actor.tipo !== 'sistema' || ctx.actor.proceso !== 'cron') throw new ErrorDePermiso('crear_convenio')
   const hoy = hoyMx(ctx.ahora)
 
-  const vigentes = await ctx.db.select().from(convenios).where(eq(convenios.estado, 'vigente')).orderBy(asc(convenios.id)).limit(200)
   let cumplidos = 0
   let incumplidos = 0
+  let errores = 0
+  const avance = await recorrerPorPaginas(
+    opciones,
+    {
+      pagina: (despuesDeId, n) =>
+        ctx.db
+          .select()
+          .from(convenios)
+          .where(and(eq(convenios.estado, 'vigente'), gt(convenios.id, despuesDeId)))
+          .orderBy(asc(convenios.id))
+          .limit(n),
+      contarDespuesDe: async (idConvenio) => {
+        const [r] = await ctx.db
+          .select({ n: count() })
+          .from(convenios)
+          .where(and(eq(convenios.estado, 'vigente'), gt(convenios.id, idConvenio)))
+        return r?.n ?? 0
+      },
+    },
+    async (conv) => {
+      try {
+        await sincronizarUnConvenio(conv)
+      } catch (e) {
+        errores++
+        logger.error({ convenioId: conv.id, err: e instanceof Error ? e.message : 'error' }, 'Error al sincronizar convenio')
+      }
+    },
+  )
+  return { cumplidos, incumplidos, errores, ...avance }
 
-  for (const conv of vigentes) {
+  async function sincronizarUnConvenio(conv: Convenio): Promise<void> {
     const { estado: nuevo, facturasCancelarIds } = await enTransaccion(ctx, async (tx) => {
       const [bloqueado] = await tx.select().from(convenios).where(eq(convenios.id, conv.id)).for('update')
       if (!bloqueado || bloqueado.estado !== 'vigente') return { estado: 'vigente' as EstadoConvenio, facturasCancelarIds: [] as (string | null)[] }
@@ -400,10 +434,8 @@ export async function sincronizarConvenios(
       }
       return { estado: evaluado, facturasCancelarIds: idsCancelar }
     })
-    await cancelarFacturasQuentli(quentli, facturasCancelarIds)
     if (nuevo === 'cumplido') cumplidos++
     else if (nuevo === 'incumplido') incumplidos++
+    await cancelarFacturasQuentli(quentli, facturasCancelarIds)
   }
-
-  return { cumplidos, incumplidos }
 }

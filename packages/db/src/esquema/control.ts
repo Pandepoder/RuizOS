@@ -35,7 +35,8 @@ export const jobRuns = pgTable(
     job: text('job').notNull(),
     iniciadoAt: timestamp('iniciado_at', { withTimezone: true }).notNull().defaultNow(),
     terminadoAt: timestamp('terminado_at', { withTimezone: true }),
-    estado: text('estado', { enum: ['corriendo', 'ok', 'error'] }).notNull().default('corriendo'),
+    // `parcial` (F-26): terminó, pero con errores o con registros que quedaron para la corrida siguiente.
+    estado: text('estado', { enum: ['corriendo', 'ok', 'parcial', 'error'] }).notNull().default('corriendo'),
     resumen: jsonb('resumen'),
     error: text('error'),
   },

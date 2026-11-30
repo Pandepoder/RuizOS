@@ -6,7 +6,7 @@
 
 import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
-import { type Contexto, ErrorJobEnCurso, ejecutarJob, infra, logger } from '@ruiz/operaciones'
+import { type Contexto, ErrorJobEnCurso, type ResumenAnterior, ejecutarJob, infra, logger } from '@ruiz/operaciones'
 
 function secretoValido(recibido: string | null, esperado: string): boolean {
   const a = Buffer.from(recibido ?? '')
@@ -14,14 +14,19 @@ function secretoValido(recibido: string | null, esperado: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-export async function responderCron<T extends object>(peticion: Request, job: string, fn: (ctx: Contexto) => Promise<T>): Promise<Response> {
+/** `fn` recibe el resumen de la corrida anterior del mismo job para continuar donde se quedó (F-16). */
+export async function responderCron<T extends object>(
+  peticion: Request,
+  job: string,
+  fn: (ctx: Contexto, anterior: ResumenAnterior) => Promise<T>,
+): Promise<Response> {
   const { db, cifrado, env } = infra()
   if (!secretoValido(peticion.headers.get('authorization'), env.CRON_SECRET)) {
     return new Response('No autorizado', { status: 401 })
   }
   const ctx: Contexto = { db, cifrado, actor: { tipo: 'sistema', proceso: 'cron' }, ahora: new Date() }
   try {
-    return Response.json(await ejecutarJob(ctx, job, () => fn(ctx)))
+    return Response.json(await ejecutarJob(ctx, job, (anterior) => fn(ctx, anterior)))
   } catch (e) {
     // F-15: otra corrida del mismo job sigue en curso; no es un fallo.
     if (e instanceof ErrorJobEnCurso) {

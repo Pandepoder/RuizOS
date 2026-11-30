@@ -34,7 +34,7 @@ export interface EventoPasarelaSeguro {
 
 const FiltroJobsSchema = z.strictObject({
   job: opcional(texto(80)),
-  estado: opcional(z.enum(['corriendo', 'ok', 'error'])),
+  estado: opcional(z.enum(['corriendo', 'ok', 'parcial', 'error'])),
   limite: z.coerce.number().int().min(1).max(200).default(60),
 })
 
