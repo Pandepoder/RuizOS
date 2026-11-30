@@ -284,6 +284,8 @@ export default async function PaginaVenta({ params }: { params: Promise<{ id: st
             puedeDescontar={puede(actor, 'autorizar_descuento')}
             enganchePropuesto={venta.enganchePropuestoCentavos ? (venta.enganchePropuestoCentavos / 100).toFixed(2) : undefined}
             plazoPropuesto={venta.plazoMesesPropuesto ?? undefined}
+            descuentoCotizado={venta.descuentoCentavos > 0 ? (venta.descuentoCentavos / 100).toFixed(2) : undefined}
+            descuentoMotivoCotizado={venta.descuentoMotivo ?? undefined}
           />
         </Tarjeta>
       ) : null}

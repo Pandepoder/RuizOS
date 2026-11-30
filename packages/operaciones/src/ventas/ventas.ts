@@ -201,15 +201,13 @@ export interface ResultadoFormalizar {
  * Fija los términos de la venta y genera el plan de pagos (enganche + mensualidades).
  * Una venta se formaliza UNA vez. La política de recargo y la tolerancia se copian del
  * desarrollo en este momento; el descuento exige `autorizar_descuento` y un motivo.
+ *
+ * F-20 (D3): si la venta viene de una cotización con descuento, ese descuento ya está autorizado y
+ * se conserva cuando no se captura otro. Cambiarlo o quitarlo exige `autorizar_descuento`.
  */
 export async function formalizarVenta(ctx: Contexto, entrada: unknown): Promise<ResultadoFormalizar> {
   const datos = EntradaFormalizar.parse(entrada)
   autorizar(ctx.actor, 'formalizar_venta')
-  const descuento = datos.descuento ?? 0
-  if (descuento > 0) {
-    autorizar(ctx.actor, 'autorizar_descuento')
-    if (!datos.descuentoMotivo || datos.descuentoMotivo.length < 5) throw new ErrorDeNegocio('descuento_sin_motivo', 'Un descuento necesita un motivo.')
-  }
   const responsable = idDelActor(ctx.actor)
   if (!responsable) throw new ErrorDePermiso('formalizar_venta')
 
@@ -217,6 +215,16 @@ export async function formalizarVenta(ctx: Contexto, entrada: unknown): Promise<
     const venta = await bloquearVenta(tx, datos.ventaId)
     if (venta.estado === 'cancelada' || venta.estado === 'liquidada') throw new ErrorDeNegocio('venta_cerrada', `Una venta ${venta.estado} no se puede formalizar.`)
     if (venta.formalizadaAt) throw new ErrorDeNegocio('venta_ya_formalizada', 'Esta venta ya está formalizada.')
+
+    const descuentoCotizado = venta.descuentoCentavos
+    const descuento = datos.descuento ?? descuentoCotizado
+    const conservaCotizado = descuento === descuentoCotizado
+    if (!conservaCotizado) {
+      autorizar(ctx.actor, 'autorizar_descuento')
+      if (descuento > 0 && (!datos.descuentoMotivo || datos.descuentoMotivo.length < 5)) {
+        throw new ErrorDeNegocio('descuento_sin_motivo', 'Un descuento necesita un motivo.')
+      }
+    }
 
     const [lote] = await tx.select().from(lotes).where(eq(lotes.id, venta.loteId)).for('update')
     const [desarrollo] = await tx.select().from(desarrollos).where(eq(desarrollos.id, lote!.desarrolloId))
@@ -242,8 +250,8 @@ export async function formalizarVenta(ctx: Contexto, entrada: unknown): Promise<
       .update(ventas)
       .set({
         descuentoCentavos: descuento,
-        descuentoMotivo: descuento > 0 ? datos.descuentoMotivo : null,
-        descuentoAutorizadoPor: descuento > 0 ? responsable : null,
+        descuentoMotivo: descuento === 0 ? null : conservaCotizado ? venta.descuentoMotivo : (datos.descuentoMotivo ?? null),
+        descuentoAutorizadoPor: descuento === 0 ? null : conservaCotizado ? venta.descuentoAutorizadoPor : responsable,
         precioCentavos: plan.precio,
         engancheCentavos: datos.enganche,
         engancheVenceFecha,

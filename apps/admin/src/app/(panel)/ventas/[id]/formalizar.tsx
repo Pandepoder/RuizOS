@@ -11,12 +11,17 @@ export function FormularioFormalizar({
   puedeDescontar,
   enganchePropuesto,
   plazoPropuesto,
+  descuentoCotizado,
+  descuentoMotivoCotizado,
 }: {
   ventaId: number
   engancheMinimo: string
   puedeDescontar: boolean
   enganchePropuesto?: string
   plazoPropuesto?: number
+  /** F-20 (D3): descuento ya autorizado en la cotización de origen, en pesos. */
+  descuentoCotizado?: string
+  descuentoMotivoCotizado?: string
 }) {
   return (
     <FormularioAccion<EstadoFormalizar>
@@ -34,6 +39,12 @@ export function FormularioFormalizar({
           {plazoPropuesto ? `${plazoPropuesto} meses` : ''}). Puedes revisarlos antes de formalizar.
         </Alerta>
       ) : null}
+      {descuentoCotizado ? (
+        <Alerta tono="aviso" className="col-span-full">
+          La cotización congeló un descuento de ${descuentoCotizado} (ya autorizado) y se respeta al formalizar.
+          {puedeDescontar ? ' Si lo cambias o lo quitas, queda registrado a tu nombre.' : ' Solo un administrador puede cambiarlo.'}
+        </Alerta>
+      ) : null}
       <Campo etiqueta="Enganche total (pesos)" htmlFor="enganche" ayuda={`Mínimo del desarrollo: ${engancheMinimo}. El apartado cuenta como parte del enganche.`}>
         <Entrada id="enganche" name="enganche" required inputMode="decimal" defaultValue={enganchePropuesto} />
       </Campo>
@@ -49,10 +60,10 @@ export function FormularioFormalizar({
       {puedeDescontar ? (
         <>
           <Campo etiqueta="Descuento (pesos)" htmlFor="descuento" ayuda="Opcional. Queda registrado a tu nombre.">
-            <Entrada id="descuento" name="descuento" inputMode="decimal" />
+            <Entrada id="descuento" name="descuento" inputMode="decimal" defaultValue={descuentoCotizado} />
           </Campo>
           <Campo etiqueta="Motivo del descuento" htmlFor="descuentoMotivo">
-            <Entrada id="descuentoMotivo" name="descuentoMotivo" maxLength={200} />
+            <Entrada id="descuentoMotivo" name="descuentoMotivo" maxLength={200} defaultValue={descuentoMotivoCotizado} />
           </Campo>
         </>
       ) : null}

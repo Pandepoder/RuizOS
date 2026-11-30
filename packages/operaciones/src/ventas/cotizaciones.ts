@@ -480,6 +480,8 @@ export async function obtenerCarteraVendedor(
  * Convierte atómicamente una cotización vigente en cliente (si no existía) y venta `apartada`,
  * congelando `enganchePropuestoCentavos` y `plazoMesesPropuesto`, pasando el lote a `apartado`
  * y marcando cotización y prospecto como convertidos (`C-06`, `A-08`).
+ * F-20 (D3): también congela el precio de lista y el descuento cotizados, aunque el lote haya
+ * cambiado de precio durante la vigencia.
  */
 export async function convertirCotizacionEnApartado(
   ctx: Contexto,
@@ -515,6 +517,9 @@ export async function convertirCotizacionEnApartado(
       if (estadoEfectivoLote(lote, ctx.ahora) !== 'disponible') {
         throw new ErrorDeNegocio('lote_no_disponible', 'El lote ya no está disponible para apartar.')
       }
+      // F-20 (D3): la venta usa el precio de la cotización, no el precio actual del lote. Se conserva
+      // la protección anterior: si el lote bajó tanto que ya no supera el enganche cotizado, se pide
+      // una cotización nueva en lugar de cobrar un precio muy por encima del actual.
       if (cot.engancheCentavos >= lote.precioCentavos) {
         throw new ErrorDeNegocio(
           'precio_lote_modificado',
@@ -526,7 +531,7 @@ export async function convertirCotizacionEnApartado(
       if (!desarrollo || desarrollo.estado !== 'activo') {
         throw new ErrorDeNegocio('desarrollo_inactivo', 'El desarrollo no está activo.')
       }
-      if (desarrollo.montoApartadoCentavos >= lote.precioCentavos) {
+      if (desarrollo.montoApartadoCentavos >= cot.precioFinalCentavos) {
         throw new ErrorDeNegocio('apartado_invalido', 'El apartado del desarrollo es mayor o igual que el precio del lote.')
       }
 
@@ -579,8 +584,13 @@ export async function convertirCotizacionEnApartado(
           clienteId,
           origen,
           vendedorUsuarioId: cot.vendedorUsuarioId,
-          precioListaCentavos: lote.precioCentavos,
-          precioCentavos: lote.precioCentavos,
+          // F-20 (D3): la cotización vigente congela el precio de lista y el descuento de su PDF.
+          precioListaCentavos: cot.precioListaCentavos,
+          descuentoCentavos: cot.descuentoCentavos,
+          descuentoMotivo: cot.descuentoCentavos > 0 ? `Descuento autorizado en la cotización #${cot.id}` : null,
+          // Crear una cotización con descuento exige `autorizar_descuento`, y la crea quien queda como vendedor.
+          descuentoAutorizadoPor: cot.descuentoCentavos > 0 ? cot.vendedorUsuarioId : null,
+          precioCentavos: cot.precioFinalCentavos,
           apartadoCentavos: desarrollo.montoApartadoCentavos,
           apartadoVenceAt: vence,
           enganchePropuestoCentavos: cot.engancheCentavos,
