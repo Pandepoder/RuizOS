@@ -245,11 +245,25 @@ const PRIORIDAD_TIPO: Record<TipoCuota, number> = {
   mensualidad: 3,
 }
 
+/** Apartado y enganche siempre primero; convenio y mensualidad compiten por fecha (grupo 2). */
+function grupoDeCobro(tipo: TipoCuota): number {
+  return tipo === 'apartado' ? 0 : tipo === 'enganche' ? 1 : 2
+}
+
+/**
+ * Orden en que un pago cubre las cuotas (decisión D1, 29 nov 2026, hallazgo F-01):
+ * 1. apartado, 2. enganche, 3. convenio y mensualidad **por fecha de vencimiento** (lo más antiguo
+ * primero). El tipo solo desempata la misma fecha (convenio antes que mensualidad), y después el número.
+ * Antes el tipo iba primero y las cuotas de convenio, incluso futuras, se cobraban antes que una
+ * mensualidad vencida.
+ */
 export function ordenarCuotasParaCobro(cuotas: readonly CuotaParaCalculo[]): CuotaParaCalculo[] {
   return [...cuotas].sort((a, b) => {
+    const g = grupoDeCobro(a.tipo) - grupoDeCobro(b.tipo)
+    if (g !== 0) return g
+    if (a.fechaVencimiento !== b.fechaVencimiento) return a.fechaVencimiento < b.fechaVencimiento ? -1 : 1
     const p = PRIORIDAD_TIPO[a.tipo] - PRIORIDAD_TIPO[b.tipo]
     if (p !== 0) return p
-    if (a.fechaVencimiento !== b.fechaVencimiento) return a.fechaVencimiento < b.fechaVencimiento ? -1 : 1
     return a.numero - b.numero
   })
 }

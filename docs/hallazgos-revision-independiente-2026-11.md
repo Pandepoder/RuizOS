@@ -71,8 +71,8 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
 ### 3.1 Cobranza y reglas financieras
 
 #### F-01 · Las cuotas de convenio, incluso futuras, se cobran antes que la mensualidad vencida
-- **Severidad:** Alta · **Estado actual:** ABIERTO
-- **Dónde:** `packages/dominio/src/finanzas/aplicacion-pagos.ts:241-255` (`PRIORIDAD_TIPO = {apartado:0, enganche:1, convenio:2, mensualidad:3}`, ordena primero por tipo y luego por fecha). Ese orden lo usan:
+- **Severidad:** Alta · **Estado actual:** CORREGIDO (29 nov 2026, rama `p1/f01-orden-cobro`; decisión D1; ver la bitácora del plan). Pruebas: `packages/dominio/test/orden-cobro.test.ts` y `packages/operaciones/test/orden-cobro-convenio.test.ts`.
+- **Dónde (antes de la corrección):** `packages/dominio/src/finanzas/aplicacion-pagos.ts:241-255` (`PRIORIDAD_TIPO = {apartado:0, enganche:1, convenio:2, mensualidad:3}`, ordena primero por tipo y luego por fecha). Ese orden lo usan:
   - el estado de cuenta (`packages/operaciones/src/pagos/estado-cuenta.ts:158`);
   - la caja en modo "Automático (más antigua pendiente)", que reparte sin cuota objetivo (`pagos/caja.ts:234`, `apps/admin/src/app/(panel)/ventas/[id]/page.tsx:355`);
   - la pasarela, que responde `orden_cuotas` (`pagos/pasarela.ts:539`);
