@@ -94,7 +94,7 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
   3. Agregar un caso dorado.
 
 #### F-03 · Cancelar un pago aplicado a cuotas que un convenio ya reemplazó hace desaparecer la deuda
-- **Severidad:** Alta · **Estado actual:** CORREGIDO (29 nov 2026, rama `p2/f03-cancelar-pago-convenio`; ver la bitácora del plan). `cancelarPago` rechaza con `pago_en_cuota_reemplazada` ("Cancela primero el convenio y después el pago") si alguna aplicación del pago apunta a una cuota no vigente. Pruebas: `packages/operaciones/test/cancelar-pago-convenio.test.ts`. Antes de la corrección, `cancelarPago` solo validaba que la venta no estuviera cancelada (`pagos/caja.ts:324-336`).
+- **Severidad:** Alta · **Estado actual:** CORREGIDO (29 nov 2026, en `main` desde `e664839`; ver la bitácora del plan). `cancelarPago` rechaza con `pago_en_cuota_reemplazada` ("Cancela primero el convenio y después el pago") si alguna aplicación del pago apunta a una cuota no vigente. Pruebas: `packages/operaciones/test/cancelar-pago-convenio.test.ts`. Antes de la corrección, `cancelarPago` solo validaba que la venta no estuviera cancelada (`pagos/caja.ts:324-336`).
 - **Qué falla:**
   - `crearConvenio` calcula la deuda con el capital y los cargos **pendientes**, es decir, ya descontando lo pagado (`posventa/convenios.ts:90`), y marca las cuotas como `reemplazada` (`convenios.ts:125`).
   - El estado de cuenta solo carga cuotas `vigente` si la venta no está cancelada (`estado-cuenta.ts:298`).
