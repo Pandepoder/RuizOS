@@ -6,15 +6,47 @@
 
 import { ErrorDePermiso } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
-import { eq, lt } from 'drizzle-orm'
+import { and, eq, lt, sql } from 'drizzle-orm'
 import type { Contexto } from './contexto'
+
+/** Una corrida `corriendo` más vieja que esto se considera abandonada (proceso caído) y deja de bloquear. */
+export const MINUTOS_JOB_ABANDONADO = 30
+
+/** La misma tarea ya tiene una corrida en curso (F-15). El endpoint de cron responde 409. */
+export class ErrorJobEnCurso extends Error {
+  override readonly name = 'ErrorJobEnCurso'
+  constructor(readonly job: string) {
+    super(`La tarea "${job}" ya está en ejecución.`)
+  }
+}
 
 /**
  * Corre una tarea programada y deja su rastro en `job_runs` (inicio, fin, resumen o error).
  * El error se registra SIN datos personales: solo nombre y mensaje.
+ *
+ * F-15: no deja correr la misma tarea dos veces a la vez. El candado es la fila `corriendo` de
+ * `job_runs`, que se revisa y se crea en una transacción corta serializada con
+ * `pg_advisory_xact_lock` (compatible con PgBouncer en modo transacción y con
+ * `idle_in_transaction_session_timeout`). Si la otra corrida pasa de `MINUTOS_JOB_ABANDONADO`, se
+ * marca como abandonada y se vuelve a correr.
  */
 export async function ejecutarJob<T extends object>(ctx: Contexto, job: string, fn: () => Promise<T>): Promise<T> {
-  const [corrida] = await ctx.db.insert(esquema.jobRuns).values({ job, iniciadoAt: ctx.ahora }).returning({ id: esquema.jobRuns.id })
+  const limiteAbandono = new Date(ctx.ahora.getTime() - MINUTOS_JOB_ABANDONADO * 60_000)
+  const corrida = await ctx.db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`job_runs:${job}`}))`)
+    await tx
+      .update(esquema.jobRuns)
+      .set({ estado: 'error', terminadoAt: ctx.ahora, error: `Abandonada: seguía corriendo después de ${MINUTOS_JOB_ABANDONADO} minutos.` })
+      .where(and(eq(esquema.jobRuns.job, job), eq(esquema.jobRuns.estado, 'corriendo'), lt(esquema.jobRuns.iniciadoAt, limiteAbandono)))
+    const [enCurso] = await tx
+      .select({ id: esquema.jobRuns.id })
+      .from(esquema.jobRuns)
+      .where(and(eq(esquema.jobRuns.job, job), eq(esquema.jobRuns.estado, 'corriendo')))
+      .limit(1)
+    if (enCurso) throw new ErrorJobEnCurso(job)
+    const [nueva] = await tx.insert(esquema.jobRuns).values({ job, iniciadoAt: ctx.ahora }).returning({ id: esquema.jobRuns.id })
+    return nueva!
+  })
   try {
     const resumen = await fn()
     await ctx.db

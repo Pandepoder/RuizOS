@@ -147,7 +147,10 @@ async function ejecutarCiclo(baseUrl, cronSecret, ultimoEjecutado, rutaEstado = 
           signal: AbortSignal.timeout(60_000),
         })
         const texto = await res.text().catch(() => '')
-        if (!res.ok) {
+        if (res.status === 409) {
+          // F-15: la corrida anterior de este job sigue en el servidor; se reintenta en el siguiente ciclo.
+          console.info(`[cron-runner] ${job.nombre} sigue en ejecución (HTTP 409); se reintenta en el siguiente ciclo`)
+        } else if (!res.ok) {
           console.error(`[cron-runner] ${job.nombre} respondió HTTP ${res.status}: ${texto.slice(0, 200)}`)
         } else {
           ultimoEjecutado.set(job.nombre, Date.now())

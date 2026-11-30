@@ -6,7 +6,7 @@
 
 import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
-import { type Contexto, ejecutarJob, infra, logger } from '@ruiz/operaciones'
+import { type Contexto, ErrorJobEnCurso, ejecutarJob, infra, logger } from '@ruiz/operaciones'
 
 function secretoValido(recibido: string | null, esperado: string): boolean {
   const a = Buffer.from(recibido ?? '')
@@ -23,6 +23,11 @@ export async function responderCron<T extends object>(peticion: Request, job: st
   try {
     return Response.json(await ejecutarJob(ctx, job, () => fn(ctx)))
   } catch (e) {
+    // F-15: otra corrida del mismo job sigue en curso; no es un fallo.
+    if (e instanceof ErrorJobEnCurso) {
+      logger.info({ app: 'admin', job }, 'Tarea programada ya en ejecución; se omite esta corrida')
+      return Response.json({ enCurso: true, job }, { status: 409 })
+    }
     logger.error(
       { app: 'admin', job, err: e instanceof Error ? `${e.name}: ${e.message}` : 'error desconocido' },
       'Fallo en ejecución de tarea programada (cron)',

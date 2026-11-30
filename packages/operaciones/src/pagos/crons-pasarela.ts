@@ -93,6 +93,9 @@ export async function prepararCobrosProximos(ctx: Contexto, quentli: ClienteQuen
     if (c.tipo !== 'mensualidad' && c.tipo !== 'convenio') continue
     try {
       const hecho = await enTransaccion(ctx, async (tx) => {
+        // F-15: bloquear la venta ANTES de revisar si ya existe el cobro. Así dos corridas encimadas
+        // se forman en fila y la segunda ve el cobro que creó la primera.
+        const cuenta = await cargarEstadoCuentaEnDb(tx, c.ventaId, ctx.ahora, { bloquear: true })
         const yaExiste = await tx
           .select({ id: cobros.id })
           .from(cobros)
@@ -106,7 +109,6 @@ export async function prepararCobrosProximos(ctx: Contexto, quentli: ClienteQuen
           .limit(1)
         if (yaExiste.length > 0) return false
 
-        const cuenta = await cargarEstadoCuentaEnDb(tx, c.ventaId, ctx.ahora, { bloquear: true })
         const saldo = cuenta.saldos.find((s) => s.cuotaId === c.cuotaId)
         if (!saldo || saldo.pendienteTotalCentavos <= 0) return false
 

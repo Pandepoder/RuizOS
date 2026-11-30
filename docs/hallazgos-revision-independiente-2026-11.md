@@ -227,8 +227,8 @@ Cuando la segunda revisión cambió la severidad, se indican las dos, por ejempl
 ### 3.4 Tareas programadas y reportes
 
 #### F-15 · El planificador relanza cada minuto los jobs que pasan de 60 s, sin candado: corridas solapadas y facturas duplicadas
-- **Severidad:** Alta → Media (verificada) · **Estado actual:** ABIERTO
-- **Dónde:**
+- **Severidad:** Alta → Media (verificada) · **Estado actual:** CORREGIDO (29 nov 2026, rama `p5/f15-crons-sin-encimarse`; ver la bitácora del plan). `ejecutarJob` no deja correr la misma tarea dos veces a la vez (`ErrorJobEnCurso`, el endpoint responde 409 y el planificador lo registra como "sigue en ejecución"). Las corridas abandonadas por más de 30 min se marcan como error y dejan de bloquear. `prepararCobrosProximos` revisa si ya existe el cobro **después** de bloquear la venta. Pruebas: `packages/operaciones/test/crons-sin-encimarse.test.ts`. **No incluido:** el índice único parcial `cobros(cuota_id) WHERE estado='pendiente'`, porque una factura del cron (`inv_`) y una sesión del portal (`ps_`) pueden convivir para la misma cuota; se evaluará en P4 con el sandbox.
+- **Dónde (antes de la corrección):**
   - `deploy/cron-runner.mjs:147`: `AbortSignal.timeout(60_000)`; si falla, no guarda la ejecución y lo relanza en el siguiente ciclo.
   - No hay `pg_try_advisory_lock` en `apps/admin/src/servidor/cron.ts` ni en `packages/operaciones/src/jobs.ts`.
   - En `prepararCobrosProximos`, la comprobación `yaExiste` (`crons-pasarela.ts:96-107`) ocurre **antes** de bloquear la venta con `cargarEstadoCuentaEnDb(..., { bloquear: true })` (`crons-pasarela.ts:109`), y no hay un índice único de cobro pendiente por cuota: solo `cobros_objeto_unico` (`packages/db/src/esquema/finanzas.ts:107`).
