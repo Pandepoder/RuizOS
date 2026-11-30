@@ -21,7 +21,7 @@ import {
   validarTransicionVenta,
 } from '@ruiz/dominio'
 import type { ClienteQuentli } from '@ruiz/quentli'
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { id, opcional, pesos, texto, textoLargo } from '../catalogo/esquemas'
 import { restriccionDe } from '../catalogo/lotes'
@@ -34,7 +34,7 @@ import { enTransaccion } from '../transaccion'
 import { cargarEstadoCuentaEnDb } from './estado-cuenta'
 import { cancelarFacturasQuentli, enviarCorreoConfirmacionPago } from './soporte-pasarela'
 
-const { ajustes, aplicacionesPago, clientes, cobros, cotizaciones, cuentasBancarias, desarrollos, lotes, pagos, ventas } = esquema
+const { ajustes, aplicacionesPago, clientes, cobros, cotizaciones, cuentasBancarias, cuotas, desarrollos, lotes, pagos, ventas } = esquema
 
 export type Pago = typeof pagos.$inferSelect
 
@@ -333,6 +333,22 @@ export async function cancelarPago(ctx: Contexto, entrada: unknown): Promise<Pag
     const [venta] = await tx.select().from(ventas).where(eq(ventas.id, pago.ventaId)).for('update')
     if (venta && venta.estado === 'cancelada') {
       throw new ErrorDeNegocio('venta_cerrada', 'No se puede cancelar un pago de una venta cancelada.')
+    }
+
+    // F-03: si el pago cubrió cuotas que un convenio ya reemplazó, el convenio se calculó
+    // descontándolo. Cancelarlo ahora haría desaparecer esa deuda (el estado de cuenta solo calcula
+    // cuotas vigentes). Primero se cancela el convenio (restaura las cuotas) y después el pago.
+    const [enCuotaReemplazada] = await tx
+      .select({ cuotaId: aplicacionesPago.cuotaId })
+      .from(aplicacionesPago)
+      .innerJoin(cuotas, eq(cuotas.id, aplicacionesPago.cuotaId))
+      .where(and(eq(aplicacionesPago.pagoId, pago.id), ne(cuotas.estado, 'vigente')))
+      .limit(1)
+    if (enCuotaReemplazada) {
+      throw new ErrorDeNegocio(
+        'pago_en_cuota_reemplazada',
+        'Este pago se aplicó a cuotas que un convenio reemplazó. Cancela primero el convenio y después el pago.',
+      )
     }
 
     const [cancelado] = await tx
