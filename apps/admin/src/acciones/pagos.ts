@@ -77,7 +77,8 @@ export async function cancelarCargoExtraAccion(form: FormData): Promise<EstadoFo
 
 export async function registrarPagoCajaAccion(form: FormData): Promise<EstadoForm> {
   const c = await ctx()
-  const r = await ejecutar(() => registrarPagoCaja(c, campos(form), infra().correo, infra().quentli))
+  // F-04: desde la ventanilla se exige la llave de idempotencia y, si aplica, cuenta y referencia.
+  const r = await ejecutar(() => registrarPagoCaja(c, campos(form), infra().correo, infra().quentli, { ventanilla: true }))
   if (!r.ok) return r
   revalidatePath('/', 'layout')
   return { ok: true, mensaje: `Pago #${r.datos.pago.id} registrado.` }

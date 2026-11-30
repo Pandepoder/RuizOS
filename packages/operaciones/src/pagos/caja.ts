@@ -122,6 +122,9 @@ export async function actualizarEstadoVentaPorPagos(
   return actual
 }
 
+/** Formas de pago que pasan por un banco: en ventanilla exigen cuenta receptora y referencia (F-04). */
+const FORMAS_CON_REFERENCIA: ReadonlySet<string> = new Set(['transferencia', 'deposito', 'cheque'])
+
 const EntradaPagoCaja = z.strictObject({
   ventaId: id,
   monto: pesos.refine((c) => c > 0, 'El monto debe ser mayor que cero.'),
@@ -145,11 +148,28 @@ export async function registrarPagoCaja(
   entrada: unknown,
   correo?: ServicioCorreo,
   quentli?: ClienteQuentli | null,
+  /**
+   * `ventanilla: true` = el registro viene del formulario de caja del admin (F-04). Exige la llave de
+   * idempotencia y, en transferencia/depósito/cheque, la cuenta que recibió el dinero y la referencia.
+   * Los llamadores programáticos (seed, pruebas) no lo activan.
+   */
+  opciones: { ventanilla?: boolean } = {},
 ): Promise<{ pago: Pago; estadoVenta: EstadoVenta }> {
   const datos = EntradaPagoCaja.parse(entrada)
   autorizar(ctx.actor, 'registrar_pago')
   const responsable = idDelActor(ctx.actor)
   if (!responsable) throw new ErrorDePermiso('registrar_pago')
+  if (opciones.ventanilla) {
+    if (!datos.llaveIdempotencia) {
+      throw new ErrorDeNegocio('llave_requerida', 'No se pudo verificar el envío del pago. Recarga la página e intenta de nuevo.')
+    }
+    if (FORMAS_CON_REFERENCIA.has(datos.formaPago) && (!datos.cuentaBancariaId || !datos.referenciaExterna?.trim())) {
+      throw new ErrorDeNegocio(
+        'referencia_requerida',
+        'Para transferencia, depósito o cheque selecciona la cuenta que recibió el dinero y captura la referencia o folio.',
+      )
+    }
+  }
 
   const hoy = hoyMx(ctx.ahora)
   const fechaPago = datos.fechaPago ?? hoy
@@ -168,6 +188,9 @@ export async function registrarPagoCaja(
 
   try {
     resultado = await enTransaccion(ctx, async (tx) => {
+      // Bloquea la venta ANTES de revisar la llave (F-04): dos envíos simultáneos con la misma llave
+      // se forman en fila; el segundo ve el pago del primero y recibe la misma respuesta.
+      const cuenta = await cargarEstadoCuentaEnDb(tx, datos.ventaId, ctx.ahora, { bloquear: true, fechaCalculo: fechaPago })
       if (datos.llaveIdempotencia) {
         const [previo] = await tx.select().from(pagos).where(eq(pagos.llaveIdempotencia, datos.llaveIdempotencia))
         if (previo) {
@@ -188,7 +211,6 @@ export async function registrarPagoCaja(
         }
       }
 
-      const cuenta = await cargarEstadoCuentaEnDb(tx, datos.ventaId, ctx.ahora, { bloquear: true, fechaCalculo: fechaPago })
       if (fechaPago < hoy && !puede(ctx.actor, 'condonar_recargo')) {
         const cuentaHoy = await cargarEstadoCuentaEnDb(tx, datos.ventaId, ctx.ahora, { fechaCalculo: hoy })
         if (cuenta.resumen.recargoPendienteCentavos < cuentaHoy.resumen.recargoPendienteCentavos) {
