@@ -273,7 +273,7 @@ pnpm docs:recifrar      # Atajo de `privacidad:recifrar --solo-docs` para cifrar
 - **`@ruiz/quentli` (`packages/quentli/test/`):** `quentli.test.ts` (+ simulador CLI `packages/quentli/src/mock.ts`).
 - **`@ruiz/ui` (`packages/ui/test/`):** `ui.test.tsx`.
 - **`@ruiz/migracion` (`packages/migracion/test/`):** `migracion.test.ts`.
-- **`@ruiz/operaciones` (`packages/operaciones/test/`):** 40 archivos (incluyendo `personalizacion-y-gobierno`, `reflejo-pagos-y-conciliacion`, `orden-cobro-convenio`, `cargos-extra-fecha`, `cancelar-pago-convenio`, `caja-ventanilla`, `seguridad-cuenta-portal`, `crons-sin-encimarse`, `crons-paginados`, `errores-con-folio`, `cotizacion-congela-precio`, `respaldos-seguros-p8`, `minimo-privilegio-e-infra-p8b1` y `alertas-salud-y-s3-p8b2`).
+- **`@ruiz/operaciones` (`packages/operaciones/test/`):** 42 archivos (incluyendo `personalizacion-y-gobierno`, `reflejo-pagos-y-conciliacion`, `orden-cobro-convenio`, `cargos-extra-fecha`, `cancelar-pago-convenio`, `caja-ventanilla`, `seguridad-cuenta-portal`, `crons-sin-encimarse`, `crons-paginados`, `errores-con-folio`, `cotizacion-congela-precio`, `respaldos-seguros-p8`, `minimo-privilegio-e-infra-p8b1`, `alertas-salud-y-s3-p8b2`, `reportes-escala-y-traspaso-p6a` y `admin-ux-seguridad-y-simulador-p6b`).
 - **E2E (`e2e/`):** `acceso-staff`, `catalogo`, `ventas`, `cobranza-posventa`, `portal-pagos`, `fases-cierre`, `personalizacion-y-gobierno` (18 pruebas).
 
 ### 8.3 Respaldo, verificación e integridad (`scripts/respaldo-sistema.mjs` & `auditarIntegridadSistema`)

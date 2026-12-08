@@ -32,7 +32,7 @@ Sistema integral de gestión inmobiliaria, venta de lotes a plazos, cobranza en 
 - Guía de infraestructura, TLS, crons, respaldos DR y migración: [`docs/infraestructura-y-operacion.md`](./docs/infraestructura-y-operacion.md)
 - Guía maestra de despliegue 100 % autónomo y escalabilidad propia: [`docs/guia-despliegue-autonomo-y-escalabilidad.md`](./docs/guia-despliegue-autonomo-y-escalabilidad.md)
 - Servidor dedicado con Ubuntu Server y Cockpit (instalador en un paso y comando `ruizos`): [`docs/servidor-ubuntu-cockpit.md`](./docs/servidor-ubuntu-cockpit.md)
-- Auditoría del estado actual y calificación: [`docs/auditoria-estado-actual.md`](./docs/auditoria-estado-actual.md)
+- Auditoría del estado actual y evidencia verificable: [`docs/auditoria-estado-actual.md`](./docs/auditoria-estado-actual.md)
 - Contrato de permisos RBAC: [`docs/matriz-permisos.md`](./docs/matriz-permisos.md)
 - Cuestionario ejecutivo de aprobación para dirección/legal: [`docs/checklist-aprobacion-direccion.md`](./docs/checklist-aprobacion-direccion.md)
 - Registro de decisiones de arquitectura y negocio (ADRs): [`docs/decisiones/README.md`](./docs/decisiones/README.md)
@@ -266,7 +266,7 @@ Variables nuevas (ver `.env.example`): `LLAVES_CIFRADO`, `LLAVE_HMAC`, `CRON_SEC
 
 ### Fase 4 (operaciones y posventa): terminada
 
-- Convenios de reestructura (límite 3 en 12 meses móviles sin cancelados y sincronización real por pagos), devoluciones automáticas (20 % cuando lo pagado supera 20 % en N parcialidades), traspasos de titularidad, métricas reales de Dashboard, bitácora y exportación CSV protegida.
+- Convenios de reestructura (límite 3 en 12 meses móviles sin cancelados y sincronización real por pagos), devoluciones automáticas (actualmente 20 % fijo en código; pendiente actualizar en `P1` a la regla `D7` de excedente sobre el 20 %, ver [`docs/checklist-aprobacion-direccion.md`](./docs/checklist-aprobacion-direccion.md)), traspasos de titularidad, métricas reales de Dashboard, bitácora y exportación CSV protegida.
 
 ### Fase 5 (portal de clientes y privacidad): terminada
 

@@ -1,7 +1,7 @@
 # Auditoría de Estado Actual y Evidencia Verificable (`ruiz-v2`)
 
 **Fecha de auditoría inicial:** 23 de noviembre de 2026  
-**Última actualización verificada:** 7 de diciembre de 2026 (post-Personalización 360°/CMS `0015`, revisión independiente del 29 nov y cierre completo de `P0`, `P5` y `P8` — `M-65`)
+**Última actualización verificada:** 8 de diciembre de 2026 (post-Personalización 360°/CMS `0015`, cierre de `P0`, `P5`, `P8`, `P6-A` y `P6-B`, servidor Ubuntu/Cockpit y hoja de ruta detallada `6.1` — `M-65`)
 
 ---
 
@@ -114,10 +114,10 @@ Todo ello queda documentado en [`docs/infraestructura-y-operacion.md`](./infraes
 ## 6. Checklist Verificable de Salida a Producción (Go-Live)
 
 - [ ] **Versionado:** commitear Fases 3–8 y documentación actual; configurar `git remote` privado y confirmar CI completo en verde (`verificar` + `e2e`).
-- [ ] **Hardening previo (`P0`):** corregir `scripts/hardening-roles-db.sql`, bloquear llaves demo y exigir proveedor de correo en `packages/config/src/env.ts`, y añadir scheduler cron + proxy TLS a la arquitectura productiva.
+- [ ] **Hardening previo (`P0`/`P8` implementados en código):** verificar en el host destino que `pnpm prod:check -- --estricto` pase en verde (rol mínimo `ruiz_app` vía `scripts/hardening-roles-db.sql`, guardas de `packages/config/src/env.ts`, `deploy/Caddyfile` y `deploy/cron-runner.mjs` ya implementados y probados).
 - [ ] **Secretos y entorno:** generar `.env` productivo único (`ADMIN_URL` y `PORTAL_URL` HTTPS en orígenes distintos), configurar `RESEND_API_KEY` o `SMTP_*`, `STORAGE_PROVIDER=s3`, credenciales reales Quentli y `RETENCION_MESES_INACTIVIDAD` si ya fue aprobado por legal. Respaldar `LLAVES_CIFRADO`, `LLAVE_HMAC` y `BETTER_AUTH_SECRET` en gestor de secretos externo.
 - [ ] **Base de datos y roles:** ejecutar `pnpm db:migrate` con rol migrador, aplicar hardening de `ruiz_app` con contraseña fuerte, verificar respaldo diario + exportación cifrada externa obligatoria (`BACKUP_AUTO_EXPORT=true` y extracción *pull*; RPO ≤ 24 h aceptado según D9, sin PITR) y crear primer admin con `pnpm db:init-admin`.
-- [ ] **Crons y salud:** programar los 8 endpoints `GET /api/cron/*` con `Authorization: Bearer $CRON_SECRET` y monitorear `/api/salud` en ambas apps.
+- [ ] **Crons y salud:** confirmar la ejecución de los **9 endpoints** `GET /api/cron/*` con `Authorization: Bearer $CRON_SECRET` y monitorear `/api/salud` y `/api/salud?profundo=1` en ambas apps.
 - [ ] **Validación post-despliegue:** verificar login + 2FA en Admin, cambio obligatorio de contraseña inicial, cobro de prueba en Quentli + llegada de webhook, `pnpm backup:run && pnpm backup:verify`, y auditoría de 6 frentes en `/integridad` (`ok: true`).
 
 ---
@@ -160,5 +160,5 @@ Todo ello queda documentado en [`docs/infraestructura-y-operacion.md`](./infraes
 ### Decisiones y temas marcados explícitamente como pendientes (7 dic 2026)
 - **Matriz de permisos (`docs/matriz-permisos.md`):** las **16 capacidades / 21 celdas con `⚠`** permanecen sin cambios hasta ratificación de Dirección.
 - **Plazo legal de retención LFPDPPP (`RETENCION_MESES_INACTIVIDAD`):** sigue desactivado en `.env.example` hasta confirmación legal (y `F-12` pasará ARCO a bloqueo diferido en `P7`).
-- **Paquetes del Plan Maestro aún abiertos:** consulta el tablero actualizado en [`docs/plan-correccion-hallazgos-2026-11.md`](./plan-correccion-hallazgos-2026-11.md) (`P6`, resto de `P1/P2/P3/P7/P10`, pruebas de `P11`, más `P4` Quentli y `P9` migración bloqueados por insumos externos `X1`/`X2`).
+- **Paquetes del Plan Maestro aún abiertos:** consulta la hoja de ruta detallada de cierre en la [sección 6.1 de `docs/plan-correccion-hallazgos-2026-11.md`](./plan-correccion-hallazgos-2026-11.md#61-hoja-de-ruta-detallada-de-cierre-al-100--corte-al-8-dic-2026) (`P6-C`, `P10`, `P1`, `P2`, `P3`, `P7`, pruebas de `P11`, más `P4` Quentli y `P9` migración bloqueados por insumos externos `X1`/`X2`).
 - **Organización privada en GitHub (`M-67`):** pasar `Pandepoder/RuizOS` a una organización privada de la empresa al finalizar la remediación.
