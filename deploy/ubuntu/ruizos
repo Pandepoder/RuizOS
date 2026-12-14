@@ -7,6 +7,7 @@
 set -euo pipefail
 
 RUIZOS_DIR=/opt/ruizos
+RUIZOS_MODO=oficina
 # shellcheck disable=SC1091
 [[ -r /etc/default/ruizos ]] && . /etc/default/ruizos
 ARCHIVO_ENV=.env.produccion
@@ -81,6 +82,18 @@ confirmar() {
 
 ip_local() {
   ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}'
+}
+
+ip_publica() {
+  local pub=""
+  if command -v curl >/dev/null 2>&1; then
+    pub=$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || true)
+  fi
+  if [[ $pub =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    printf '%s' "$pub"
+  else
+    ip_local
+  fi
 }
 
 imagenes_listas() {
@@ -239,9 +252,64 @@ cmd_estado() {
     aviso 'Todavía no hay paquetes cifrados (el primero se genera de madrugada o con: sudo ruizos respaldar).'
   fi
 
-  paso 'Disco'
+  paso 'Disco y entorno'
   df -h "$RUIZOS_DIR" | sed 's/^/    /'
-  bien "Cockpit: https://$(ip_local):9090 (solo desde la red de la oficina)"
+  bien "Modo del servidor: $RUIZOS_MODO"
+  if [[ $RUIZOS_MODO == vps ]]; then
+    bien "IP pública: $(ip_publica) (revisa DNS con: sudo ruizos dns)"
+  elif systemctl is-active -q cockpit.socket 2>/dev/null; then
+    bien "Cockpit: https://$(ip_local):9090 (solo desde la red de la oficina)"
+  fi
+}
+
+cmd_dns() {
+  requerir_root dns
+  entrar_a_raiz
+  local pub d_portal d_admin dom ipv4 ipv6 faltantes=0
+  pub=$(ip_publica)
+  d_portal=$(valor_env PORTAL_DOMAIN)
+  d_admin=$(valor_env ADMIN_DOMAIN)
+  paso "Verificación DNS (IP pública del servidor: ${pub:-no detectada})"
+  for dom in "$d_portal" "$d_admin"; do
+    [[ -n $dom ]] || continue
+    ipv4=$(getent ahostsv4 "$dom" 2>/dev/null | awk '{print $1}' | sort -u | paste -sd ',' - || true)
+    ipv6=$(getent ahostsv6 "$dom" 2>/dev/null | awk '{print $1}' | sort -u | paste -sd ',' - || true)
+    if [[ -n $pub && ,$ipv4, == *",$pub,"* ]]; then
+      bien "[OK]        $dom -> $ipv4"
+    elif [[ -n $ipv4 ]]; then
+      aviso "[DIFERENTE] $dom apunta a $ipv4 (debe apuntar a ${pub:-la IP de este servidor})"
+      faltantes=$((faltantes + 1))
+    else
+      aviso "[PENDIENTE] $dom todavía no resuelve registro A (apunta a ${pub:-la IP de este servidor})"
+      faltantes=$((faltantes + 1))
+    fi
+    if [[ -n $ipv6 ]]; then
+      aviso "[AVISO]     $dom tiene registro AAAA ($ipv6); quítalo para no romper ADMIN_REDES_PERMITIDAS por IPv6."
+    fi
+  done
+  if ((faltantes == 0)); then
+    bien 'DNS listo. Si Caddy todavía no tenía certificado HTTPS, corre: sudo ruizos reiniciar'
+  else
+    aviso 'Actualiza los registros A en tu proveedor de DNS y vuelve a ejecutar: sudo ruizos dns'
+    return 1
+  fi
+}
+
+cmd_respaldos() {
+  requerir_root respaldos
+  entrar_a_raiz
+  local origen
+  origen=$(dir_respaldos)
+  paso "Paquetes cifrados en $origen"
+  shopt -s nullglob
+  local paquetes=("$origen"/respaldo-*.ruizbackup.enc)
+  shopt -u nullglob
+  if ((${#paquetes[@]} == 0)); then
+    aviso 'Todavía no hay paquetes .ruizbackup.enc. Genera uno con: sudo ruizos respaldar'
+    return 0
+  fi
+  ls -lh --time-style=long-iso "$origen"/respaldo-*.ruizbackup.enc | awk '{print "    " $6 " " $7 "  " $5 "  " $8}'
+  bien "Para copiarlos a tu PC desde afuera: scp usuario@$(ip_publica):$origen/respaldo-*.ruizbackup.enc* ./"
 }
 
 cmd_respaldar() {
@@ -392,15 +460,17 @@ cmd_restaurar() {
   # Punto de montaje propio: el USB RUIZRESP también dispara la copia automática al conectarse.
   PUNTO_MONTAJE=/run/ruizos-usb-restaurar
   if [[ -z $archivo ]]; then
-    local dispositivo
-    dispositivo=$(buscar_usb "$ETIQUETA_USB_RESPALDOS")
-    if [[ -b $dispositivo ]]; then
-      montar_usb "$dispositivo"
-      trap desmontar_usb EXIT
-      usb_montado=si
-      # shellcheck disable=SC2012
-      archivo=$(ls -1 "$PUNTO_MONTAJE"/ruizos-respaldos/respaldo-*.ruizbackup.enc 2>/dev/null | tail -n 1 || true)
-      [[ -n $archivo ]] && bien "Paquete más reciente del USB $ETIQUETA_USB_RESPALDOS: $(basename "$archivo")"
+    if [[ $RUIZOS_MODO != vps ]]; then
+      local dispositivo
+      dispositivo=$(buscar_usb "$ETIQUETA_USB_RESPALDOS")
+      if [[ -b $dispositivo ]]; then
+        montar_usb "$dispositivo"
+        trap desmontar_usb EXIT
+        usb_montado=si
+        # shellcheck disable=SC2012
+        archivo=$(ls -1 "$PUNTO_MONTAJE"/ruizos-respaldos/respaldo-*.ruizbackup.enc 2>/dev/null | tail -n 1 || true)
+        [[ -n $archivo ]] && bien "Paquete más reciente del USB $ETIQUETA_USB_RESPALDOS: $(basename "$archivo")"
+      fi
     fi
     if [[ -z $archivo ]]; then
       archivo=$(ultimo_paquete)
@@ -473,10 +543,12 @@ cmd_instalar_componentes() {
   install -m 755 "$origen/ruizos" /usr/local/bin/.ruizos.nuevo
   mv -f /usr/local/bin/.ruizos.nuevo /usr/local/bin/ruizos
   install -m 644 "$origen/ruizos.service" /etc/systemd/system/ruizos.service
-  install -m 644 "$origen/ruizos-copia-usb@.service" /etc/systemd/system/ruizos-copia-usb@.service
-  install -m 644 "$origen/99-ruizos-respaldo-usb.rules" /etc/udev/rules.d/99-ruizos-respaldo-usb.rules
+  if [[ $RUIZOS_MODO != vps ]]; then
+    install -m 644 "$origen/ruizos-copia-usb@.service" /etc/systemd/system/ruizos-copia-usb@.service
+    install -m 644 "$origen/99-ruizos-respaldo-usb.rules" /etc/udev/rules.d/99-ruizos-respaldo-usb.rules
+    udevadm control --reload 2>/dev/null || true
+  fi
   systemctl daemon-reload
-  udevadm control --reload
 }
 
 cmd_actualizar() {
@@ -532,12 +604,13 @@ cmd_ayuda() {
 Uso: sudo ruizos <comando>
 
   estado                    servicios, salud, certificados HTTPS, último respaldo y disco
+  dns                       comprueba que los registros A de portal y panel apunten a este servidor
   registros [servicio]      registro en vivo (admin, portal, cron, caddy, db); Ctrl+C para salir
   iniciar | detener | reiniciar
                             arranca, apaga (los datos se conservan) o reinicia RuizOS
   respaldar                 respaldo verificado ahora mismo, más su paquete cifrado
-  copiar-usb [dispositivo]  copia los paquetes cifrados al USB con etiqueta RUIZRESP (al conectarlo
-                            se hace solo)
+  respaldos                 lista los paquetes .ruizbackup.enc disponibles y cómo descargarlos
+  copiar-usb [dispositivo]  (oficina) copia los paquetes cifrados al USB con etiqueta RUIZRESP
   copiar-respaldos-a <carpeta>
                             igual, a cualquier carpeta montada (otro disco, un NAS)
   copiar-llaves             copia .env.produccion al USB con etiqueta RUIZLLAVES (guárdalo aparte)
@@ -556,11 +629,13 @@ comando=${1:-ayuda}
 [[ $# -gt 0 ]] && shift
 case $comando in
   estado) cmd_estado ;;
+  dns) cmd_dns ;;
   registros | logs) cmd_registros "$@" ;;
   iniciar) cmd_servicio iniciar start ;;
   detener) cmd_servicio detener stop ;;
   reiniciar) cmd_servicio reiniciar restart ;;
   respaldar) cmd_respaldar ;;
+  respaldos) cmd_respaldos ;;
   copiar-usb) cmd_copiar_usb "$@" ;;
   copiar-respaldos-a) cmd_copiar_respaldos_a "$@" ;;
   copiar-llaves) cmd_copiar_llaves ;;

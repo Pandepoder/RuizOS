@@ -1,40 +1,56 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Instalador de RuizOS para una PC dedicada con Ubuntu Server 24.04 LTS y Cockpit.
+# Instalador de RuizOS para Ubuntu Server 24.04 LTS (PC de oficina con Cockpit o VPS en la nube).
 #
 # Uso, desde la carpeta del repositorio (recomendado: /opt/ruizos):
-#   sudo bash deploy/ubuntu/instalar.sh
+#   Oficina (PC dedicada + Cockpit + USB):  sudo bash deploy/ubuntu/instalar.sh
+#   VPS en la nube (sin Cockpit ni USB):    sudo bash deploy/ubuntu/instalar.sh --vps
 #
 # Qué hace. Se puede volver a correr: lo que ya está hecho se respeta.
-#   1. Instala Docker Engine (repositorio oficial de Docker), Cockpit, git y smartmontools.
-#   2. Seguridad (deploy/endurecer-servidor-linux.sh): firewall con 80/443 abiertos y SSH y Cockpit
-#      solo desde la red de la oficina, fail2ban, reloj sincronizado y parches automáticos.
+#   1. Instala Docker Engine (repositorio oficial de Docker), git y herramientas base
+#      (en modo oficina instala además Cockpit, smartmontools y exfatprogs; en --vps crea swap si hace falta).
+#   2. Seguridad (deploy/endurecer-servidor-linux.sh): firewall con 80/443 abiertos, fail2ban,
+#      reloj UTC sincronizado y parches automáticos. En oficina limita SSH/Cockpit a la red local;
+#      en --vps mantiene SSH accesible en el puerto detectado y solo desactiva root/claves si ya
+#      existe un usuario no-root con llave SSH verificada (nunca te deja fuera).
 #   3. La primera vez pide los dominios y genera .env.produccion con llaves únicas.
 #   4. Compila las imágenes, crea el primer administrador y deja RuizOS como servicio "ruizos",
-#      que arranca solo al prender la PC.
-#   5. Instala el comando "ruizos" y la copia automática de respaldos al conectar un USB RUIZRESP.
+#      que arranca solo al prender el servidor.
+#   5. Instala el comando "ruizos" (y copia automática a USB RUIZRESP solo en modo oficina).
 #
 # Opciones (sirven para instalar sin preguntas):
+#   --vps                       modo VPS en la nube (sin Cockpit, sin USB, sin bloqueo por red local)
 #   --dominio-portal <dominio>  dirección pública del portal de clientes (ej. clientes.tuempresa.com)
 #   --dominio-admin <dominio>   dirección del panel interno (ej. admin.tuempresa.com)
-#   --red-local <CIDR>          red de la oficina; por omisión se detecta (ej. 192.168.1.0/24)
-#   --panel-abierto             el panel interno se puede abrir desde cualquier red, no solo la oficina
+#   --red-local <CIDR>          (oficina) red de la oficina; por omisión se detecta (ej. 192.168.1.0/24)
+#   --panel-redes "<CIDR ...>"  restringe el panel interno a esas IPs/redes (ej. "203.0.113.10/32 100.64.0.0/10")
+#   --panel-abierto             el panel interno se puede abrir desde cualquier red (por omisión en --vps)
+#   --usuario-ssh <usuario>     usuario no-root con llave SSH autorizada para endurecer sshd en --vps
+#   --ssh-port <puerto>         puerto SSH a mantener abierto en UFW (por omisión se autodetecta o 22)
+#   --sin-swap                  en --vps no crea /swapfile automático aunque haya poca RAM
 #   --sin-endurecer             no toca firewall ni SSH (si ya los administras tú)
 #   --recompilar                vuelve a compilar las imágenes aunque ya existan
 #   --solo-configuracion        solo genera .env.produccion y termina (no necesita root ni Ubuntu)
+#   --salida-env <ruta>         ruta alternativa para --solo-configuracion (para pruebas)
 # =============================================================================
 set -euo pipefail
 
 RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 ARCHIVO_ENV=.env.produccion
 RUTA_ENV="$RAIZ/$ARCHIVO_ENV"
+MODO=oficina
 DOMINIO_PORTAL=""
 DOMINIO_ADMIN=""
 RED_LOCAL=""
+PANEL_REDES=""
 PANEL_ABIERTO=no
+USUARIO_SSH=""
+SSH_PORT=""
+CREAR_SWAP=si
 ENDURECER=si
 RECOMPILAR=no
 SOLO_CONFIGURACION=no
+PENDIENTE_SSH_LLAVE=no
 
 paso() { printf '\n==> %s\n' "$*"; }
 bien() { printf '    %s\n' "$*"; }
@@ -46,15 +62,21 @@ fallar() {
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --vps) MODO=vps; PANEL_ABIERTO=si; shift ;;
     --dominio-portal) DOMINIO_PORTAL="${2:?Falta el dominio tras --dominio-portal}"; shift 2 ;;
     --dominio-admin) DOMINIO_ADMIN="${2:?Falta el dominio tras --dominio-admin}"; shift 2 ;;
     --red-local) RED_LOCAL="${2:?Falta la red tras --red-local}"; shift 2 ;;
-    --panel-abierto) PANEL_ABIERTO=si; shift ;;
+    --panel-redes) PANEL_REDES="${2:?Faltan las redes tras --panel-redes}"; PANEL_ABIERTO=no; shift 2 ;;
+    --panel-abierto) PANEL_ABIERTO=si; PANEL_REDES=""; shift ;;
+    --usuario-ssh) USUARIO_SSH="${2:?Falta el usuario tras --usuario-ssh}"; shift 2 ;;
+    --ssh-port) SSH_PORT="${2:?Falta el puerto tras --ssh-port}"; shift 2 ;;
+    --sin-swap) CREAR_SWAP=no; shift ;;
     --sin-endurecer) ENDURECER=no; shift ;;
     --recompilar) RECOMPILAR=si; shift ;;
     --solo-configuracion) SOLO_CONFIGURACION=si; shift ;;
+    --salida-env) RUTA_ENV="${2:?Falta la ruta tras --salida-env}"; shift 2 ;;
     -h | --help | --ayuda)
-      sed -n '2,25p' "$0"
+      sed -n '2,35p' "$0"
       exit 0
       ;;
     *) fallar "opción desconocida: $1 (usa --ayuda)" ;;
@@ -108,6 +130,64 @@ detectar_red_local() {
   printf '%s/%s' "$(direccion_de_red "${cidr%/*}" "${cidr#*/}")" "${cidr#*/}"
 }
 
+ip_publica() {
+  local pub=""
+  if command -v curl >/dev/null 2>&1; then
+    pub=$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || true)
+  fi
+  if [[ $pub =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+    printf '%s' "$pub"
+  else
+    ip_local
+  fi
+}
+
+detectar_puerto_ssh() {
+  local puerto="${SSH_PORT:-}"
+  if [[ -z $puerto && -n ${SSH_CONNECTION:-} ]]; then
+    puerto=$(awk '{print $4}' <<<"$SSH_CONNECTION")
+  fi
+  if [[ -z $puerto ]] && command -v sshd >/dev/null 2>&1; then
+    puerto=$(sshd -T 2>/dev/null | awk '/^port / {print $2; exit}' || true)
+  fi
+  puerto=${puerto:-22}
+  [[ $puerto =~ ^[0-9]+$ ]] && ((puerto >= 1 && puerto <= 65535)) || fallar "puerto SSH no válido: $puerto"
+  printf '%s' "$puerto"
+}
+
+validar_panel_redes() {
+  [[ -n $PANEL_REDES ]] || return 0
+  local red
+  for red in $PANEL_REDES; do
+    es_cidr "$red" || fallar "red no válida en --panel-redes: $red (usa formato CIDR, ej. 203.0.113.10/32 o 100.64.0.0/10)"
+  done
+}
+
+asegurar_swap_vps() {
+  [[ $MODO == vps && $CREAR_SWAP == si ]] || return 0
+  local swap_mb
+  swap_mb=$(free -m | awk '/^Swap:/ {print $2}')
+  swap_mb=${swap_mb:-0}
+  if ((memoria_gb >= 6 || swap_mb >= 2048)); then
+    return 0
+  fi
+  if ((libre_gb < 12)); then
+    aviso "poco espacio libre (${libre_gb} GB) para crear swap de 4 GB; si falla la compilación libera disco."
+    return 0
+  fi
+  paso 'Creando archivo de intercambio (swap de 4 GB para compilar con estabilidad en VPS)'
+  if [[ ! -f /swapfile ]]; then
+    fallocate -l 4G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=4096 status=none
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+  fi
+  swapon /swapfile 2>/dev/null || true
+  if ! grep -q '^/swapfile ' /etc/fstab 2>/dev/null; then
+    echo '/swapfile none swap sw 0 0' >>/etc/fstab
+  fi
+  bien 'Swap de 4 GB activo (/swapfile).'
+}
+
 preguntar_dominio() {
   local pregunta=$1 sugerido=$2 respuesta
   while :; do
@@ -137,19 +217,24 @@ generar_configuracion() {
   [[ $DOMINIO_PORTAL != "$DOMINIO_ADMIN" ]] || fallar 'el portal y el panel necesitan direcciones distintas.'
 
   local redes_admin=""
-  if [[ $PANEL_ABIERTO == no ]]; then
+  if [[ -n $PANEL_REDES ]]; then
+    redes_admin="$PANEL_REDES"
+    [[ " $redes_admin " == *" 127.0.0.1/8 "* ]] || redes_admin="$redes_admin 127.0.0.1/8"
+  elif [[ $MODO == oficina && $PANEL_ABIERTO == no ]]; then
     redes_admin="$RED_LOCAL 127.0.0.1/8"
   fi
 
-  local pg app
+  local pg app nota_llaves
   pg=$(aleatorio_b64url 24)
   app=$(aleatorio_b64url 24)
+  nota_llaves='sudo ruizos copiar-llaves'
+  [[ $MODO == vps ]] && nota_llaves='descarga una copia segura por scp fuera del VPS'
   local anterior
   anterior=$(umask)
   umask 077
   cat >"$RUTA_ENV" <<EOF
-# RuizOS en producción en este servidor. Lo generó deploy/ubuntu/instalar.sh el $(date '+%Y-%m-%d').
-# Contiene secretos: guarda una copia fuera del servidor (sudo ruizos copiar-llaves).
+# RuizOS en producción (modo: $MODO). Lo generó deploy/ubuntu/instalar.sh el $(date '+%Y-%m-%d').
+# Contiene secretos: guarda una copia fuera del servidor ($nota_llaves).
 # Sin LLAVES_CIFRADO y LLAVE_HMAC no se pueden leer los datos cifrados (CURP, RFC, documentos)
 # ni restaurar los respaldos. Para editarlo: sudo ruizos editar-config
 NODE_ENV=production
@@ -240,8 +325,9 @@ preparar_red_local() {
 
 if [[ $SOLO_CONFIGURACION == si ]]; then
   [[ -n $DOMINIO_PORTAL && -n $DOMINIO_ADMIN ]] || fallar '--solo-configuracion necesita --dominio-portal y --dominio-admin.'
-  if [[ $PANEL_ABIERTO == no ]]; then
-    [[ -n $RED_LOCAL ]] || fallar '--solo-configuracion necesita --red-local (o --panel-abierto).'
+  validar_panel_redes
+  if [[ $MODO == oficina && $PANEL_ABIERTO == no && -z $PANEL_REDES ]]; then
+    [[ -n $RED_LOCAL ]] || fallar '--solo-configuracion en modo oficina necesita --red-local (o usa --vps / --panel-abierto).'
     preparar_red_local
   fi
   [[ ! -e $RUTA_ENV ]] || fallar "ya existe $RUTA_ENV; no se sobrescribe."
@@ -251,36 +337,64 @@ fi
 
 # --- 0. Revisiones -------------------------------------------------------------------
 
-printf '\nRuizOS: instalación en servidor Ubuntu\nCarpeta: %s\n' "$RAIZ"
-[[ $(id -u) -eq 0 ]] || fallar 'ejecuta con sudo: sudo bash deploy/ubuntu/instalar.sh'
+printf '\nRuizOS: instalación en servidor Linux (modo: %s)\nCarpeta: %s\n' "$MODO" "$RAIZ"
+[[ $(id -u) -eq 0 ]] || fallar "ejecuta con sudo: sudo bash deploy/ubuntu/instalar.sh$([[ $MODO == vps ]] && echo ' --vps')"
 [[ -f $RAIZ/docker-compose.prod.yml && -d $RAIZ/.git ]] ||
-  fallar "$RAIZ no parece el repositorio de RuizOS (clónalo con git; ver docs/servidor-ubuntu-cockpit.md)."
+  fallar "$RAIZ no parece el repositorio de RuizOS (clónalo con git; ver docs/despliegue-vps.md o docs/servidor-ubuntu-cockpit.md)."
+validar_panel_redes
 # shellcheck disable=SC1091
 . /etc/os-release
-[[ ${ID:-} == ubuntu ]] || fallar "este instalador es para Ubuntu Server (detecté ${PRETTY_NAME:-otro sistema})."
-if [[ ${VERSION_ID:-0} != 24.04 ]]; then
-  aviso "probado para Ubuntu 24.04 LTS; detecté $VERSION_ID. Se continúa."
-fi
-[[ $(uname -m) == x86_64 ]] || fallar 'se necesita un procesador de 64 bits (x86_64).'
+case "${ID:-}" in
+  ubuntu)
+    if [[ ${VERSION_ID:-0} != 24.04 ]]; then
+      aviso "probado para Ubuntu 24.04 LTS; detecté $VERSION_ID. Se continúa."
+    fi
+    ;;
+  debian)
+    if [[ $MODO == oficina ]]; then
+      aviso "modo oficina probado en Ubuntu 24.04 LTS; detecté Debian ${VERSION_ID:-}. Se continúa."
+    fi
+    ;;
+  *)
+    fallar "este instalador requiere Ubuntu 24.04 LTS o Debian 12 (detecté ${PRETTY_NAME:-otro sistema})."
+    ;;
+esac
+case "$(uname -m)" in
+  x86_64 | aarch64) ;;
+  *) fallar "arquitectura no soportada ($(uname -m)); se requiere x86_64 o aarch64 (ARM64)." ;;
+esac
 if snap list docker >/dev/null 2>&1; then
   fallar 'Docker está instalado como snap y no puede usar esta carpeta. Quítalo con "sudo snap remove docker" y vuelve a correr el instalador.'
 fi
 libre_gb=$(($(df -B1 --output=avail "$RAIZ" | tail -n 1) / 1073741824))
 ((libre_gb >= 20)) || fallar "hay ${libre_gb} GB libres; se necesitan al menos 20 GB."
 memoria_gb=$((($(awk '/MemTotal/ {print $2}' /proc/meminfo) + 524288) / 1048576))
-((memoria_gb >= 4)) || fallar "la PC tiene ${memoria_gb} GB de memoria; se necesitan al menos 4 GB."
-bien "Ubuntu $VERSION_ID, ${memoria_gb} GB de memoria, ${libre_gb} GB libres."
+min_ram=4
+[[ $MODO == vps ]] && min_ram=2
+((memoria_gb >= min_ram)) || fallar "el servidor tiene ${memoria_gb} GB de memoria; en modo $MODO se necesitan al menos ${min_ram} GB."
+bien "${PRETTY_NAME:-Linux} ($(uname -m)), ${memoria_gb} GB de memoria, ${libre_gb} GB libres."
 
-preparar_red_local
-IP_LOCAL=$(ip_local)
-bien "Red de la oficina: $RED_LOCAL (este servidor: ${IP_LOCAL:-sin IP})"
+if [[ $MODO == oficina ]]; then
+  preparar_red_local
+  IP_LOCAL=$(ip_local)
+  bien "Red de la oficina: $RED_LOCAL (este servidor: ${IP_LOCAL:-sin IP})"
+else
+  IP_PUBLICA=$(ip_publica)
+  bien "Modo VPS: IP pública detectada ${IP_PUBLICA:-no detectada}"
+fi
+
+asegurar_swap_vps
 
 # --- 1. Paquetes -----------------------------------------------------------------------
 
 paso 'Paquetes del sistema'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q --no-install-recommends ca-certificates curl git gnupg nano smartmontools exfatprogs
+paquetes_base=(ca-certificates curl git gnupg nano)
+if [[ $MODO == oficina ]]; then
+  paquetes_base+=(smartmontools exfatprogs)
+fi
+apt-get install -y -q --no-install-recommends "${paquetes_base[@]}"
 
 if docker compose version >/dev/null 2>&1; then
   bien "Docker ya está instalado ($(docker --version))."
@@ -290,34 +404,65 @@ else
     if dpkg -s "$p" >/dev/null 2>&1; then apt-get remove -y -q "$p"; fi
   done
   install -m 0755 -d /etc/apt/keyrings
-  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  curl -fsSL "https://download.docker.com/linux/${ID}/gpg" -o /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
-  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
-    "$(dpkg --print-architecture)" "${UBUNTU_CODENAME:-$VERSION_CODENAME}" >/etc/apt/sources.list.d/docker.list
+  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/%s %s stable\n' \
+    "$(dpkg --print-architecture)" "$ID" "${UBUNTU_CODENAME:-$VERSION_CODENAME}" >/etc/apt/sources.list.d/docker.list
   apt-get update -q
   apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 fi
 systemctl enable --now docker >/dev/null
 
-# Sin cockpit-networkmanager: Ubuntu Server configura la red con netplan y NetworkManager estorbaría.
-apt-get install -y -q --no-install-recommends cockpit cockpit-storaged cockpit-packagekit
-systemctl enable --now cockpit.socket >/dev/null
-bien 'Docker y Cockpit listos.'
+if [[ $MODO == oficina ]]; then
+  # Sin cockpit-networkmanager: Ubuntu Server configura la red con netplan y NetworkManager estorbaría.
+  apt-get install -y -q --no-install-recommends cockpit cockpit-storaged cockpit-packagekit
+  systemctl enable --now cockpit.socket >/dev/null
+  bien 'Docker y Cockpit listos.'
+else
+  bien 'Docker listo (sin Cockpit en modo VPS).'
+fi
 
 # --- 2. Seguridad --------------------------------------------------------------------------
 
 if [[ $ENDURECER == si ]]; then
   paso 'Seguridad del servidor'
-  argumentos=(--aplicar --app-dir "$RAIZ" --red-local "$RED_LOCAL" --cockpit)
-  usuario=${SUDO_USER:-}
-  llaves=""
-  [[ -n $usuario ]] && llaves="$(getent passwd "$usuario" | cut -d: -f6)/.ssh/authorized_keys"
-  if [[ -n $llaves && -s $llaves ]]; then
-    argumentos+=(--usuario-ssh "$usuario")
+  if [[ $MODO == oficina ]]; then
+    argumentos=(--aplicar --app-dir "$RAIZ" --red-local "$RED_LOCAL" --cockpit)
+    usuario=${USUARIO_SSH:-${SUDO_USER:-}}
+    llaves=""
+    [[ -n $usuario ]] && llaves="$(getent passwd "$usuario" | cut -d: -f6)/.ssh/authorized_keys"
+    if [[ -n $llaves && -s $llaves ]]; then
+      argumentos+=(--usuario-ssh "$usuario")
+    else
+      argumentos+=(--permitir-clave-ssh)
+    fi
+    bash "$RAIZ/deploy/endurecer-servidor-linux.sh" "${argumentos[@]}"
   else
-    argumentos+=(--permitir-clave-ssh)
+    puerto_ssh=$(detectar_puerto_ssh)
+    usuario=${USUARIO_SSH:-${SUDO_USER:-}}
+    [[ $usuario == root ]] && usuario=""
+    llaves=""
+    if [[ -n $usuario ]] && getent passwd "$usuario" >/dev/null 2>&1; then
+      llaves="$(getent passwd "$usuario" | cut -d: -f6)/.ssh/authorized_keys"
+    fi
+    if [[ -n $llaves && -s $llaves ]]; then
+      bien "Usuario SSH no-root verificado con llave ($usuario, puerto $puerto_ssh). Aplicando endurecimiento completo."
+      bash "$RAIZ/deploy/endurecer-servidor-linux.sh" --aplicar --app-dir "$RAIZ" --ssh-port "$puerto_ssh" --usuario-ssh "$usuario"
+    else
+      PENDIENTE_SSH_LLAVE=si
+      aviso "No se detectó usuario no-root con ~/.ssh/authorized_keys; se configura firewall UFW + fail2ban + chrony SIN desactivar tu acceso SSH actual (puerto $puerto_ssh) para evitar bloquearte."
+      apt-get install -y -q --no-install-recommends ufw fail2ban chrony unattended-upgrades
+      ufw default deny incoming
+      ufw default allow outgoing
+      ufw allow "${puerto_ssh}/tcp" comment "SSH administrativo"
+      ufw allow 80/tcp comment "HTTP ACME / redireccion Caddy"
+      ufw allow 443/tcp comment "HTTPS Caddy"
+      ufw allow 443/udp comment "HTTP/3 QUIC Caddy"
+      ufw --force enable >/dev/null
+      systemctl enable --now chrony fail2ban unattended-upgrades >/dev/null
+      bien "Firewall UFW (puertos ${puerto_ssh}, 80, 443), fail2ban, chrony y parches automáticos activos."
+    fi
   fi
-  bash "$RAIZ/deploy/endurecer-servidor-linux.sh" "${argumentos[@]}"
 else
   aviso 'Se omitió la seguridad del servidor (--sin-endurecer): revisa tú el firewall y SSH.'
 fi
@@ -334,10 +479,13 @@ fi
 install -d -m 755 "$RAIZ/.produccion"
 install -d -m 700 -o 1000 -g 1000 "$RAIZ/.produccion/storage" "$RAIZ/.produccion/backups"
 
-# --- 4. Comando ruizos, servicio y USB ---------------------------------------------------------
+# --- 4. Comando ruizos, servicio y componentes -------------------------------------------------
 
-paso 'Comando ruizos, servicio del sistema y copia automática al USB'
-printf 'RUIZOS_DIR=%q\n' "$RAIZ" >/etc/default/ruizos
+paso 'Comando ruizos y servicio del sistema'
+{
+  printf 'RUIZOS_DIR=%q\n' "$RAIZ"
+  printf 'RUIZOS_MODO=%q\n' "$MODO"
+} >/etc/default/ruizos
 bash "$RAIZ/deploy/ubuntu/ruizos" _instalar-componentes
 bien 'Listo: "sudo ruizos ayuda" muestra los comandos.'
 
@@ -361,7 +509,42 @@ ruizos esperar
 DOMINIO_PORTAL=$(sed -n 's/^PORTAL_DOMAIN=//p' "$RUTA_ENV" | tail -n 1)
 DOMINIO_ADMIN=$(sed -n 's/^ADMIN_DOMAIN=//p' "$RUTA_ENV" | tail -n 1)
 paso 'Listo'
-cat <<EOF
+if [[ $MODO == vps ]]; then
+  cat <<EOF
+    Portal de clientes:  https://$DOMINIO_PORTAL
+    Panel interno:       https://$DOMINIO_ADMIN
+    IP pública del VPS:  ${IP_PUBLICA:-consulta ip a}
+
+    Para activar HTTPS y abrirlo desde internet (una sola vez):
+      1. En el DNS de tu dominio crea 2 registros A apuntando a ${IP_PUBLICA:-la IP de tu VPS} (SIN registros AAAA):
+           - $DOMINIO_PORTAL  ->  ${IP_PUBLICA:-<IP-VPS>}
+           - $DOMINIO_ADMIN   ->  ${IP_PUBLICA:-<IP-VPS>}
+      2. Verifica propagación con:
+           sudo ruizos dns
+      3. Emite los certificados HTTPS y revisa salud:
+           sudo ruizos reiniciar
+           sudo ruizos estado
+
+    Respaldos y llaves fuera del VPS (hazlo hoy):
+      - Guarda una copia segura de $RUTA_ENV fuera del VPS (sin esas llaves no se descifran respaldos ni PII).
+      - Genera tu primer respaldo con "sudo ruizos respaldar" y descárgalo periódicamente con
+        deploy/sincronizar-respaldos-externos.sh (o scp). Ver guía: docs/despliegue-vps.md
+
+    Pendiente para operar con clientes reales (sudo ruizos editar-config):
+      - Correo SMTP real (borrar ALLOW_CONSOLE_EMAIL y llenar SMTP_* + ALERTA_EMAIL).
+      - Credenciales productivas de Quentli (cuando se cierre P4 con sandbox).
+      - Opcional: restringir ADMIN_REDES_PERMITIDAS a tu IP fija o VPN Tailscale (100.64.0.0/10).
+EOF
+  if [[ $PENDIENTE_SSH_LLAVE == si ]]; then
+    cat <<EOF
+
+    IMPORTANTE — Endurecimiento SSH pendiente:
+      Crea un usuario no-root con llave SSH Ed25519 (ej. "deploy") y corre:
+        sudo bash $RAIZ/deploy/endurecer-servidor-linux.sh --aplicar --app-dir $RAIZ --usuario-ssh deploy
+EOF
+  fi
+else
+  cat <<EOF
     Portal de clientes:  https://$DOMINIO_PORTAL
     Panel interno:       https://$DOMINIO_ADMIN
     Cockpit (servidor):  https://${IP_LOCAL:-IP-del-servidor}:9090  (usuario y contraseña de Ubuntu; solo
@@ -384,3 +567,4 @@ cat <<EOF
       - Pagos en línea: credenciales productivas de Quentli.
       - Correo: servidor SMTP de la empresa.
 EOF
+fi

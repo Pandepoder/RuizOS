@@ -51,7 +51,7 @@ El comando `pnpm lint` ejecuta `eslint . --max-warnings 0` e impide desviaciones
 
 ## 2. Referencia de esquema PostgreSQL y triggers (`@ruiz/db`)
 
-Las definiciones viven en `packages/db/src/esquema/*.ts` y evolucionan mediante migraciones versionadas en `packages/db/migraciones/0000_fundaciones.sql` a `0015_personalizacion_y_gobierno.sql`.
+Las definiciones viven en `packages/db/src/esquema/*.ts` y evolucionan mediante migraciones versionadas en `packages/db/migraciones/0000_fundaciones.sql` a `0016_consentimiento_aviso_hash.sql`.
 
 ### 2.1 Catálogo de tablas por módulo (44 tablas)
 
@@ -273,7 +273,7 @@ pnpm docs:recifrar      # Atajo de `privacidad:recifrar --solo-docs` para cifrar
 - **`@ruiz/quentli` (`packages/quentli/test/`):** `quentli.test.ts` (+ simulador CLI `packages/quentli/src/mock.ts`).
 - **`@ruiz/ui` (`packages/ui/test/`):** `ui.test.tsx`.
 - **`@ruiz/migracion` (`packages/migracion/test/`):** `migracion.test.ts`.
-- **`@ruiz/operaciones` (`packages/operaciones/test/`):** 43 archivos (incluyendo `personalizacion-y-gobierno`, `reflejo-pagos-y-conciliacion`, `orden-cobro-convenio`, `cargos-extra-fecha`, `cancelar-pago-convenio`, `caja-ventanilla`, `seguridad-cuenta-portal`, `crons-sin-encimarse`, `crons-paginados`, `errores-con-folio`, `cotizacion-congela-precio`, `respaldos-seguros-p8`, `minimo-privilegio-e-infra-p8b1`, `alertas-salud-y-s3-p8b2`, `reportes-escala-y-traspaso-p6a`, `admin-ux-seguridad-y-simulador-p6b` y `portal-aviso-antispam-y-a11y-p6c`).
+- **`@ruiz/operaciones` (`packages/operaciones/test/`):** 44 archivos (incluyendo `personalizacion-y-gobierno`, `reflejo-pagos-y-conciliacion`, `orden-cobro-convenio`, `cargos-extra-fecha`, `cancelar-pago-convenio`, `caja-ventanilla`, `seguridad-cuenta-portal`, `crons-sin-encimarse`, `crons-paginados`, `errores-con-folio`, `cotizacion-congela-precio`, `respaldos-seguros-p8`, `minimo-privilegio-e-infra-p8b1`, `alertas-salud-y-s3-p8b2`, `reportes-escala-y-traspaso-p6a`, `admin-ux-seguridad-y-simulador-p6b`, `portal-aviso-antispam-y-a11y-p6c` y `vps-despliegue`).
 - **E2E (`e2e/`):** `acceso-staff`, `catalogo`, `ventas`, `cobranza-posventa`, `portal-pagos`, `fases-cierre`, `personalizacion-y-gobierno` (18 pruebas).
 
 ### 8.3 Respaldo, verificación e integridad (`scripts/respaldo-sistema.mjs` & `auditarIntegridadSistema`)

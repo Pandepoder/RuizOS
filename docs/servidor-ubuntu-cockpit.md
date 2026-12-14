@@ -2,7 +2,7 @@
 
 Guía para dejar RuizOS en una PC de la oficina encendida todo el día: aloja el **portal de clientes** y el **panel interno**, con HTTPS, respaldos diarios y un panel web (Cockpit) para vigilar la PC sin saber Linux. La página institucional (ruizinmobiliaria.com) se queda donde está.
 
-El instalador `deploy/ubuntu/instalar.sh` hace en un solo paso los Días 0 y 1 de la [guía de despliegue](./guia-despliegue-autonomo-y-escalabilidad.md). Después, todo se opera con el comando `ruizos`.
+El instalador `deploy/ubuntu/instalar.sh` hace en un solo paso los Días 0 y 1 de la [guía de despliegue](./guia-despliegue-autonomo-y-escalabilidad.md). Después, todo se opera con el comando `ruizos`. *(Si vas a alojar temporalmente en un **VPS en la nube** antes de pasarlo a la PC de la oficina, sigue [`docs/despliegue-vps.md`](./despliegue-vps.md) con la bandera `--vps` para no restringir SSH a la red del datacenter.)*
 
 ## Qué necesitas
 

@@ -31,7 +31,8 @@ Sistema integral de gestión inmobiliaria, venta de lotes a plazos, cobranza en 
 - Manual técnico detallado del código: [`docs/manual-tecnico-codigo.md`](./docs/manual-tecnico-codigo.md)
 - Guía de infraestructura, TLS, crons, respaldos DR y migración: [`docs/infraestructura-y-operacion.md`](./docs/infraestructura-y-operacion.md)
 - Guía maestra de despliegue 100 % autónomo y escalabilidad propia: [`docs/guia-despliegue-autonomo-y-escalabilidad.md`](./docs/guia-despliegue-autonomo-y-escalabilidad.md)
-- Servidor dedicado con Ubuntu Server y Cockpit (instalador en un paso y comando `ruizos`): [`docs/servidor-ubuntu-cockpit.md`](./docs/servidor-ubuntu-cockpit.md)
+- Guía rápida para alojar en un **VPS** (Ubuntu 24.04 / Debian 12, modo `--vps` y comando `ruizos`): [`docs/despliegue-vps.md`](./docs/despliegue-vps.md)
+- Servidor dedicado en oficina con Ubuntu Server y Cockpit (instalador en un paso y comando `ruizos`): [`docs/servidor-ubuntu-cockpit.md`](./docs/servidor-ubuntu-cockpit.md)
 - Auditoría del estado actual y evidencia verificable: [`docs/auditoria-estado-actual.md`](./docs/auditoria-estado-actual.md)
 - Contrato de permisos RBAC: [`docs/matriz-permisos.md`](./docs/matriz-permisos.md)
 - Cuestionario ejecutivo de aprobación para dirección/legal: [`docs/checklist-aprobacion-direccion.md`](./docs/checklist-aprobacion-direccion.md)
@@ -76,7 +77,7 @@ En el primer inicio de sesión el admin pide activar la verificación en dos pas
   Cuando los tengas, edita `.env.produccion` y vuelve a abrir `iniciar.cmd`.
 - Firefox no usa el almacén de certificados de Windows: acepta la advertencia o activa `security.enterprise_roots.enabled`. Edge y Chrome confían en el certificado instalado.
 
-Para una PC dedicada como servidor, con dominio propio y acceso desde internet, usa **Ubuntu Server con Cockpit** y el instalador `deploy/ubuntu/instalar.sh`: [`docs/servidor-ubuntu-cockpit.md`](./docs/servidor-ubuntu-cockpit.md). Para otros servidores Linux, sigue [Replicar en un servidor nuevo limpio](#replicar-en-un-servidor-nuevo-limpio-producción--staging).
+Para alojar en un **VPS en la nube** (Ubuntu 24.04 / Debian 12) usa `sudo bash deploy/ubuntu/instalar.sh --vps`: [`docs/despliegue-vps.md`](./docs/despliegue-vps.md). Para una PC dedicada en la oficina con Cockpit, usa [`docs/servidor-ubuntu-cockpit.md`](./docs/servidor-ubuntu-cockpit.md). Para configuraciones manuales u otras distribuciones Linux, sigue [Replicar en un servidor nuevo limpio](#replicar-en-un-servidor-nuevo-limpio-producción--staging).
 
 ## Entorno de desarrollo (programar y probar)
 

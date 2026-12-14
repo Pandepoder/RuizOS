@@ -298,11 +298,13 @@ export function evaluarDockerComposeProd(contenido) {
   return [{ estado: 'OK', codigo: 'compose_prod', mensaje: 'docker-compose.prod.yml aplica aislamiento loopback, rotación de logs, mínimo privilegio y hardening SQL.' }]
 }
 
+const COMANDO_RESPALDO = 'en el servidor ejecuta sudo ruizos respaldar (en desarrollo: pnpm backup:run -- --verificar)'
+
 async function evaluarRespaldoLocal(raiz, envMap) {
   const dirBackups = path.resolve(raiz, envMap.BACKUP_DIR || '.backups')
   const llaveHmac = (envMap.LLAVE_HMAC ?? '').trim()
   if (!existsSync(dirBackups)) {
-    return [{ estado: 'AVISO', codigo: 'respaldo_local', mensaje: 'Aún no existe carpeta de respaldos (.backups); ejecuta pnpm backup:run -- --verificar.' }]
+    return [{ estado: 'AVISO', codigo: 'respaldo_local', mensaje: `Aún no existe carpeta de respaldos (.backups); ${COMANDO_RESPALDO}.` }]
   }
   const subdirs = (await readdir(dirBackups, { withFileTypes: true }))
     .filter((d) => d.isDirectory() && d.name.startsWith('respaldo-'))
@@ -310,7 +312,7 @@ async function evaluarRespaldoLocal(raiz, envMap) {
     .sort()
   const ultimo = subdirs.at(-1)
   if (!ultimo) {
-    return [{ estado: 'AVISO', codigo: 'respaldo_local', mensaje: 'No hay carpetas respaldo-* en .backups; ejecuta pnpm backup:run -- --verificar.' }]
+    return [{ estado: 'AVISO', codigo: 'respaldo_local', mensaje: `No hay carpetas respaldo-* en .backups; ${COMANDO_RESPALDO}.` }]
   }
   const rutaManifiesto = path.join(dirBackups, ultimo, 'manifiesto-integridad.json')
   if (!existsSync(rutaManifiesto)) {
@@ -335,9 +337,10 @@ async function evaluarRespaldoLocal(raiz, envMap) {
   }
 }
 
-async function evaluarPermisosEnvPosix(raiz, { estricto }) {
+async function evaluarPermisosEnvPosix(raiz, envMap, { estricto }) {
   if (process.platform === 'win32') return []
-  const rutaEnv = path.join(raiz, '.env')
+  const nombreEnv = (envMap.RUIZ_ENV_FILE || '.env').trim() || '.env'
+  const rutaEnv = path.resolve(raiz, nombreEnv)
   if (!existsSync(rutaEnv)) return []
   const st = await stat(rutaEnv)
   const modo = st.mode & 0o777
@@ -346,11 +349,11 @@ async function evaluarPermisosEnvPosix(raiz, { estricto }) {
       {
         estado: estricto ? 'FALLO' : 'AVISO',
         codigo: 'permisos_env',
-        mensaje: `Permisos de .env son 0${modo.toString(8)}; en servidor Linux deben ser 0600 (chmod 600 .env).`,
+        mensaje: `Permisos de ${nombreEnv} son 0${modo.toString(8)}; en servidor Linux deben ser 0600 (chmod 600 ${nombreEnv}).`,
       },
     ]
   }
-  return [{ estado: 'OK', codigo: 'permisos_env', mensaje: 'Permisos POSIX de .env restringidos a 0600.' }]
+  return [{ estado: 'OK', codigo: 'permisos_env', mensaje: `Permisos POSIX de ${nombreEnv} restringidos a 0600.` }]
 }
 
 /**
@@ -461,7 +464,7 @@ async function main() {
     ...evaluarGitignore(await readFile(path.join(raiz, '.gitignore'), 'utf8')),
     ...evaluarCaddyfile(await readFile(path.join(raiz, 'deploy/Caddyfile'), 'utf8')),
     ...evaluarDockerComposeProd(await readFile(path.join(raiz, 'docker-compose.prod.yml'), 'utf8')),
-    ...(await evaluarPermisosEnvPosix(raiz, { estricto })),
+    ...(await evaluarPermisosEnvPosix(raiz, process.env, { estricto })),
     ...(await evaluarRespaldoLocal(raiz, process.env)),
     ...(verificarDb && /^postgres(ql)?:\/\//.test((process.env.DATABASE_URL ?? '').trim())
       ? [await verificarPrivilegiosRolDbEnVivo(process.env.DATABASE_URL.trim(), { estricto })]
