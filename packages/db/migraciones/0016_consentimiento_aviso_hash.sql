@@ -1,0 +1,1 @@
+ALTER TABLE "consentimientos" ADD COLUMN "aviso_hash" text;

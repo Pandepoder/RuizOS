@@ -145,12 +145,14 @@ describe('@ruiz/ui · CSP estricto (sin atributo style= inline)', () => {
 })
 
 describe('@ruiz/ui · MapaLotes invariantes CAD y E2E', () => {
-  it('conserva exactamente mapa.figuras.length paths en svg[role="img"] con sus data-estado', () => {
+  it('conserva exactamente mapa.figuras.length paths en svg[role="group"] con roving tabindex y data-estado (M-45)', () => {
     const html = renderToStaticMarkup(<MapaLotes mapa={MAPA_BASE} lotes={LOTES_BASE} titulo="Plano Jardines" />)
 
     const matchPaths = html.match(/<path\b/g) ?? []
     expect(matchPaths).toHaveLength(MAPA_BASE.figuras.length)
-    expect(html).toContain('role="img"')
+    // Excepción R4 (M-45): role="img" ocultaba hijos role="button" a lectores de pantalla; ahora usa role="group" + roving tabindex.
+    expect(html).toContain('role="group"')
+    expect(html).not.toContain('role="img"')
     expect(html).toContain('aria-label="Plano Jardines"')
     expect(html).toContain('aria-label="Lienzo interactivo: Plano Jardines"')
     expect(html).toContain('data-cad-fondo="linea"')
@@ -160,6 +162,10 @@ describe('@ruiz/ui · MapaLotes invariantes CAD y E2E', () => {
     expect(html).toContain('Plano oscuro')
     expect(html).toContain('aria-pressed="false"')
     expect(html).toContain('≈ ')
+    // Roving tabindex: solo 1 lote interactivo tiene tabindex="0" dentro del SVG y los otros 2 tienen tabindex="-1".
+    const svgBloque = html.match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? ''
+    expect(svgBloque.match(/tabindex="0"/g) ?? []).toHaveLength(1)
+    expect(svgBloque.match(/tabindex="-1"/g) ?? []).toHaveLength(2)
   })
 
   it('muestra barra de manzanas solo cuando hay más de una manzana', () => {
@@ -196,6 +202,7 @@ describe('@ruiz/ui · controles de formulario, botón y medidor de contraseña',
 
     expect(html).toContain('for="f_correo"')
     expect(html).toContain('id="f_correo"')
+    expect(html).toContain('border-borde-control')
     expect(html).toContain('Usa tu correo registrado.')
     expect(html).toContain('for="f_dev"')
     expect(html).toContain('<select')

@@ -41,7 +41,7 @@ test('el admin crea un desarrollo; los montos se capturan en pesos', async () =>
   await page.getByLabel('Archivo SVG').setInputFiles({ name: 'mapa.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg, 'utf8') })
   await page.getByRole('button', { name: 'Guardar mapa' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Mapa guardado: 2 figuras y 1 textos.' })).toBeVisible()
-  await expect(page.locator('svg[role="img"] path')).toHaveCount(2)
+  await expect(page.locator('svg[role="group"] path')).toHaveCount(2)
   expect(await page.evaluate(() => '__inyectado' in window)).toBe(false)
 })
 

@@ -4,13 +4,16 @@
  * determinista (`AVISO_PRIVACIDAD_ACTUAL`) y generación de constancia PDF sin metadatos personales.
  */
 
+import { createHash } from 'node:crypto'
 import { autorizar, puede } from '@ruiz/auth'
-import { type Db, esquema } from '@ruiz/db'
+import { type Db, type Tx, esquema } from '@ruiz/db'
 import { ErrorDeNegocio } from '@ruiz/dominio'
 import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { texto, textoLargo } from '../catalogo/esquemas'
 import { type Contexto, idDelActor } from '../contexto'
+import type { ServicioAlmacenamiento } from '../infra/almacenamiento'
+import { exigirDentroDeLimite } from '../infra/limites'
 import { generarPdfAvisoPrivacidad } from '../infra/pdf/aviso-privacidad'
 import { enTransaccion, registrarBitacora } from '../transaccion'
 
@@ -51,14 +54,31 @@ export const AVISO_PRIVACIDAD_ACTUAL = {
 } as const
 
 /**
+ * Calcula la huella SHA-256 canónica (64 hex) del contenido completo del Aviso de Privacidad
+ * para vincular cada registro de `consentimientos` al texto exacto aceptado por el titular (M-42).
+ */
+export function calcularHashContenidoAviso(aviso: AvisoPrivacidadDatos): string {
+  const canonico = JSON.stringify({
+    version: aviso.version.trim(),
+    responsable: aviso.responsable.trim(),
+    domicilio: aviso.domicilio.trim(),
+    correoArco: aviso.correoArco.trim().toLowerCase(),
+    finalidadesPrimarias: aviso.finalidadesPrimarias.map((f) => f.trim()),
+    finalidadesSecundarias: aviso.finalidadesSecundarias.map((f) => f.trim()),
+    transferencias: aviso.transferencias.map((t) => t.trim()),
+  })
+  return createHash('sha256').update(canonico, 'utf8').digest('hex')
+}
+
+/**
  * Devuelve el aviso de privacidad vigente registrado en `avisos_privacidad`; si aún no se
  * ha publicado ninguna versión en base de datos, usa `AVISO_PRIVACIDAD_ACTUAL` con la versión
- * de entorno como respaldo.
+ * de entorno como respaldo. Incluye su huella `contenidoHash` (SHA-256).
  */
 export async function obtenerAvisoPrivacidadVigente(
-  db: Db,
+  db: Db | Tx,
   versionFallback: string = AVISO_PRIVACIDAD_ACTUAL.version,
-): Promise<AvisoPrivacidadDatos & { id: number | null; publicadoAt: Date | null }> {
+): Promise<AvisoPrivacidadDatos & { id: number | null; publicadoAt: Date | null; contenidoHash: string }> {
   const [vigente] = await db
     .select()
     .from(avisosPrivacidad)
@@ -67,8 +87,7 @@ export async function obtenerAvisoPrivacidadVigente(
     .limit(1)
 
   if (vigente) {
-    return {
-      id: vigente.id,
+    const datos: AvisoPrivacidadDatos = {
       version: vigente.version,
       responsable: vigente.responsable,
       domicilio: vigente.domicilio,
@@ -76,25 +95,37 @@ export async function obtenerAvisoPrivacidadVigente(
       finalidadesPrimarias: vigente.finalidadesPrimarias,
       finalidadesSecundarias: vigente.finalidadesSecundarias,
       transferencias: vigente.transferencias,
+    }
+    return {
+      id: vigente.id,
+      ...datos,
       publicadoAt: vigente.publicadoAt,
+      contenidoHash: calcularHashContenidoAviso(datos),
     }
   }
 
-  return {
-    id: null,
+  const respaldo: AvisoPrivacidadDatos = {
     ...AVISO_PRIVACIDAD_ACTUAL,
     version: versionFallback,
+  }
+  return {
+    id: null,
+    ...respaldo,
     publicadoAt: null,
+    contenidoHash: calcularHashContenidoAviso(respaldo),
   }
 }
 
 /** Busca una versión histórica exacta del Aviso de Privacidad (para evidencia de consentimientos y ARCO). */
-export async function obtenerAvisoPrivacidadPorVersion(db: Db, version: string): Promise<AvisoPrivacidadDatos | null> {
+export async function obtenerAvisoPrivacidadPorVersion(
+  db: Db | Tx,
+  version: string,
+): Promise<(AvisoPrivacidadDatos & { contenidoHash: string }) | null> {
   const limpia = version.trim()
   if (!limpia) return null
   const [row] = await db.select().from(avisosPrivacidad).where(eq(avisosPrivacidad.version, limpia))
   if (row) {
-    return {
+    const datos: AvisoPrivacidadDatos = {
       version: row.version,
       responsable: row.responsable,
       domicilio: row.domicilio,
@@ -103,9 +134,16 @@ export async function obtenerAvisoPrivacidadPorVersion(db: Db, version: string):
       finalidadesSecundarias: row.finalidadesSecundarias,
       transferencias: row.transferencias,
     }
+    return {
+      ...datos,
+      contenidoHash: calcularHashContenidoAviso(datos),
+    }
   }
   if (limpia === AVISO_PRIVACIDAD_ACTUAL.version) {
-    return AVISO_PRIVACIDAD_ACTUAL
+    return {
+      ...AVISO_PRIVACIDAD_ACTUAL,
+      contenidoHash: calcularHashContenidoAviso(AVISO_PRIVACIDAD_ACTUAL),
+    }
   }
   return null
 }
@@ -190,4 +228,80 @@ export async function obtenerPdfAvisoPrivacidad(
     return generarPdfAvisoPrivacidad(vigente)
   }
   return generarPdfAvisoPrivacidad({ ...AVISO_PRIVACIDAD_ACTUAL, version })
+}
+
+export interface ResultadoPdfAvisoCacheado {
+  pdf: Uint8Array
+  version: string
+  contenidoHash: string
+  etag: string
+  desdeCache: boolean
+}
+
+function esPdfValido(bytes: Uint8Array): boolean {
+  return (
+    bytes.byteLength >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  )
+}
+
+/**
+ * Obtiene el PDF público del Aviso de Privacidad vigente desde la caché compartida en
+ * `almacenamiento` (`.storage`/S3, stateless entre réplicas) indexada por `contenidoHash`,
+ * aplicando límite de peticiones en PostgreSQL (`limites_peticiones`) y devolviendo `ETag` (M-43).
+ */
+export async function obtenerPdfAvisoPrivacidadCacheado(p: {
+  db: Db
+  almacenamiento: ServicioAlmacenamiento
+  versionFallback?: string
+  ip?: string
+  ahora?: Date
+}): Promise<ResultadoPdfAvisoCacheado> {
+  if (p.ip) {
+    await exigirDentroDeLimite({
+      db: p.db,
+      clave: `aviso-pdf:ip:${p.ip}`,
+      ventanaSegundos: 60,
+      maximo: 20,
+      ahora: p.ahora ?? new Date(),
+    })
+  }
+
+  const aviso = await obtenerAvisoPrivacidadVigente(p.db, p.versionFallback ?? AVISO_PRIVACIDAD_ACTUAL.version)
+  const claveCache = `cache/aviso-privacidad/${aviso.contenidoHash}.pdf`
+  const etag = `"aviso-${aviso.contenidoHash.slice(0, 24)}"`
+
+  try {
+    const existente = await p.almacenamiento.leer(claveCache)
+    if (esPdfValido(existente)) {
+      return {
+        pdf: existente,
+        version: aviso.version,
+        contenidoHash: aviso.contenidoHash,
+        etag,
+        desdeCache: true,
+      }
+    }
+  } catch {
+    // Miss de caché: se genera una sola vez para este contenidoHash y se persiste abajo.
+  }
+
+  const pdf = await generarPdfAvisoPrivacidad(aviso)
+  try {
+    await p.almacenamiento.guardar({ clave: claveCache, bytes: pdf, mime: 'application/pdf' })
+  } catch {
+    // Degradación segura si el almacenamiento está momentáneamente en solo lectura.
+  }
+
+  return {
+    pdf,
+    version: aviso.version,
+    contenidoHash: aviso.contenidoHash,
+    etag,
+    desdeCache: false,
+  }
 }

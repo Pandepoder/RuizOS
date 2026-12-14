@@ -8,7 +8,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { cn } from './cn'
 
 const control =
-  'h-10 w-full rounded-control border border-borde bg-superficie px-3 text-sm text-texto placeholder:text-tenue transition-colors duration-150 hover:border-borde-fuerte focus-visible:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte aria-[invalid=true]:border-peligro aria-[invalid=true]:focus-visible:outline-peligro disabled:opacity-60'
+  'h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto placeholder:text-tenue transition-colors duration-150 hover:border-oscuro focus-visible:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte aria-[invalid=true]:border-peligro aria-[invalid=true]:focus-visible:outline-peligro disabled:opacity-60'
 
 export function Entrada({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(control, className)} {...props} />

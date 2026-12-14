@@ -15,7 +15,7 @@ export default async function PaginaAvisoPrivacidad() {
   return (
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-10">
       <EncabezadoSeccion
-        etiqueta={`Cumplimiento LFPDPPP · Versión ${versionVigente}`}
+        etiqueta={`Cumplimiento LFPDPPP · Versión ${versionVigente} · SHA-256 ${a.contenidoHash.slice(0, 12)}`}
         titulo="Aviso de Privacidad Integral"
         subtitulo={a.responsable}
         acciones={

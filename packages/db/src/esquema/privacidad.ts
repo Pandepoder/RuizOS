@@ -42,6 +42,7 @@ export const consentimientos = pgTable(
       .references(() => clientes.id, { onDelete: 'restrict' }),
     usuarioId: usuario('usuario_id'),
     avisoVersion: text('aviso_version').notNull(),
+    avisoHash: text('aviso_hash'),
     aceptaFinalidadesSecundarias: boolean('acepta_finalidades_secundarias').notNull(),
     origen: origenConsentimiento('origen').notNull(),
     ip: inet('ip'),

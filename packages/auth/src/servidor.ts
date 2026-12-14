@@ -161,9 +161,16 @@ export type ResultadoActorCliente =
 
 /**
  * De la cookie del portal al Actor del cliente. Exige que exista un expediente activo
- * ligado por invitación (`clientes.usuario_id`) y consentimiento de la versión vigente.
+ * ligado por invitación (`clientes.usuario_id`) y consentimiento de la versión vigente
+ * (y de la huella SHA-256 de su contenido cuando `avisoHashVigente` se especifica).
  */
-export async function resolverActorCliente(auth: Auth, db: Db, headers: Headers, avisoVersionVigente: string): Promise<ResultadoActorCliente> {
+export async function resolverActorCliente(
+  auth: Auth,
+  db: Db,
+  headers: Headers,
+  avisoVersionVigente: string,
+  avisoHashVigente?: string,
+): Promise<ResultadoActorCliente> {
   const sesion = await auth.api.getSession({ headers })
   if (!sesion) return { estado: 'sin_sesion' }
 
@@ -179,10 +186,17 @@ export async function resolverActorCliente(auth: Auth, db: Db, headers: Headers,
   if (!cliente) return { estado: 'sin_cliente' }
 
   const nombre = `${cliente.nombre} ${cliente.apellidoPaterno}`.trim()
+  const filtroConsentimiento = avisoHashVigente
+    ? and(
+        eq(esquema.consentimientos.clienteId, cliente.id),
+        eq(esquema.consentimientos.avisoVersion, avisoVersionVigente),
+        eq(esquema.consentimientos.avisoHash, avisoHashVigente),
+      )
+    : and(eq(esquema.consentimientos.clienteId, cliente.id), eq(esquema.consentimientos.avisoVersion, avisoVersionVigente))
   const [consentimiento] = await db
     .select({ id: esquema.consentimientos.id })
     .from(esquema.consentimientos)
-    .where(and(eq(esquema.consentimientos.clienteId, cliente.id), eq(esquema.consentimientos.avisoVersion, avisoVersionVigente)))
+    .where(filtroConsentimiento)
     .limit(1)
   if (!consentimiento) {
     return { estado: 'falta_consentimiento', usuarioId: sesion.user.id, clienteId: cliente.id, nombre }

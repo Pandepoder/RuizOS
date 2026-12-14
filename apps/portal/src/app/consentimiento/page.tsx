@@ -17,7 +17,8 @@ export default async function PaginaConsentimiento() {
   if (s.estado === 'sin_sesion' || s.estado === 'sin_cliente') redirect('/login')
   if (s.estado === 'ok') redirect('/mis-lotes')
   const { db, env } = infra()
-  const versionVigente = (await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)).version
+  const aviso = await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)
+  const versionVigente = aviso.version
 
   return (
     <main className="mx-auto grid min-h-[75dvh] max-w-lg place-items-center px-4 py-10">
@@ -37,6 +38,7 @@ export default async function PaginaConsentimiento() {
         <Tarjeta className="rounded-none p-7">
           <FormularioAccion accion={registrarConsentimientoAccion} textoBoton="Guardar y continuar" textoEnviando="Guardando…">
             <input type="hidden" name="avisoVersion" value={versionVigente} />
+            <input type="hidden" name="avisoHash" value={aviso.contenidoHash} />
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" name="aceptaAviso" value="si" required className="mt-1 size-4 accent-marca" />
               <span>

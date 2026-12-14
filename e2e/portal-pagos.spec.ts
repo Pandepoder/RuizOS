@@ -72,7 +72,7 @@ test('flujo completo: admin invita a Ana, Ana acepta consentimiento, paga cuota 
   // A-17: el catálogo público detecta la sesión activa en el mapa/tabla y permite apartar directo en el inspector
   await portalPage.goto(`${PORTAL}/desarrollos/1`)
   await expect(portalPage.getByRole('button', { name: /Apartar \(\$2,000\.00\)/ }).first()).toBeVisible()
-  await portalPage.locator('svg[role="img"] path[data-estado="disponible"]').first().click()
+  await portalPage.locator('svg[role="group"] path[data-estado="disponible"]').first().click()
   await expect(portalPage.getByRole('button', { name: /Apartar ahora \(\$2,000\.00\)/ })).toBeVisible()
 
   // Tickets de soporte persistentes para clientes autenticados

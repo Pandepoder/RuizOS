@@ -119,7 +119,7 @@ test('Fase 3 y 4: embudo comercial visitante→cliente completo y /mi-cuenta en 
 
   await vis.goto(`${PORTAL}/desarrollos/1`, { waitUntil: 'networkidle' })
   await expect(vis.getByRole('link', { name: 'Cotizar / Apartar →' }).first()).toBeVisible()
-  await vis.locator('svg[role="img"] path[data-estado="disponible"]').first().click()
+  await vis.locator('svg[role="group"] path[data-estado="disponible"]').first().click()
   const campoNombreApartado = vis.getByLabel('Nombre completo para apartado')
   await expect(async () => {
     if (!(await campoNombreApartado.isVisible())) {

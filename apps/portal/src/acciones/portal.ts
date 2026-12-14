@@ -48,6 +48,7 @@ export async function aceptarInvitacionAccion(form: FormData): Promise<EstadoInv
   const { db, cifrado, env } = infra()
   const avisoVersionVigente = (await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)).version
   const avisoVersion = String(form.get('avisoVersion') ?? '')
+  const avisoHash = String(form.get('avisoHash') ?? '').trim() || undefined
   const ctxSistema = { db, cifrado, actor: { tipo: 'sistema', proceso: 'migracion' } as const, ahora: new Date(), ip }
 
   const r = await ejecutar(() =>
@@ -61,6 +62,7 @@ export async function aceptarInvitacionAccion(form: FormData): Promise<EstadoInv
         aceptaAviso: form.get('aceptaAviso') === 'si',
         aceptaFinalidadesSecundarias: form.get('aceptaFinalidadesSecundarias') === 'si',
         avisoVersion,
+        ...(avisoHash ? { avisoHash } : {}),
         userAgent,
       },
       avisoVersionVigente,
@@ -81,6 +83,7 @@ export async function registrarConsentimientoAccion(form: FormData): Promise<Est
 
   const avisoVersionVigente = (await obtenerAvisoPrivacidadVigente(ctx.db, infra().env.AVISO_PRIVACIDAD_VERSION)).version
   const avisoVersion = String(form.get('avisoVersion') ?? '')
+  const avisoHash = String(form.get('avisoHash') ?? '').trim() || undefined
   const r = await ejecutar(() =>
     registrarConsentimientoActualizacion(
       ctx,
@@ -88,6 +91,7 @@ export async function registrarConsentimientoAccion(form: FormData): Promise<Est
         aceptaAviso: form.get('aceptaAviso') === 'si',
         aceptaFinalidadesSecundarias: form.get('aceptaFinalidadesSecundarias') === 'si',
         avisoVersion,
+        ...(avisoHash ? { avisoHash } : {}),
         userAgent,
       },
       avisoVersionVigente,
@@ -206,6 +210,9 @@ export async function enviarSoporteAccion(form: FormData): Promise<EstadoForm> {
     .trim()
   const mensajeCrudo = String(form.get('mensaje') ?? '')
   const mensaje = telefono && !/Tel[eé]fono\s*:/i.test(mensajeCrudo) ? `Teléfono: ${telefono}\n${mensajeCrudo}` : mensajeCrudo
+  const sitioWeb = String(form.get('sitioWeb') ?? '')
+  const iniciadoRaw = String(form.get('formularioIniciadoMs') ?? '').trim()
+  const formularioIniciadoMs = /^\d+$/.test(iniciadoRaw) ? Number(iniciadoRaw) : undefined
 
   const r = await ejecutar(() =>
     enviarMensajeSoporte({
@@ -221,6 +228,8 @@ export async function enviarSoporteAccion(form: FormData): Promise<EstadoForm> {
         mensaje,
         loteId: String(form.get('loteId') ?? '').trim() || null,
         aceptaAviso: form.get('aceptaAviso') === 'si',
+        sitioWeb,
+        ...(formularioIniciadoMs !== undefined ? { formularioIniciadoMs } : {}),
       },
       exigirAviso: true,
     }),

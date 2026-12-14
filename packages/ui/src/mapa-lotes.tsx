@@ -166,6 +166,7 @@ export function MapaLotes({
   const [plazoSim, setPlazoSim] = useState<12 | 24 | 36 | 48>(36)
   const [busqueda, setBusqueda] = useState('')
   const [hoverFigura, setHoverFigura] = useState<string | null>(null)
+  const [focoFigura, setFocoFigura] = useState<string | null>(null)
   const [seleccionada, setSeleccionada] = useState<string | null>(null)
   const [ampliado, setAmpliado] = useState(false)
 
@@ -203,6 +204,33 @@ export function MapaLotes({
   useEffect(() => () => cancelarAnimacion(), [cancelarAnimacion])
 
   const porFigura = useMemo(() => new Map(lotes.map((l) => [l.figura, l])), [lotes])
+
+  const figurasInteractivas = useMemo(() => {
+    const lista: string[] = []
+    for (const f of mapa.figuras) {
+      const lote = porFigura.get(f.id)
+      if (!lote) continue
+      const atenuada =
+        (filtroEstado !== 'todos' && filtroEstado !== lote.estado) ||
+        (filtroManzana !== 'todas' && lote.manzana !== filtroManzana)
+      if (!atenuada) lista.push(f.id)
+    }
+    return lista
+  }, [mapa.figuras, porFigura, filtroEstado, filtroManzana])
+
+  const focoActivoId =
+    (focoFigura && figurasInteractivas.includes(focoFigura) ? focoFigura : null) ??
+    (seleccionada && figurasInteractivas.includes(seleccionada) ? seleccionada : null) ??
+    figurasInteractivas[0] ??
+    null
+
+  const moverFocoA = useCallback((figuraId: string) => {
+    setFocoFigura(figuraId)
+    setHoverFigura(figuraId)
+    const idEscapado = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(figuraId) : figuraId.replace(/"/g, '\\"')
+    const nodo = svgRef.current?.querySelector<SVGPathElement>(`path[id="${idEscapado}"]`)
+    nodo?.focus()
+  }, [])
 
   const manzanas = useMemo(() => {
     const unicas = new Set<string>()
@@ -667,7 +695,8 @@ export function MapaLotes({
             ref={svgRef}
             viewBox={`${vista.x.toFixed(2)} ${vista.y.toFixed(2)} ${vista.w.toFixed(2)} ${vista.h.toFixed(2)}`}
             preserveAspectRatio="xMidYMid meet"
-            role="img"
+            role="group"
+            data-mapa-svg="true"
             aria-label={titulo}
             className="size-full select-none"
           >
@@ -726,21 +755,47 @@ export function MapaLotes({
                   strokeWidth={esSeleccionada ? 2.4 : esHover ? 1.8 : 1.05}
                   vectorEffect="non-scaling-stroke"
                   role="button"
-                  tabIndex={atenuada ? -1 : 0}
+                  tabIndex={!atenuada && focoActivoId === f.id ? 0 : -1}
                   aria-label={lote.etiqueta}
                   aria-pressed={esSeleccionada}
                   onMouseEnter={() => setHoverFigura(f.id)}
                   onMouseLeave={() => setHoverFigura((actual) => (actual === f.id ? null : actual))}
-                  onFocus={() => setHoverFigura(f.id)}
+                  onFocus={() => {
+                    setFocoFigura(f.id)
+                    setHoverFigura(f.id)
+                  }}
                   onBlur={() => setHoverFigura((actual) => (actual === f.id ? null : actual))}
                   onClick={() => {
                     if (ignorarClickRef.current) return
+                    setFocoFigura(f.id)
                     setSeleccionada((actual) => (actual === f.id ? null : f.id))
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
+                      setFocoFigura(f.id)
                       setSeleccionada((actual) => (actual === f.id ? null : f.id))
+                      return
+                    }
+                    if (figurasInteractivas.length <= 1) return
+                    const idxActual = figurasInteractivas.indexOf(f.id)
+                    if (idxActual < 0) return
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      moverFocoA(figurasInteractivas[(idxActual + 1) % figurasInteractivas.length]!)
+                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      moverFocoA(figurasInteractivas[(idxActual - 1 + figurasInteractivas.length) % figurasInteractivas.length]!)
+                    } else if (e.key === 'Home') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      moverFocoA(figurasInteractivas[0]!)
+                    } else if (e.key === 'End') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      moverFocoA(figurasInteractivas[figurasInteractivas.length - 1]!)
                     }
                   }}
                   className={cn(

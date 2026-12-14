@@ -14,7 +14,7 @@ import { type Contexto, idDelActor, normalizarIp } from '../contexto'
 import type { ServicioAlmacenamiento } from '../infra/almacenamiento'
 import { exigirDentroDeLimite } from '../infra/limites'
 import { enTransaccion, registrarBitacora } from '../transaccion'
-import { AVISO_PRIVACIDAD_ACTUAL } from './aviso'
+import { AVISO_PRIVACIDAD_ACTUAL, obtenerAvisoPrivacidadPorVersion, obtenerAvisoPrivacidadVigente } from './aviso'
 
 const {
   beneficiarios,
@@ -258,10 +258,12 @@ export async function atenderSolicitudArco(
 
     if (datos.estado === 'atendida' && (actual.tipo === 'oposicion' || actual.tipo === 'revocacion')) {
       const [cli] = await tx.select({ usuarioId: clientes.usuarioId }).from(clientes).where(eq(clientes.id, actual.clienteId))
+      const aviso = (await obtenerAvisoPrivacidadPorVersion(tx, avisoVersionVigente)) ?? (await obtenerAvisoPrivacidadVigente(tx, avisoVersionVigente))
       await tx.insert(consentimientos).values({
         clienteId: actual.clienteId,
         usuarioId: cli?.usuarioId ?? null,
         avisoVersion: avisoVersionVigente,
+        avisoHash: aviso.contenidoHash,
         aceptaFinalidadesSecundarias: false,
         origen: 'actualizacion_aviso',
         ip: normalizarIp(ctx.ip) ?? null,
@@ -304,10 +306,12 @@ export async function actualizarPreferenciaComercialPortal(
   const { clienteId, usuarioId } = ctx.actor
 
   await enTransaccion(ctx, async (tx) => {
+    const aviso = (await obtenerAvisoPrivacidadPorVersion(tx, avisoVersionVigente)) ?? (await obtenerAvisoPrivacidadVigente(tx, avisoVersionVigente))
     await tx.insert(consentimientos).values({
       clienteId,
       usuarioId,
       avisoVersion: avisoVersionVigente,
+      avisoHash: aviso.contenidoHash,
       aceptaFinalidadesSecundarias: datos.aceptaFinalidadesSecundarias,
       origen: 'actualizacion_aviso',
       ip: normalizarIp(ctx.ip) ?? null,

@@ -34,7 +34,7 @@ export function auth(): Auth {
 export async function actorCliente(): Promise<ResultadoActorCliente> {
   const { db, env } = infra()
   const aviso = await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)
-  return resolverActorCliente(auth(), db, await headers(), aviso.version)
+  return resolverActorCliente(auth(), db, await headers(), aviso.version, aviso.contenidoHash)
 }
 
 export interface SesionCliente {

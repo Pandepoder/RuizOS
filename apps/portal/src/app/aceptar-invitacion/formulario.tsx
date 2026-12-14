@@ -8,10 +8,12 @@ import { authCliente, useHidratado } from '@/lib/auth-cliente'
 export function FormularioInvitacion({
   token,
   avisoVersion,
+  avisoHash,
   telefonoMascara,
 }: {
   token: string
   avisoVersion: string
+  avisoHash: string
   telefonoMascara: string | null
 }) {
   const listo = useHidratado()
@@ -47,6 +49,7 @@ export function FormularioInvitacion({
       {error ? <Alerta>{error}</Alerta> : null}
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="avisoVersion" value={avisoVersion} />
+      <input type="hidden" name="avisoHash" value={avisoHash} />
       <Campo etiqueta="Contraseña (mínimo 12 caracteres)" htmlFor="inv_password">
         <div className="relative flex items-center">
           <Entrada

@@ -86,7 +86,9 @@ export function GaleriaInmueble({
   className?: string
 }) {
   const [estado, setEstado] = useState<{ actual: number; previo: number | null }>({ actual: 0, previo: null })
-  const [pausado, setPausado] = useState(false)
+  const [pausaManual, setPausaManual] = useState(false)
+  const [pausaInteraccion, setPausaInteraccion] = useState(false)
+  const pausadoEfectivo = pausaManual || pausaInteraccion
 
   const total = imagenes.length
   const actualIdx = total > 0 ? estado.actual % total : 0
@@ -94,7 +96,7 @@ export function GaleriaInmueble({
   const actual = imagenes[actualIdx]
 
   useEffect(() => {
-    if (total <= 1 || pausado || autoPlayMs <= 0) return
+    if (total <= 1 || pausadoEfectivo || autoPlayMs <= 0) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let intervalId: number | undefined
     const delayId = window.setTimeout(() => {
@@ -110,7 +112,7 @@ export function GaleriaInmueble({
       window.clearTimeout(delayId)
       if (intervalId !== undefined) window.clearInterval(intervalId)
     }
-  }, [total, pausado, autoPlayMs, desfaseMs])
+  }, [total, pausadoEfectivo, autoPlayMs, desfaseMs])
 
   if (!actual) return null
 
@@ -122,10 +124,14 @@ export function GaleriaInmueble({
   return (
     <div
       className={cn('group relative grid gap-2.5', className)}
-      onMouseEnter={() => setPausado(true)}
-      onMouseLeave={() => setPausado(false)}
-      onFocus={() => setPausado(true)}
-      onBlur={() => setPausado(false)}
+      onMouseEnter={() => setPausaInteraccion(true)}
+      onMouseLeave={() => setPausaInteraccion(false)}
+      onFocus={() => setPausaInteraccion(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setPausaInteraccion(false)
+        }
+      }}
     >
       <div className={cn('relative overflow-hidden rounded-none border border-borde bg-oscuro', aspecto)}>
         {imagenes.map((img, i) => {
@@ -187,12 +193,12 @@ export function GaleriaInmueble({
             {autoPlayMs > 0 ? (
               <button
                 type="button"
-                aria-pressed={pausado}
-                aria-label={pausado ? 'Reanudar presentación' : 'Pausar presentación'}
-                onClick={() => setPausado((p) => !p)}
+                aria-pressed={pausaManual}
+                aria-label={pausaManual ? 'Reanudar presentación' : 'Pausar presentación'}
+                onClick={() => setPausaManual((p) => !p)}
                 className="boton-animado absolute top-3 left-3 z-30 inline-flex h-7 cursor-pointer items-center justify-center rounded-xs border border-sobre-marca/20 bg-oscuro/75 px-2 text-[11px] font-medium text-sobre-marca hover:border-acento hover:bg-acento hover:text-oscuro"
               >
-                {pausado ? 'Reanudar' : 'Pausar'}
+                {pausaManual ? 'Reanudar' : 'Pausar'}
               </button>
             ) : null}
 

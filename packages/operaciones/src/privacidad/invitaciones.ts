@@ -19,7 +19,7 @@ import type { ServicioCorreo } from '../infra/correo'
 import { exigirDentroDeLimite } from '../infra/limites'
 import { enTransaccion, registrarBitacora } from '../transaccion'
 import { controlarAccesoSensibleStaff } from './antifiltracion'
-import { AVISO_PRIVACIDAD_ACTUAL } from './aviso'
+import { AVISO_PRIVACIDAD_ACTUAL, obtenerAvisoPrivacidadPorVersion, obtenerAvisoPrivacidadVigente } from './aviso'
 
 const { clientes, consentimientos, invitacionesPortal, lotes, usuarios, ventas } = esquema
 
@@ -136,8 +136,17 @@ const EntradaAceptarInvitacion = z.strictObject({
   aceptaAviso: z.literal(true, { error: 'Debes aceptar el Aviso de Privacidad para continuar.' }),
   aceptaFinalidadesSecundarias: z.boolean(),
   avisoVersion: z.string().trim().min(1).max(60),
+  avisoHash: z.string().trim().regex(/^[a-f0-9]{64}$/i, 'Huella del Aviso de Privacidad inválida.').optional(),
   userAgent: z.string().max(400).optional(),
 })
+
+async function resolverHashAvisoAceptado(db: Db, version: string, hashEnviado?: string): Promise<string> {
+  const aviso = (await obtenerAvisoPrivacidadPorVersion(db, version)) ?? (await obtenerAvisoPrivacidadVigente(db, version))
+  if (hashEnviado && hashEnviado.toLowerCase() !== aviso.contenidoHash) {
+    throw new ErrorDeNegocio('aviso_desactualizado', 'El contenido del Aviso de Privacidad cambió. Recarga la página para revisarlo.')
+  }
+  return aviso.contenidoHash
+}
 
 /**
  * Acepta una invitación de un solo uso (C-04, C-04b, N-06):
@@ -154,6 +163,7 @@ export async function aceptarInvitacionPortal(
   if (datos.avisoVersion !== avisoVersionVigente) {
     throw new ErrorDeNegocio('aviso_desactualizado', 'La versión del Aviso de Privacidad cambió. Recarga la página para revisarlo.')
   }
+  const avisoHash = await resolverHashAvisoAceptado(ctx.db, datos.avisoVersion, datos.avisoHash)
 
   await exigirDentroDeLimite({ db: ctx.db, clave: `inv:ip:${ctx.ip ?? 'sin-ip'}`, ventanaSegundos: 60, maximo: 10, ahora: ctx.ahora })
 
@@ -209,6 +219,7 @@ export async function aceptarInvitacionPortal(
       clienteId: cliente.id,
       usuarioId,
       avisoVersion: datos.avisoVersion,
+      avisoHash,
       aceptaFinalidadesSecundarias: datos.aceptaFinalidadesSecundarias,
       origen: 'invitacion',
       ip: normalizarIp(ctx.ip) ?? null,
@@ -240,6 +251,7 @@ export async function registrarConsentimientoActualizacion(
       aceptaAviso: z.literal(true, { error: 'Debes aceptar el Aviso de Privacidad.' }),
       aceptaFinalidadesSecundarias: z.boolean(),
       avisoVersion: z.string().trim().min(1).max(60),
+      avisoHash: z.string().trim().regex(/^[a-f0-9]{64}$/i, 'Huella del Aviso de Privacidad inválida.').optional(),
       userAgent: z.string().max(400).optional(),
     })
     .parse(entrada)
@@ -247,6 +259,7 @@ export async function registrarConsentimientoActualizacion(
   if (datos.avisoVersion !== avisoVersionVigente) {
     throw new ErrorDeNegocio('aviso_desactualizado', 'La versión del Aviso de Privacidad cambió. Recarga la página.')
   }
+  const avisoHash = await resolverHashAvisoAceptado(ctx.db, datos.avisoVersion, datos.avisoHash)
   const actorCliente = ctx.actor
 
   await enTransaccion(ctx, async (tx) => {
@@ -254,6 +267,7 @@ export async function registrarConsentimientoActualizacion(
       clienteId: actorCliente.clienteId,
       usuarioId: actorCliente.usuarioId,
       avisoVersion: datos.avisoVersion,
+      avisoHash,
       aceptaFinalidadesSecundarias: datos.aceptaFinalidadesSecundarias,
       origen: 'actualizacion_aviso',
       ip: normalizarIp(ctx.ip) ?? null,

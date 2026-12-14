@@ -3,6 +3,7 @@ import { Alerta, IconoFlecha } from '@ruiz/ui'
 import Link from 'next/link'
 import { type FormEvent, useState, useTransition } from 'react'
 import { enviarSoporteAccion } from '@/acciones/portal'
+import { CamposAntispam } from '@/componentes/campos-antispam'
 import type { EstadoForm } from '@/componentes/formulario-accion'
 
 export function FormularioContactoTya({
@@ -46,6 +47,9 @@ export function FormularioContactoTya({
     salida.set('asunto', asunto)
     salida.set('mensaje', cuerpo)
     salida.set('aceptaAviso', entrada.get('aceptaAviso') === 'si' ? 'si' : 'no')
+    salida.set('sitioWeb', String(entrada.get('sitioWeb') ?? ''))
+    const iniciadoRaw = String(entrada.get('formularioIniciadoMs') ?? '').trim()
+    if (iniciadoRaw) salida.set('formularioIniciadoMs', iniciadoRaw)
 
     iniciar(async () => {
       const r = await enviarSoporteAccion(salida)
@@ -75,6 +79,7 @@ export function FormularioContactoTya({
       ) : null}
 
       <form method="post" onSubmit={enviar} className="grid gap-4">
+        <CamposAntispam prefijo={`contacto_${sufijo}`} />
         {estado?.mensaje ? (
           <Alerta tono={estado.ok ? 'exito' : 'error'}>{estado.mensaje}</Alerta>
         ) : null}

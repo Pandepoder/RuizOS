@@ -67,7 +67,7 @@ Las definiciones viven en `packages/db/src/esquema/*.ts` y evolucionan mediante 
 | `finanzas.ts` | `cuentas_bancarias`, `cargos_extra`, `cobros`, `eventos_pasarela`, `pagos`, `aplicaciones_pago`, `ajustes` | Contabilidad en centavos, ligas/facturas Quentli, deduplicación de webhooks, recibos y condonaciones. |
 | `posventa.ts` | `devoluciones`, `devolucion_parcialidades`, `traspasos` | Reembolsos programados por cancelación y cesiones de derechos entre titulares. |
 | `documentos.ts` | `documentos`, `plantillas_contrato`, `contratos` | Bóveda privada con SHA-256, plantillas versionadas e historial de contratos emitidos/firmados. |
-| `privacidad.ts` | `invitaciones_portal`, `consentimientos`, `solicitudes_arco` | Activación por token con hash SHA-256, historial de aceptación de avisos LFPDPPP y solicitudes ARCO. |
+| `privacidad.ts` | `invitaciones_portal`, `consentimientos`, `solicitudes_arco` | Activación por token con hash SHA-256, historial inmutable de aceptación de avisos LFPDPPP con huella SHA-256 del contenido (`consentimientos.aviso_hash`, migración `0016_consentimiento_aviso_hash.sql`) y solicitudes ARCO. |
 | `soporte.ts` | `tickets_soporte`, `mensajes_soporte`, `prospectos`, `cotizaciones` | Mesa de ayuda del portal, pipeline CRM comercial y cotizaciones congeladas con trazabilidad a ventas. |
 | `migracion.ts` | `migracion_ids`, `migracion_incidencias` | Mapa de idempotencia del sistema anterior y registro de cuarentena durante migración. |
 | `configuracion.ts` | `medios_publicos`, `configuracion_sistema`, `noticias_portal`, `bloques_portal`, `avisos_privacidad` | Personalización gobernable y auditada del portal/empresa, biblioteca pública de imágenes (EXIF eliminado, aislada de `documentos`), CMS tipado y versiones inmutables de avisos LFPDPPP (migración `0015_personalizacion_y_gobierno.sql`). |
@@ -273,7 +273,7 @@ pnpm docs:recifrar      # Atajo de `privacidad:recifrar --solo-docs` para cifrar
 - **`@ruiz/quentli` (`packages/quentli/test/`):** `quentli.test.ts` (+ simulador CLI `packages/quentli/src/mock.ts`).
 - **`@ruiz/ui` (`packages/ui/test/`):** `ui.test.tsx`.
 - **`@ruiz/migracion` (`packages/migracion/test/`):** `migracion.test.ts`.
-- **`@ruiz/operaciones` (`packages/operaciones/test/`):** 42 archivos (incluyendo `personalizacion-y-gobierno`, `reflejo-pagos-y-conciliacion`, `orden-cobro-convenio`, `cargos-extra-fecha`, `cancelar-pago-convenio`, `caja-ventanilla`, `seguridad-cuenta-portal`, `crons-sin-encimarse`, `crons-paginados`, `errores-con-folio`, `cotizacion-congela-precio`, `respaldos-seguros-p8`, `minimo-privilegio-e-infra-p8b1`, `alertas-salud-y-s3-p8b2`, `reportes-escala-y-traspaso-p6a` y `admin-ux-seguridad-y-simulador-p6b`).
+- **`@ruiz/operaciones` (`packages/operaciones/test/`):** 43 archivos (incluyendo `personalizacion-y-gobierno`, `reflejo-pagos-y-conciliacion`, `orden-cobro-convenio`, `cargos-extra-fecha`, `cancelar-pago-convenio`, `caja-ventanilla`, `seguridad-cuenta-portal`, `crons-sin-encimarse`, `crons-paginados`, `errores-con-folio`, `cotizacion-congela-precio`, `respaldos-seguros-p8`, `minimo-privilegio-e-infra-p8b1`, `alertas-salud-y-s3-p8b2`, `reportes-escala-y-traspaso-p6a`, `admin-ux-seguridad-y-simulador-p6b` y `portal-aviso-antispam-y-a11y-p6c`).
 - **E2E (`e2e/`):** `acceso-staff`, `catalogo`, `ventas`, `cobranza-posventa`, `portal-pagos`, `fases-cierre`, `personalizacion-y-gobierno` (18 pruebas).
 
 ### 8.3 Respaldo, verificación e integridad (`scripts/respaldo-sistema.mjs` & `auditarIntegridadSistema`)

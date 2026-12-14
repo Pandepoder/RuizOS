@@ -3,9 +3,10 @@
 import { formatearMxn } from '@ruiz/dominio'
 import { Alerta, Boton, type LoteEnMapa, MapaLotes, type MapaParaDibujar } from '@ruiz/ui'
 import Link from 'next/link'
-import { type FormEvent, useState, useTransition } from 'react'
+import { type FormEvent, useEffect, useState, useTransition } from 'react'
 import { apartarLoteOnlineAccion, enviarSoporteAccion } from '@/acciones/portal'
 import { BotonPagoOnline } from '@/componentes/boton-pago-online'
+import { CamposAntispam } from '@/componentes/campos-antispam'
 import type { EstadoForm } from '@/componentes/formulario-accion'
 
 function SolicitudApartadoVisitante({
@@ -13,11 +14,13 @@ function SolicitudApartadoVisitante({
   titulo,
   clave,
   montoApartadoCentavos,
+  iniciadoMs,
 }: {
   loteId: number
   titulo: string
   clave: string
   montoApartadoCentavos: number
+  iniciadoMs?: number
 }) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<EstadoForm | null>(null)
@@ -36,6 +39,9 @@ function SolicitudApartadoVisitante({
     salida.set('email', String(entrada.get('email') ?? '').trim())
     salida.set('asunto', `Solicitud de apartado · ${titulo} · Lote ${clave}`)
     salida.set('aceptaAviso', entrada.get('aceptaAviso') === 'si' ? 'si' : 'no')
+    salida.set('sitioWeb', String(entrada.get('sitioWeb') ?? ''))
+    const iniciadoRaw = String(entrada.get('formularioIniciadoMs') ?? '').trim()
+    if (iniciadoRaw) salida.set('formularioIniciadoMs', iniciadoRaw)
     salida.set(
       'mensaje',
       [
@@ -75,6 +81,7 @@ function SolicitudApartadoVisitante({
 
       {abierto ? (
         <form onSubmit={enviarSolicitud} className="grid gap-2 border border-borde bg-superficie p-3 text-xs">
+          <CamposAntispam prefijo={`mapa_lote_${loteId}`} iniciadoMs={iniciadoMs} />
           {estado?.mensaje ? <Alerta tono={estado.ok ? 'exito' : 'error'}>{estado.mensaje}</Alerta> : null}
           <input
             name="nombre"
@@ -83,7 +90,7 @@ function SolicitudApartadoVisitante({
             required
             placeholder="Tu nombre completo*"
             aria-label="Nombre completo para apartado"
-            className="h-9 w-full rounded-control border border-borde bg-superficie px-2.5 text-xs text-texto"
+            className="h-9 w-full rounded-control border border-borde-control bg-superficie px-2.5 text-xs text-texto"
           />
           <input
             name="telefono"
@@ -91,7 +98,7 @@ function SolicitudApartadoVisitante({
             maxLength={30}
             placeholder="Teléfono o WhatsApp"
             aria-label="Teléfono de contacto"
-            className="h-9 w-full rounded-control border border-borde bg-superficie px-2.5 text-xs text-texto"
+            className="h-9 w-full rounded-control border border-borde-control bg-superficie px-2.5 text-xs text-texto"
           />
           <input
             name="email"
@@ -100,14 +107,14 @@ function SolicitudApartadoVisitante({
             required
             placeholder="Correo electrónico*"
             aria-label="Correo electrónico para apartado"
-            className="h-9 w-full rounded-control border border-borde bg-superficie px-2.5 text-xs text-texto"
+            className="h-9 w-full rounded-control border border-borde-control bg-superficie px-2.5 text-xs text-texto"
           />
           <input
             name="notas"
             maxLength={200}
             placeholder="Horario sugerido o dudas (opcional)"
             aria-label="Notas opcionales"
-            className="h-9 w-full rounded-control border border-borde bg-superficie px-2.5 text-xs text-texto"
+            className="h-9 w-full rounded-control border border-borde-control bg-superficie px-2.5 text-xs text-texto"
           />
           <label className="flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-tenue">
             <input type="checkbox" name="aceptaAviso" value="si" required className="mt-0.5 size-4 shrink-0 accent-marca" />
@@ -144,6 +151,12 @@ export function MapaDesarrolloPortal({
   montoApartadoCentavos: number
   puedeApartarOnline: boolean
 }) {
+  const [iniciadoMs, setIniciadoMs] = useState<number | undefined>(undefined)
+
+  useEffect(() => {
+    setIniciadoMs(Date.now())
+  }, [])
+
   return (
     <MapaLotes
       mapa={mapa}
@@ -171,6 +184,7 @@ export function MapaDesarrolloPortal({
             titulo={titulo}
             clave={lote.clave ?? lote.etiqueta}
             montoApartadoCentavos={montoApartadoCentavos}
+            iniciadoMs={iniciadoMs}
           />
         )
       }}

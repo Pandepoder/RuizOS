@@ -16,6 +16,7 @@ import {
 import { IconoFlecha, IconoSoporte, IconoUbicacion, Insignia, Seleccion, SelloSeguridad, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { crearTicketPortalAccion, enviarSoporteAccion, responderTicketPortalAccion } from '@/acciones/portal'
+import { CamposAntispam } from '@/componentes/campos-antispam'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { actorCliente, contextoDe } from '@/servidor/auth'
 
@@ -147,7 +148,7 @@ export default async function PaginaSoporte({
                     maxLength={160}
                     defaultValue={asuntoInicial}
                     required
-                    className="h-10 w-full rounded-control border border-borde bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                    className="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -162,7 +163,7 @@ export default async function PaginaSoporte({
                     maxLength={2000}
                     defaultValue={planInicial}
                     required
-                    className="w-full rounded-control border border-borde bg-superficie px-3 py-2 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                    className="w-full rounded-control border border-borde-control bg-superficie px-3 py-2 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                   />
                 </div>
               </FormularioAccion>
@@ -172,6 +173,7 @@ export default async function PaginaSoporte({
               <h2 className="mb-1 text-lg font-semibold">Envíanos un mensaje</h2>
               <p className="mb-5 text-xs text-tenue">Tu mensaje queda registrado para seguimiento directo de nuestro equipo.</p>
               <FormularioAccion accion={enviarSoporteAccion} textoBoton="Enviar mensaje" textoEnviando="Enviando…" limpiarAlTerminar>
+                <CamposAntispam prefijo="soporte" />
                 {loteIdInicial ? (
                   <>
                     <input type="hidden" name="loteId" value={loteIdInicial} />
@@ -190,7 +192,7 @@ export default async function PaginaSoporte({
                     minLength={2}
                     maxLength={120}
                     required
-                    className="h-10 w-full rounded-control border border-borde bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                    className="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                   />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -204,7 +206,7 @@ export default async function PaginaSoporte({
                       type="email"
                       maxLength={254}
                       required
-                      className="h-10 w-full rounded-control border border-borde bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                      className="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                     />
                   </div>
                   <div className="grid gap-1.5">
@@ -217,7 +219,7 @@ export default async function PaginaSoporte({
                       type="tel"
                       maxLength={30}
                       placeholder="33 0000 0000"
-                      className="h-10 w-full rounded-control border border-borde bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                      className="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                     />
                   </div>
                 </div>
@@ -232,7 +234,7 @@ export default async function PaginaSoporte({
                     maxLength={160}
                     defaultValue={asuntoInicial}
                     required
-                    className="h-10 w-full rounded-control border border-borde bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                    className="h-10 w-full rounded-control border border-borde-control bg-superficie px-3 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -247,7 +249,7 @@ export default async function PaginaSoporte({
                     maxLength={2000}
                     defaultValue={planInicial}
                     required
-                    className="w-full rounded-control border border-borde bg-superficie px-3 py-2 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+                    className="w-full rounded-control border border-borde-control bg-superficie px-3 py-2 text-sm text-texto transition-colors focus:border-marca focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
                   />
                 </div>
                 <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-snug text-tenue">

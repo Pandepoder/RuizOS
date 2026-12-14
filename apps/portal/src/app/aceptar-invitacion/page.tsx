@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 export default async function PaginaAceptarInvitacion({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams
   const { db, env } = infra()
-  const avisoVersion = (await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)).version
+  const aviso = await obtenerAvisoPrivacidadVigente(db, env.AVISO_PRIVACIDAD_VERSION)
+  const avisoVersion = aviso.version
+  const avisoHash = aviso.contenidoHash
   const estado = token ? await validarTokenInvitacion(db, token, new Date()) : { valida: false as const }
 
   return (
@@ -33,7 +35,12 @@ export default async function PaginaAceptarInvitacion({ searchParams }: { search
 
         <Tarjeta className="rounded-none p-7">
           {estado.valida ? (
-            <FormularioInvitacion token={token!} avisoVersion={avisoVersion} telefonoMascara={estado.telefonoMascara} />
+            <FormularioInvitacion
+              token={token!}
+              avisoVersion={avisoVersion}
+              avisoHash={avisoHash}
+              telefonoMascara={estado.telefonoMascara}
+            />
           ) : (
             <div className="grid gap-4">
               <Alerta>La invitación no es válida, ya fue utilizada o expiró. Solicita un nuevo enlace a tu asesor o en administración.</Alerta>

@@ -55,6 +55,8 @@ const TEXTO_LIMPIO = (min: number, max: number) =>
     .max(max)
     .regex(/^[^<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/, 'El texto contiene caracteres no permitidos.')
 
+export const TIEMPO_MINIMO_FORMULARIO_MS = 1_500
+
 const EntradaSoporte = z.strictObject({
   nombre: z
     .string()
@@ -72,10 +74,15 @@ const EntradaSoporte = z.strictObject({
   mensaje: TEXTO_LIMPIO(10, 2000),
   loteId: opcional(id),
   aceptaAviso: z.boolean().optional(),
+  /** Campo trampa (honeypot): los usuarios reales lo dejan vacío; los bots suelen llenarlo (M-44). */
+  sitioWeb: z.string().max(200).optional(),
+  /** Marca de tiempo (ms) al abrir el formulario para exigir tiempo humano mínimo (M-44). */
+  formularioIniciadoMs: z.coerce.number().int().finite().optional(),
 })
 
 /**
- * Envío desde el formulario público (sin sesión): aplica rate limit por IP,
+ * Envío desde el formulario público (sin sesión): aplica defensa anti-spam (honeypot,
+ * tiempo mínimo de llenado y límites por IP + correo electrónico en `limites_peticiones`),
  * valida el consentimiento cuando el formulario lo incluye, verifica que un
  * `loteId` opcional pertenezca a un desarrollo activo y disponible (invariante A-07)
  * y persiste un ticket de visitante notificando por correo al equipo.
@@ -88,6 +95,7 @@ export async function enviarMensajeSoporte(p: {
   ahora: Date
   entrada: unknown
   exigirAviso?: boolean
+  tiempoMinimoMs?: number
 }): Promise<{ ticketId: number }> {
   await exigirDentroDeLimite({
     db: p.db,
@@ -96,14 +104,39 @@ export async function enviarMensajeSoporte(p: {
     maximo: 5,
     ahora: p.ahora,
   })
+  await exigirDentroDeLimite({
+    db: p.db,
+    clave: `soporte:ip-hora:${p.ip}`,
+    ventanaSegundos: 3600,
+    maximo: 15,
+    ahora: p.ahora,
+  })
 
   const r = EntradaSoporte.safeParse(p.entrada)
   if (!r.success) {
     throw new ErrorDeNegocio('soporte_invalido', 'Revisa los datos capturados (sin símbolos < o >).')
   }
+  if ((r.data.sitioWeb ?? '').trim().length > 0) {
+    throw new ErrorDeNegocio('spam_detectado', 'No se pudo procesar tu solicitud. Intenta nuevamente.')
+  }
+  const tiempoMinimo = p.tiempoMinimoMs ?? TIEMPO_MINIMO_FORMULARIO_MS
+  if (r.data.formularioIniciadoMs !== undefined && tiempoMinimo > 0) {
+    const transcurridoMs = p.ahora.getTime() - r.data.formularioIniciadoMs
+    if (transcurridoMs < tiempoMinimo || r.data.formularioIniciadoMs > p.ahora.getTime() + 5_000) {
+      throw new ErrorDeNegocio('spam_detectado', 'Por favor tómate un momento para revisar tus datos antes de enviar.')
+    }
+  }
   if ((p.exigirAviso && r.data.aceptaAviso !== true) || r.data.aceptaAviso === false) {
     throw new ErrorDeNegocio('aviso_requerido', 'Debes aceptar el Aviso de Privacidad Integral para enviar tu solicitud.')
   }
+
+  await exigirDentroDeLimite({
+    db: p.db,
+    clave: `soporte:email:${r.data.email.toLowerCase()}`,
+    ventanaSegundos: 600,
+    maximo: 3,
+    ahora: p.ahora,
+  })
 
   const creado = await p.db.transaction(async (tx) => {
     await tx.execute(sql`
