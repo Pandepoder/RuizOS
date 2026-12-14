@@ -60,8 +60,8 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
 
   return (
     <div className="grid gap-10">
-      {/* Barra superior estilo /web/public/desarrollos de TyA */}
-      <div className="border border-borde bg-superficie p-5 sombra-tarjeta">
+      {/* Barra de filtros armonizada al sistema visual webRi */}
+      <div className="rounded-2xl border border-borde bg-superficie p-5 sombra-tarjeta">
         <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
           <div className="grid gap-1.5">
             <label htmlFor="cat_ubicacion" className="text-xs font-bold tracking-wider text-tenue uppercase">
@@ -71,7 +71,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
               id="cat_ubicacion"
               value={ubicacion}
               onChange={(e) => setUbicacion(e.target.value)}
-              className="h-10 rounded-sm border border-borde-fuerte bg-superficie px-3 text-sm font-medium text-tenue focus:border-oscuro focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+              className="h-11 rounded-xl border border-borde-control bg-superficie px-3 text-sm font-medium text-texto focus:border-acento focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
             >
               <option value="">Todas las ubicaciones</option>
               {ubicaciones.map((u) => (
@@ -90,7 +90,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
               id="cat_tipo"
               value={tipo}
               onChange={(e) => setTipo(e.target.value)}
-              className="h-10 rounded-sm border border-borde-fuerte bg-superficie px-3 text-sm font-medium text-tenue focus:border-oscuro focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+              className="h-11 rounded-xl border border-borde-control bg-superficie px-3 text-sm font-medium text-texto focus:border-acento focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
             >
               <option value="">Todos los tipos</option>
               {tipos.map((t) => (
@@ -109,7 +109,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
               id="cat_orden"
               value={orden}
               onChange={(e) => setOrden(e.target.value as Orden)}
-              className="h-10 rounded-sm border border-borde-fuerte bg-superficie px-3 text-sm font-medium text-tenue focus:border-oscuro focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
+              className="h-11 rounded-xl border border-borde-control bg-superficie px-3 text-sm font-medium text-texto focus:border-acento focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-marca-fuerte"
             >
               <option value="recomendado">Orden recomendado</option>
               <option value="disponibles">Mayor disponibilidad</option>
@@ -124,10 +124,10 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
               onClick={() => setSoloDisponibles((v) => !v)}
               aria-pressed={soloDisponibles}
               className={cn(
-                'boton-animado h-10 cursor-pointer border px-4 text-xs font-semibold tracking-wider uppercase',
+                'boton-animado h-11 cursor-pointer rounded-xl border px-4 text-xs font-semibold tracking-wider uppercase',
                 soloDisponibles
                   ? 'border-oscuro bg-oscuro text-acento'
-                  : 'border-borde-fuerte bg-superficie text-texto hover:border-oscuro',
+                  : 'border-borde-control bg-superficie text-texto hover:border-oscuro',
               )}
             >
               {soloDisponibles ? '✓ Solo disponibles' : 'Solo disponibles'}
@@ -141,7 +141,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
                   setSoloDisponibles(false)
                   setOrden('recomendado')
                 }}
-                className="btn-tya h-10 cursor-pointer px-5 text-xs tracking-wider uppercase"
+                className="btn-ri-dorado h-11 cursor-pointer px-5 text-xs tracking-wider uppercase"
               >
                 Ver todos
               </button>
@@ -150,9 +150,9 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
         </div>
       </div>
 
-      {/* Fichas horizontales detalladas sobre blanco */}
+      {/* Fichas horizontales detalladas */}
       {filtrados.length === 0 ? (
-        <div className="border border-borde bg-superficie p-12 text-center text-sm text-tenue">
+        <div className="rounded-2xl border border-borde bg-superficie p-12 text-center text-sm text-tenue">
           Ningún desarrollo coincide con los filtros actuales.
         </div>
       ) : (
@@ -162,7 +162,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
             return (
               <article
                 key={d.id}
-                className="grid overflow-hidden border border-borde bg-superficie sombra-tarjeta lg:grid-cols-[1.05fr_0.95fr]"
+                className="grid overflow-hidden rounded-2xl border border-borde bg-superficie sombra-tarjeta lg:grid-cols-[1.05fr_0.95fr]"
               >
                 <div className="border-b border-borde bg-oscuro lg:border-r lg:border-b-0">
                   <GaleriaInmueble
@@ -177,7 +177,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
                 <div className="flex flex-col justify-between gap-5 p-6 sm:p-8">
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="bg-oscuro px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-acento uppercase">
+                      <span className="rounded-full bg-oscuro px-3 py-1 text-xs font-bold tracking-wider text-acento uppercase">
                         {d.lotesDisponibles > 0 ? 'Disponible' : 'Agotado'}
                       </span>
                       <span className="text-[11px] font-semibold tracking-widest text-tenue uppercase">
@@ -225,7 +225,7 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
                     </dl>
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Link href={`/desarrollos/${d.id}`} className="btn-tya px-6 py-2.5 text-xs tracking-wider uppercase">
+                      <Link href={`/desarrollos/${d.id}`} className="btn-ri-dorado px-6 py-2.5 text-xs tracking-wider uppercase">
                         <span>Ver mapa y lotes</span>
                         <IconoFlecha className="size-3.5" />
                       </Link>

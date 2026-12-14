@@ -8,6 +8,7 @@ import {
   Boton,
   BotonCopiar,
   Campo,
+  ContadorAnimado,
   CuentaRegresiva,
   EncabezadoSeccion,
   Entrada,
@@ -26,6 +27,7 @@ import {
   Seleccion,
   SelloSeguridad,
   Tarjeta,
+  VisorImagenLightbox,
   type LoteEnMapa,
   type MapaParaDibujar,
 } from '../src'
@@ -95,6 +97,13 @@ describe('@ruiz/ui · CSP estricto (sin atributo style= inline)', () => {
         <BotonCopiar texto="012345678901234567" etiqueta="Copiar" />
         <MedidorPassword password="MiClaveSegura#2026" />
         <CuentaRegresiva fechaLimiteIso="2027-01-01T00:00:00.000Z" />
+        <ContadorAnimado valor={2500} sufijo="+" />
+        <VisorImagenLightbox
+          imagenes={imagenes}
+          indice={0}
+          alCambiarIndice={() => undefined}
+          alCerrar={() => undefined}
+        />
         <Tarjeta interactiva className="animar-entrada escalon-1">
           Contenido de tarjeta
         </Tarjeta>
@@ -240,6 +249,13 @@ describe('@ruiz/ui · Accesibilidad WCAG 2.1 AA (Oleada 3)', () => {
         <Alerta tono="error">Error de validación</Alerta>
         <BotonCopiar texto="123456789012345678" etiqueta="Copiar CLABE" />
         <CuentaRegresiva fechaLimiteIso="2027-01-01T00:00:00.000Z" />
+        <ContadorAnimado valor={2500} sufijo="+" />
+        <VisorImagenLightbox
+          imagenes={imagenes}
+          indice={0}
+          alCambiarIndice={() => undefined}
+          alCerrar={() => undefined}
+        />
         <MedidorPassword id="medidor_prueba" password="Clave" />
         <BarraProgreso porcentaje={40} etiqueta="Avance de obra" detalle="40% completado" />
         <LineaTiempoPasos

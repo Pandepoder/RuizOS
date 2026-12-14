@@ -165,16 +165,21 @@ export const CONFIG_IDENTIDAD_DEFAULT: ConfigIdentidad = {
 }
 
 export const CONFIG_CONTACTO_DEFAULT: ConfigContacto = {
-  domicilio: 'Calle Paseo Loma Norte #7806, Col. Loma Dorada, C.P. 45418, Tonalá, Jalisco',
+  domicilio: 'Loma Seca Nte. 8109, Loma Dorada Delegación A, 45402 Tonalá, Jal.',
   ciudadEstado: 'Tonalá, Jalisco',
-  telefonoPrincipal: '33 3502 1654',
-  whatsapp: '33 3502 1654',
-  correoVentas: 'ventas@ruizinmobiliaria.com',
-  correoSoporte: 'ventas@ruizinmobiliaria.com',
+  telefonoPrincipal: '(33) 2954 3360',
+  whatsapp: '33 2954 3360',
+  correoVentas: 'support.ri@ruizinmobiliaria.com',
+  correoSoporte: 'support.ri@ruizinmobiliaria.com',
   correoArco: 'privacidad@ruizinmobiliaria.com',
-  horarioAtencion: 'Lunes a Viernes 9:00 a 19:00 · Sábado 9:00 a 14:00',
-  mapsUrl: null,
-  redesSociales: [],
+  horarioAtencion: 'Lunes a viernes, de 9:00 a.m. a 6:30 p.m.',
+  mapsUrl:
+    'https://www.google.com/maps/search/?api=1&query=Loma+Seca+Nte.+8109%2C+Loma+Dorada+Delegaci%C3%B3n+A%2C+45402+Tonal%C3%A1%2C+Jal.',
+  redesSociales: [
+    { nombre: 'Facebook', url: 'https://www.facebook.com/RIruizinmobiliaria' },
+    { nombre: 'Instagram', url: 'https://www.instagram.com/ruiz.inmobiliariamx/' },
+    { nombre: 'YouTube', url: 'https://www.youtube.com/@RuizInmobiliariaMX' },
+  ],
 }
 
 export const CONFIG_PORTADA_DEFAULT: ConfigPortada = {
@@ -191,24 +196,18 @@ export const CONFIG_PORTADA_DEFAULT: ConfigPortada = {
 }
 
 export const CONFIG_NOSOTROS_DEFAULT: ConfigNosotros = {
-  titulo: 'Desarrollamos comunidades con respaldo legal y trato cercano',
+  titulo: 'Conoce RI · Sobre Nosotros',
   intro:
-    'En Ruiz Inmobiliaria acompañamos a las familias desde la elección del lote hasta la escrituración, con procesos claros, estados de cuenta transparentes y atención cercana.',
-  mision:
-    'Ofrecer oportunidades patrimoniales accesibles con financiamiento directo, información transparente y seguridad jurídica en cada operación.',
+    'La historia de Ruiz Inmobiliaria une más de 50 años de tradición familiar de trabajo honesto con un equipo profesional enfocado en construir patrimonio real en Jalisco.',
+  mision: 'Ser el aliado en el cumplimiento del sueño vital de nuestros clientes.',
   vision:
-    'Consolidarnos como la desarrolladora de referencia por confianza, cumplimiento y experiencia digital en la región.',
-  valores: [
-    'Certeza jurídica en cada operación',
-    'Transparencia financiera al centavo',
-    'Acompañamiento personalizado',
-    'Compromiso con el patrimonio familiar',
-  ],
+    'Ser la primera opción en desarrollo inmobiliario de México, logrando que RI sea sinónimo de confianza en el servicio.',
+  valores: ['Lealtad', 'Calidez', 'Honestidad', 'Constancia', 'Humildad'],
   estadisticas: [
-    { etiqueta: 'Años de trayectoria', valor: '+15' },
-    { etiqueta: 'Financiamiento', valor: 'Directo' },
+    { etiqueta: 'Clientes que confían en nosotros', valor: '2500' },
+    { etiqueta: 'Proyectos activos', valor: '10' },
+    { etiqueta: 'Desarrollos con participación', valor: '15+' },
     { etiqueta: 'Atención en línea', valor: 'Portal 24/7' },
-    { etiqueta: 'Transparencia', valor: '100% digital' },
   ],
 }
 

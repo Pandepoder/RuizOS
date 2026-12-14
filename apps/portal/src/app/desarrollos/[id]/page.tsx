@@ -19,7 +19,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { apartarLoteOnlineAccion } from '@/acciones/portal'
 import { BotonPagoOnline } from '@/componentes/boton-pago-online'
-import { FormularioContactoTya } from '@/componentes/formulario-contacto-tya'
+import { FormularioContactoRi } from '@/componentes/formulario-contacto-ri'
 import { MapaDesarrolloPortal } from '@/componentes/mapa-desarrollo-portal'
 import { SimuladorFinanciamiento } from '@/componentes/simulador-financiamiento'
 import { editorialDeDesarrollo } from '@/lib/editorial-desarrollos'
@@ -492,34 +492,40 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
         </div>
       </section>
 
-      {/* 9. Solicita más información estilo Plenares + Acceso al Portal (#FFFFFF) */}
+      {/* 9. Solicita más información (estilo webRi) + Acceso al Portal */}
       <section id="contacto" className="scroll-mt-24 bg-fondo py-16">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6">
-          <div className="border border-borde bg-superficie p-6 sm:p-10 sombra-tarjeta">
-            <FormularioContactoTya
-              variante="plenares"
-              desarrolloFijo={desarrollo.nombre}
-              titulo="Solicita más información"
-              subtitulo={`Recibe disponibilidad por manzana, fichas de medidas o agenda un recorrido presencial en ${desarrollo.nombre}.`}
+          <div className="rounded-2xl border border-borde bg-superficie p-6 sm:p-10 sombra-tarjeta">
+            <div className="mb-6 space-y-2">
+              <p className="text-xs font-bold tracking-[0.2em] text-marca-fuerte uppercase">Asesoría directa</p>
+              <h2 className="ri-h3-strong">Solicita más información</h2>
+              <p className="text-sm leading-relaxed text-tenue sm:text-base">
+                Recibe disponibilidad por manzana, fichas de medidas o agenda un recorrido presencial en{' '}
+                <strong className="font-semibold text-oscuro">{desarrollo.nombre}</strong>.
+              </p>
+            </div>
+            <FormularioContactoRi
+              asuntoInicial={`Información sobre ${desarrollo.nombre}`}
+              textoBoton="Solicitar información"
             />
           </div>
 
           {!puedeApartarOnline ? (
-            <div className="border border-borde bg-superficie-tenue p-7 text-texto">
+            <div className="rounded-2xl border border-borde bg-papel p-7 text-texto">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="text-xs font-bold tracking-widest text-botanico uppercase">Apartado inmediato en línea</p>
-                  <p className="font-serif text-2xl font-medium text-texto uppercase">¿Ya cuentas con invitación de cliente?</p>
-                  <p className="text-xs text-tenue">
+                  <p className="text-xs font-bold tracking-widest text-marca-fuerte uppercase">Apartado inmediato en línea</p>
+                  <p className="text-2xl font-bold text-oscuro">¿Ya cuentas con invitación de cliente?</p>
+                  <p className="text-sm text-tenue">
                     Inicia sesión con tu cuenta de cliente para apartar directamente sobre el plano o consultar tus abonos.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs tracking-wider uppercase">
-                  <Link href="/login" className="btn-tya px-6 py-3">
+                  <Link href="/login" className="btn-ri-dorado px-6 py-3">
                     <span>Inicia sesión para apartar en línea</span>
                     <IconoFlecha className="size-3.5" />
                   </Link>
-                  <Link href="/soporte" className="btn-tya-outline px-6 py-3">
+                  <Link href="/soporte" className="btn-ri-contorno px-6 py-3">
                     Soporte
                   </Link>
                 </div>

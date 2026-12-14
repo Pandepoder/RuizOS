@@ -19,41 +19,56 @@ export async function EncabezadoPortal() {
 
   const enlaces: EnlaceNavPortal[] = autenticado
     ? [
-      { href: '/desarrollos', etiqueta: 'Desarrollos' },
-      { href: '/home', etiqueta: 'Resumen' },
-      { href: '/mis-lotes', etiqueta: 'Mis lotes' },
-      { href: '/mis-lotes#mis-contratos', etiqueta: 'Mis contratos' },
-      { href: '/mis-pagos', etiqueta: 'Mis pagos' },
-      { href: '/privacidad', etiqueta: 'Privacidad' },
-      { href: '/soporte', etiqueta: 'Soporte' },
-    ]
+        { href: '/desarrollos', etiqueta: 'Proyectos' },
+        { href: '/home', etiqueta: 'Resumen' },
+        { href: '/mis-lotes', etiqueta: 'Mis lotes' },
+        { href: '/mis-lotes#mis-contratos', etiqueta: 'Mis contratos' },
+        { href: '/mis-pagos', etiqueta: 'Mis pagos' },
+        { href: '/privacidad', etiqueta: 'Privacidad' },
+        { href: '/soporte', etiqueta: 'Soporte' },
+      ]
     : [
-      { href: '/desarrollos', etiqueta: 'Desarrollos' },
-      { href: '/nosotros', etiqueta: 'Conoce Ruiz' },
-      { href: '/financiamiento', etiqueta: 'Financiamiento' },
-      { href: '/noticias', etiqueta: 'Noticias' },
-      { href: '/soporte', etiqueta: 'Contacto' },
-    ]
+        { href: '/desarrollos', etiqueta: 'Proyectos' },
+        { href: '/alianzas', etiqueta: 'Alianzas' },
+        { href: '/nosotros', etiqueta: 'Conoce RI' },
+        { href: '/cert-ri', etiqueta: 'Cert RI' },
+        { href: '/financiamiento', etiqueta: 'Financiamiento' },
+        { href: '/soporte', etiqueta: 'Contacto' },
+      ]
 
   const enlacesMovil: EnlaceNavPortal[] = autenticado
     ? [
-      { href: '/', etiqueta: 'Inicio' },
-      ...enlaces,
-      { href: '/mi-perfil', etiqueta: 'Mi perfil y documentos' },
-    ]
-    : enlaces
+        { href: '/', etiqueta: 'Inicio' },
+        ...enlaces,
+        { href: '/mi-perfil', etiqueta: 'Mi perfil y documentos' },
+      ]
+    : [{ href: '/', etiqueta: 'Inicio' }, ...enlaces, { href: '/noticias', etiqueta: 'Noticias' }]
 
   return (
-    <CabeceraPortalCliente>
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
-        <Link href="/" aria-label="Ruiz Inmobiliaria, ir al inicio" className="shrink-0 transition-opacity hover:opacity-85">
-          {/* En celular solo el monograma: con el nombre completo el botón de sesión se salía de la pantalla. */}
-          <IsotipoRuiz claro className="sm:hidden" />
-          <LogotipoRuiz subtitulo="Patrimonio inmobiliario" claro className="hidden sm:inline-flex" />
+    <CabeceraPortalCliente autenticado={autenticado}>
+      <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-3 px-5 sm:h-20 md:px-10 lg:px-16">
+        <Link
+          href="/"
+          aria-label="Ruiz Inmobiliaria, ir al inicio"
+          className="shrink-0 rounded-sm transition-opacity duration-200 hover:opacity-90"
+        >
+          {autenticado ? (
+            <>
+              <IsotipoRuiz claro className="h-10 w-auto sm:hidden" />
+              <LogotipoRuiz subtitulo="Portal de clientes" claro className="hidden sm:inline-flex" />
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-3">
+              <IsotipoRuiz claro className="h-12 w-auto sm:h-14" />
+              <span className="hidden text-xs font-medium tracking-[0.2em] text-sobre-marca/90 uppercase xl:inline">
+                Ruiz Inmobiliaria
+              </span>
+            </span>
+          )}
         </Link>
 
-        <div className="flex items-center gap-3 lg:min-w-0 lg:flex-1 lg:justify-center">
-          <NavPortal enlaces={enlaces} enlacesMovil={enlacesMovil} />
+        <div className="flex items-center gap-3 lg:min-w-0 lg:flex-1 lg:justify-end">
+          <NavPortal enlaces={enlaces} enlacesMovil={enlacesMovil} autenticado={autenticado} />
         </div>
 
         <div className="flex shrink-0 items-center gap-2 text-sm">
@@ -65,7 +80,7 @@ export async function EncabezadoPortal() {
           ) : (
             <Link
               href="/login"
-              className="boton-animado inline-flex items-center gap-1.5 rounded-control bg-acento px-4 py-2 text-xs font-semibold tracking-wide text-oscuro hover:bg-sobre-marca"
+              className="btn-ri-dorado px-4 py-2 text-xs tracking-wide sm:px-5 sm:py-2.5 sm:text-sm"
             >
               <span>Iniciar sesión</span>
               <IconoFlecha className="hidden size-3.5 sm:block" />

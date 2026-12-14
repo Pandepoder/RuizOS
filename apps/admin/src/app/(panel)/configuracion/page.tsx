@@ -32,11 +32,13 @@ import {
 } from '@/acciones/configuracion'
 import { DiffAuditoria } from '@/componentes/diff-auditoria'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { SLOTS_IMAGENES_ADMIN } from '@/lib/slots-sitio'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 
 type PestanaConfig =
   | 'identidad'
   | 'portada'
+  | 'imagenes'
   | 'noticias'
   | 'bloques'
   | 'medios'
@@ -64,6 +66,7 @@ export default async function PaginaConfiguracion({
   const pestanas: { id: PestanaConfig; etiqueta: string; visible: boolean }[] = [
     { id: 'identidad', etiqueta: 'Identidad y contacto', visible: puedeSistema },
     { id: 'portada', etiqueta: 'Portada, Nosotros y Financiamiento', visible: puedeContenido },
+    { id: 'imagenes', etiqueta: 'Imágenes del sitio', visible: puedeContenido },
     { id: 'noticias', etiqueta: 'Noticias', visible: puedeContenido },
     { id: 'bloques', etiqueta: 'Banners, FAQs y Etapas', visible: puedeContenido },
     { id: 'medios', etiqueta: 'Biblioteca de medios', visible: puedeContenido },
@@ -79,8 +82,8 @@ export default async function PaginaConfiguracion({
 
   const [noticias, bloques, mediosSitio, avisoVigente, versionesAviso, historial] = await Promise.all([
     tab === 'noticias' ? listarNoticiasAdmin(ctx) : Promise.resolve([]),
-    tab === 'bloques' ? listarBloquesAdmin(ctx) : Promise.resolve([]),
-    tab === 'medios' || tab === 'identidad' || tab === 'noticias' || tab === 'bloques'
+    tab === 'bloques' || tab === 'imagenes' ? listarBloquesAdmin(ctx) : Promise.resolve([]),
+    tab === 'medios' || tab === 'identidad' || tab === 'noticias' || tab === 'bloques' || tab === 'imagenes'
       ? listarMediosPublicos(ctx)
       : Promise.resolve([]),
     tab === 'privacidad' ? obtenerAvisoPrivacidadVigente(ctx.db, infra().env.AVISO_PRIVACIDAD_VERSION) : Promise.resolve(null),
@@ -103,8 +106,8 @@ export default async function PaginaConfiguracion({
           <Link
             key={p.id}
             href={`/configuracion?tab=${p.id}`}
-            className={`rounded-none border px-3 py-2 text-xs font-semibold tracking-wider uppercase transition-colors ${
-              tab === p.id ? 'border-oscuro bg-oscuro text-sobre-marca' : 'border-borde bg-superficie text-texto hover:border-oscuro'
+            className={`rounded-xl border px-3.5 py-2 text-xs font-semibold tracking-wider uppercase transition-colors ${
+              tab === p.id ? 'border-oscuro bg-oscuro text-acento shadow-xs' : 'border-borde bg-superficie text-texto hover:border-acento'
             }`}
           >
             {p.etiqueta}
@@ -540,6 +543,117 @@ export default async function PaginaConfiguracion({
       ) : null}
 
       {/* 5. BIBLIOTECA DE MEDIOS PÚBLICOS */}
+      {tab === 'imagenes' && puedeContenido ? (
+        <div className="grid gap-6">
+          <Alerta tono="aviso">
+            Cambia cualquier fotografía del sitio público (portadas, galería de Proyectos, Alianzas, Conoce RI, Cert RI y Contacto) eligiendo una imagen subida en <strong>Biblioteca de medios</strong>. Si deseas cambiar las fotos de un desarrollo específico, entra a <strong>Desarrollos → Editorial</strong>.
+          </Alerta>
+
+          <Tarjeta>
+            <h2 className="mb-1 font-semibold">Subir foto rápida para el sitio</h2>
+            <p className="mb-4 text-xs text-tenue">
+              Sube una imagen JPEG, PNG o WEBP (máx. 5 MB, limpia EXIF automáticamente) y luego asígnala a cualquier ranura de abajo.
+            </p>
+            <FormularioAccion accion={subirMedioPublicoAccion} textoBoton="Subir imagen" textoEnviando="Saneando…" limpiarAlTerminar className="grid gap-4 sm:grid-cols-3">
+              <input type="hidden" name="entidad" value="sitio" />
+              <input type="hidden" name="rol" value="hero" />
+              <input type="hidden" name="orden" value="0" />
+              <Campo etiqueta="Archivo" htmlFor="img_rapida_arch">
+                <Entrada id="img_rapida_arch" name="archivo" type="file" accept="image/jpeg,image/png,image/webp" required className="py-1.5" />
+              </Campo>
+              <Campo etiqueta="Título identificador" htmlFor="img_rapida_tit">
+                <Entrada id="img_rapida_tit" name="titulo" placeholder="Ej. Portada nueva 2027" maxLength={140} />
+              </Campo>
+              <Campo etiqueta="Texto alternativo (alt)" htmlFor="img_rapida_alt">
+                <Entrada id="img_rapida_alt" name="altText" required minLength={3} maxLength={200} placeholder="Descripción breve de la foto" />
+              </Campo>
+            </FormularioAccion>
+          </Tarjeta>
+
+          <Tarjeta className="grid gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Ranuras fotográficas del sitio público ({SLOTS_IMAGENES_ADMIN.length})</h2>
+              <span className="text-xs text-tenue">Las ranuras sin sobrescribir muestran la foto original aprobada de webRi.</span>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {SLOTS_IMAGENES_ADMIN.map((slot, idx) => {
+                const existente = bloques.find((b) => b.tipo === 'hero_slide' && b.clave === slot.clave)
+                const personalizada = Boolean(existente && existente.activo && existente.medioId)
+                const medioActivo = personalizada ? mediosSitio.find((m) => m.id === existente?.medioId) : null
+
+                return (
+                  <div key={slot.clave} className="grid gap-3 rounded-tarjeta border border-borde bg-papel/50 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Insignia tono="marca">{slot.pagina}</Insignia>
+                          <Insignia tono={personalizada ? 'exito' : 'neutro'}>
+                            {personalizada ? `Personalizada (#${existente?.medioId})` : 'Original webRi'}
+                          </Insignia>
+                        </div>
+                        <h3 className="mt-1.5 text-sm font-semibold text-texto">{slot.titulo}</h3>
+                        <p className="font-mono text-xs text-tenue">{slot.clave}</p>
+                      </div>
+                      {medioActivo ? (
+                        <img src={medioActivo.url} alt={medioActivo.altText} className="h-14 w-22 rounded-control border border-borde object-cover" />
+                      ) : null}
+                    </div>
+
+                    <FormularioAccion accion={guardarBloquePortalAccion} textoBoton="Guardar foto" className="grid gap-2.5">
+                      {existente ? <input type="hidden" name="id" value={existente.id} /> : null}
+                      <input type="hidden" name="tipo" value="hero_slide" />
+                      <input type="hidden" name="clave" value={slot.clave} />
+                      <input type="hidden" name="orden" value={idx} />
+                      <input type="hidden" name="activo" value="si" />
+                      <input type="hidden" name="subtitulo" value={`Ranura ${slot.pagina} · ${slot.clave}`} />
+
+                      <Campo etiqueta="Elegir imagen de Biblioteca de medios" htmlFor={`slot_med_${slot.clave}`}>
+                        <Seleccion
+                          id={`slot_med_${slot.clave}`}
+                          name="medioId"
+                          required
+                          defaultValue={existente?.medioId ? String(existente.medioId) : ''}
+                        >
+                          <option value="">Selecciona una imagen subida…</option>
+                          {mediosSitio.map((m) => (
+                            <option key={m.id} value={String(m.id)}>
+                              #{m.id} · {m.titulo ?? m.nombreOriginal} ({m.entidad})
+                            </option>
+                          ))}
+                        </Seleccion>
+                      </Campo>
+
+                      <Campo etiqueta="Texto alternativo (alt)" htmlFor={`slot_alt_${slot.clave}`}>
+                        <Entrada
+                          id={`slot_alt_${slot.clave}`}
+                          name="titulo"
+                          required
+                          minLength={3}
+                          maxLength={180}
+                          defaultValue={
+                            typeof existente?.datos.titulo === 'string' && existente.datos.titulo.trim()
+                              ? existente.datos.titulo
+                              : slot.altDefault
+                          }
+                        />
+                      </Campo>
+                    </FormularioAccion>
+
+                    {personalizada && existente ? (
+                      <FormularioAccion accion={alternarBloquePortalAccion} textoBoton="Restaurar original webRi" variante="secundario">
+                        <input type="hidden" name="id" value={existente.id} />
+                        <input type="hidden" name="activo" value="no" />
+                      </FormularioAccion>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+          </Tarjeta>
+        </div>
+      ) : null}
+
       {tab === 'medios' && puedeContenido ? (
         <div className="grid gap-6">
           <Tarjeta>

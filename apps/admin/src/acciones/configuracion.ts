@@ -332,8 +332,8 @@ export async function guardarBloquePortalAccion(form: FormData): Promise<EstadoF
     }
   } else if (tipo === 'hero_slide') {
     datos = {
-      titulo: String(form.get('titulo') ?? ''),
-      subtitulo: String(form.get('subtitulo') ?? ''),
+      titulo: String(form.get('titulo') ?? '').trim() || 'Imagen personalizada del portal',
+      subtitulo: String(form.get('subtitulo') ?? '').trim() || 'Ranura visual gestionada desde configuración',
       ctaTexto: String(form.get('ctaTexto') ?? '').trim() || null,
       ctaHref: String(form.get('ctaHref') ?? '').trim() || null,
       imagenFallback: String(form.get('imagenFallback') ?? '').trim() || null,

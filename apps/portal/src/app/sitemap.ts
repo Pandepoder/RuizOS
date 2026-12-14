@@ -10,8 +10,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const estaticas: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: 'weekly', priority: 1 },
     { url: `${base}/desarrollos`, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${base}/alianzas`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${base}/nosotros`, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${base}/cert-ri`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${base}/financiamiento`, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${base}/nosotros`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${base}/noticias`, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${base}/soporte`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${base}/aviso-de-privacidad`, changeFrequency: 'yearly', priority: 0.3 },

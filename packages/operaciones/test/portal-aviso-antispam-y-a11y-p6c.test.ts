@@ -289,15 +289,17 @@ describe('P6-C — Hash de aviso en consentimientos (M-42), caché PDF aviso (M-
   })
 
   it('5. (M-42 + M-44) las páginas y formularios públicos del portal integran avisoHash, honeypot y formularioIniciadoMs', async () => {
-    const [avisoPage, consentPage, invForm, accionesPortal, soportePage, contactoTya, mapaPortal] = await Promise.all([
-      readFile(path.join(RAIZ, 'apps/portal/src/app/aviso-de-privacidad/page.tsx'), 'utf8'),
-      readFile(path.join(RAIZ, 'apps/portal/src/app/consentimiento/page.tsx'), 'utf8'),
-      readFile(path.join(RAIZ, 'apps/portal/src/app/aceptar-invitacion/formulario.tsx'), 'utf8'),
-      readFile(path.join(RAIZ, 'apps/portal/src/acciones/portal.ts'), 'utf8'),
-      readFile(path.join(RAIZ, 'apps/portal/src/app/soporte/page.tsx'), 'utf8'),
-      readFile(path.join(RAIZ, 'apps/portal/src/componentes/formulario-contacto-tya.tsx'), 'utf8'),
-      readFile(path.join(RAIZ, 'apps/portal/src/componentes/mapa-desarrollo-portal.tsx'), 'utf8'),
-    ])
+    const [avisoPage, consentPage, invForm, accionesPortal, soportePage, contactoRi, camposAntispam, mapaPortal] =
+      await Promise.all([
+        readFile(path.join(RAIZ, 'apps/portal/src/app/aviso-de-privacidad/page.tsx'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/app/consentimiento/page.tsx'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/app/aceptar-invitacion/formulario.tsx'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/acciones/portal.ts'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/app/soporte/page.tsx'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/componentes/formulario-contacto-ri.tsx'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/componentes/campos-antispam.tsx'), 'utf8'),
+        readFile(path.join(RAIZ, 'apps/portal/src/componentes/mapa-desarrollo-portal.tsx'), 'utf8'),
+      ])
 
     expect(avisoPage).toContain('contenidoHash')
     expect(consentPage).toContain('name="avisoHash"')
@@ -305,9 +307,10 @@ describe('P6-C — Hash de aviso en consentimientos (M-42), caché PDF aviso (M-
     expect(accionesPortal).toContain('avisoHash')
     expect(accionesPortal).toContain('sitioWeb')
     expect(accionesPortal).toContain('formularioIniciadoMs')
-    expect(soportePage).toContain('CamposAntispam')
-    expect(contactoTya).toContain('sitioWeb')
-    expect(contactoTya).toContain('formularioIniciadoMs')
+    expect(soportePage).toContain('FormularioContactoRi')
+    expect(contactoRi).toContain('CamposAntispam')
+    expect(camposAntispam).toContain('name="sitioWeb"')
+    expect(camposAntispam).toContain('name="formularioIniciadoMs"')
     expect(mapaPortal).toContain('sitioWeb')
     expect(mapaPortal).toContain('formularioIniciadoMs')
   })
