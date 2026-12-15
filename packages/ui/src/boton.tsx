@@ -11,17 +11,18 @@ import type { ComponentProps } from 'react'
 import { cn } from './cn'
 
 const estilos = cva(
-  'boton-animado inline-flex cursor-pointer items-center justify-center gap-2 rounded-none font-semibold tracking-wide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca disabled:pointer-events-none disabled:opacity-60',
+  'boton-animado inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold tracking-wide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-fuerte disabled:pointer-events-none disabled:opacity-60',
   {
     variants: {
       variante: {
-        // Dorado corona con texto carbón (contraste AA); al pasar el cursor, dorado oscuro con texto blanco.
-        primario: 'bg-acento font-semibold text-oscuro shadow-xs hover:bg-marca-fuerte hover:text-sobre-marca hover:shadow-sm',
-        secundario: 'border border-texto/25 bg-superficie text-texto hover:border-texto hover:bg-superficie-tenue',
-        peligro: 'border border-peligro/40 bg-superficie text-peligro hover:bg-peligro-fondo',
+        // Dorado corona en degradado cálido (contraste AA); al pasar el cursor, brillo deslizante y dorado profundo con texto blanco.
+        primario: 'boton-oro-gradiente text-oscuro hover:text-sobre-marca',
+        secundario:
+          'border border-borde-fuerte/70 bg-white/85 text-texto shadow-xs backdrop-blur-xs hover:border-marca-fuerte/70 hover:bg-marca-suave/65 hover:text-oscuro',
+        peligro: 'border border-peligro/35 bg-peligro-fondo/70 text-peligro hover:border-peligro hover:bg-peligro hover:text-white',
         texto: 'text-editorial underline-offset-4 hover:text-marca-fuerte hover:underline',
       },
-      tamano: { normal: 'h-10 px-5 text-sm', chico: 'h-8 px-3.5 text-xs sm:text-sm' },
+      tamano: { normal: 'h-10 px-5 text-sm', chico: 'h-8.5 px-3.5 text-xs sm:text-sm' },
     },
     defaultVariants: { variante: 'primario', tamano: 'normal' },
   },

@@ -17,13 +17,13 @@ export default function DisenoAuth({ children }: { children: ReactNode }) {
 
         <div className="relative z-20 flex items-center justify-between gap-4">
           <LogotipoRuiz subtitulo="Administración" claro />
-          <span className="border border-sobre-marca/25 bg-oscuro-suave/80 px-2.5 py-1 text-[10px] font-bold tracking-widest text-acento uppercase">
+          <span className="liquid-glass-oscuro rounded-full px-3 py-1 text-[10px] font-bold tracking-widest text-acento uppercase">
             Uso interno
           </span>
         </div>
 
         <div className="relative z-20 max-w-md space-y-5">
-          <span className="inline-flex items-center gap-1.5 rounded-xs border border-sobre-marca/25 bg-oscuro-suave/85 px-3 py-1 text-[11px] font-semibold tracking-widest text-acento uppercase">
+          <span className="liquid-glass-oscuro inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-semibold tracking-widest text-acento uppercase">
             <IconoEscudo className="size-3.5" />
             Control interno y tesorería
           </span>
@@ -34,14 +34,17 @@ export default function DisenoAuth({ children }: { children: ReactNode }) {
             Cada operación financiera, contrato y acceso a expedientes sensibles queda auditado en bitácora inmutable y protegido con doble factor obligatorio.
           </p>
           <div className="grid gap-2.5 pt-2 text-xs text-sobre-marca/90">
-            <div className="rounded-none border border-sobre-marca/20 bg-oscuro-suave/70 px-3.5 py-2.5">
-              Doble factor TOTP obligatorio para todo el personal
+            <div className="liquid-glass-oscuro flex items-center gap-2.5 rounded-2xl px-4 py-3">
+              <span className="size-2 shrink-0 rounded-full bg-acento" aria-hidden="true" />
+              <span>Doble factor TOTP obligatorio para todo el personal</span>
             </div>
-            <div className="rounded-none border border-sobre-marca/20 bg-oscuro-suave/70 px-3.5 py-2.5">
-              Expedientes e identificaciones cifrados con AES-256-GCM
+            <div className="liquid-glass-oscuro flex items-center gap-2.5 rounded-2xl px-4 py-3">
+              <span className="size-2 shrink-0 rounded-full bg-acento" aria-hidden="true" />
+              <span>Expedientes e identificaciones cifrados con AES-256-GCM</span>
             </div>
-            <div className="rounded-none border border-sobre-marca/20 bg-oscuro-suave/70 px-3.5 py-2.5">
-              Conciliación diaria automática contra pasarela Quentli
+            <div className="liquid-glass-oscuro flex items-center gap-2.5 rounded-2xl px-4 py-3">
+              <span className="size-2 shrink-0 rounded-full bg-acento" aria-hidden="true" />
+              <span>Conciliación diaria automática contra pasarela Quentli</span>
             </div>
           </div>
         </div>
@@ -49,14 +52,14 @@ export default function DisenoAuth({ children }: { children: ReactNode }) {
         <p className="relative z-20 text-xs tracking-wide text-sobre-marca/70">OTRU ASOCIADOS S.A. DE C.V. · Ruiz Inmobiliaria</p>
       </aside>
 
-      <main className="degradado-hero flex flex-col justify-center px-4 py-10 sm:px-8">
+      <main className="superficie-admin-moderna flex flex-col justify-center px-4 py-10 sm:px-8">
         <div className="mx-auto w-full max-w-md space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
             <LogotipoRuiz subtitulo="Administración" />
-            <SelloSeguridad texto="2FA activo" />
+            <SelloSeguridad texto="2FA activo" className="pill-cristal-claro rounded-xl" />
           </div>
           <div className="hidden justify-end lg:flex">
-            <SelloSeguridad texto="Acceso protegido con 2FA" />
+            <SelloSeguridad texto="Acceso protegido con 2FA" className="pill-cristal-claro rounded-xl" />
           </div>
           {children}
         </div>

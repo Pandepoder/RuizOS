@@ -70,7 +70,7 @@ export default async function PaginaMiCuentaStaff() {
 
       <SeguridadStaff />
 
-      <Tarjeta className="grid gap-3 rounded-none">
+      <Tarjeta className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borde pb-3">
           <div>
             <h2 className="font-semibold">Capacidades habilitadas para tu rol ({permisos.length})</h2>

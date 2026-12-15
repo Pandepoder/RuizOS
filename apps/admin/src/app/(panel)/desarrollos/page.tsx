@@ -33,7 +33,7 @@ export default async function PaginaDesarrollos() {
           puede(actor, 'importar_lotes') ? (
             <Link
               href="/lotes/importar"
-              className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+              className="boton-animado rounded-xl border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
             >
               Carga y actualización masiva CSV
             </Link>
@@ -44,15 +44,15 @@ export default async function PaginaDesarrollos() {
       <GuiaRapidaPagina guiaId="desarrollos" abiertaPorDefecto={desarrollos.length === 0} />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Desarrollos registrados</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{desarrollos.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Lotes totales</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{totalLotes}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Lotes disponibles</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{totalDisponibles}</p>
         </Tarjeta>

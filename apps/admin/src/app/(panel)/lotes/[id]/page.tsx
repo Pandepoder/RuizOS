@@ -140,7 +140,7 @@ export default async function PaginaLote({ params }: { params: Promise<{ id: str
           <h2 className="mb-3 font-semibold">Linderos</h2>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             {(['norte', 'sur', 'oriente', 'poniente'] as const).map((p) => (
-              <div key={p} className="rounded-none border border-borde bg-superficie-tenue/55 p-3">
+              <div key={p} className="rounded-xl border border-borde bg-superficie-tenue/55 p-3">
                 <dt className="text-xs font-semibold tracking-wider text-tenue uppercase">{p}</dt>
                 <dd className="mt-1 font-medium text-texto">
                   {[lote.linderos?.[p]?.metros && `${lote.linderos[p]!.metros} m`, lote.linderos?.[p]?.colinda].filter(Boolean).join(' · ') || '—'}

@@ -10,6 +10,7 @@ import { Boton, Insignia, cn } from '@ruiz/ui'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { DiagramaAnimadoGuia } from '@/componentes/diagramas-animados'
 import { GUIAS_ADMIN, guiaParaRuta } from '@/lib/guias-admin'
 
@@ -49,7 +50,7 @@ export function BotonGuiaContextual() {
         onClick={() => setAbierto(true)}
         aria-haspopup="dialog"
         aria-expanded={abierto}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-acento/55 bg-oscuro-suave px-3 py-1.5 text-xs font-semibold text-acento transition-colors hover:bg-acento hover:text-oscuro"
+        className="boton-animado inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-acento/55 bg-gradient-to-r from-[#2c2a31] to-[#433d36] px-3.5 py-1.5 text-xs font-bold text-acento shadow-xs transition-all hover:border-acento hover:from-[#fcb640] hover:to-[#e49a1e] hover:text-oscuro"
       >
         <span
           aria-hidden="true"
@@ -60,19 +61,20 @@ export function BotonGuiaContextual() {
         <span>Guía de esta pantalla</span>
       </button>
 
-      {abierto ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Guía interactiva: ${guia.titulo}`}
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAbierto(false)
-          }}
-        >
-          <div className="flex h-full w-full max-w-lg flex-col border-l border-borde bg-superficie text-texto shadow-2xl">
+      {abierto && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Guía interactiva: ${guia.titulo}`}
+              className="fixed inset-0 z-50 flex justify-end bg-[#1a181e]/60 backdrop-blur-md"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setAbierto(false)
+              }}
+            >
+              <div className="flex h-full w-full max-w-lg flex-col rounded-l-3xl border-l border-white/80 bg-gradient-to-b from-[#fffdf9]/96 to-[#f7efe0]/96 text-texto shadow-2xl backdrop-blur-xl">
             {/* Cabecera del drawer */}
-            <div className="flex items-start justify-between gap-3 border-b border-borde bg-oscuro px-5 py-4 text-sobre-marca">
+            <div className="cabecera-arquitectonica-viva flex items-start justify-between gap-3 rounded-tl-3xl border-b border-white/15 px-5 py-4 text-sobre-marca">
               <div className="space-y-1">
                 <p className="text-[11px] font-bold tracking-widest text-acento uppercase">
                   Tutorial paso a paso · {guia.categoria}
@@ -226,8 +228,10 @@ export function BotonGuiaContextual() {
               </Link>
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
     </>
   )
 }

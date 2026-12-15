@@ -43,7 +43,7 @@ export default async function PaginaLotesGlobal({
           puede(actor, 'importar_lotes') ? (
             <Link
               href="/lotes/importar"
-              className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+              className="boton-animado rounded-xl border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
             >
               Importación masiva CSV
             </Link>

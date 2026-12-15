@@ -55,7 +55,7 @@ export default async function PaginaSoporteAdmin({
               <Link
                 key={e.id || 'all'}
                 href={href}
-                className={`rounded-none border px-3 py-1 font-medium transition ${estado === e.id
+                className={`rounded-xl border px-3 py-1 font-medium transition ${estado === e.id
                     ? 'border-acento bg-acento text-oscuro'
                     : 'border-sobre-marca/25 bg-oscuro-suave text-sobre-marca/85 hover:border-acento hover:text-sobre-marca'
                   }`}
@@ -73,7 +73,7 @@ export default async function PaginaSoporteAdmin({
             return (
               <Link
                 href={hrefToggle}
-                className={`rounded-none border px-3 py-1 font-medium transition ${soloVisitantes
+                className={`rounded-xl border px-3 py-1 font-medium transition ${soloVisitantes
                     ? 'border-acento bg-superficie text-oscuro'
                     : 'border-acento/50 bg-oscuro-suave text-acento hover:bg-acento hover:text-oscuro'
                   }`}

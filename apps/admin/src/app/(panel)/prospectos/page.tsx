@@ -69,7 +69,7 @@ export default async function PaginaProspectosAdmin({
               <Link
                 key={e.id || 'all'}
                 href={href}
-                className={`rounded-none border px-3 py-1 font-medium transition ${etapaValida === e.id
+                className={`rounded-xl border px-3 py-1 font-medium transition ${etapaValida === e.id
                     ? 'border-acento bg-acento text-oscuro'
                     : 'border-sobre-marca/25 bg-oscuro-suave text-sobre-marca/85 hover:border-acento hover:text-sobre-marca'
                   }`}

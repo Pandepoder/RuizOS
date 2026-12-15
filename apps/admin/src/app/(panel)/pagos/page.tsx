@@ -136,13 +136,13 @@ export default async function PaginaPagos({
             <div className="flex flex-wrap gap-2">
               <a
                 href={urlCsvPagos}
-                className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3 py-1.5 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+                className="boton-animado rounded-xl border border-acento/60 bg-oscuro-suave px-3 py-1.5 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
               >
                 Exportar pagos CSV
               </a>
               <a
                 href={urlCsvCartera}
-                className="boton-animado rounded-none border border-sobre-marca/30 bg-oscuro-suave px-3 py-1.5 text-xs font-semibold tracking-wider text-sobre-marca uppercase hover:bg-sobre-marca hover:text-oscuro"
+                className="boton-animado rounded-xl border border-sobre-marca/30 bg-oscuro-suave px-3 py-1.5 text-xs font-semibold tracking-wider text-sobre-marca uppercase hover:bg-sobre-marca hover:text-oscuro"
               >
                 Exportar cartera CSV
               </a>

@@ -32,15 +32,15 @@ export default async function PaginaCargosExtra() {
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Cargos registrados</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{cargos.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Activos</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{cargosActivos.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Monto activo</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">{formatearMxn(montoActivoCentavos)}</p>
         </Tarjeta>

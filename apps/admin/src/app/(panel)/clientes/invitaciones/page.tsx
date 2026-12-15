@@ -64,19 +64,19 @@ export default async function PaginaInvitacionesClientes({
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Cuentas activas</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{conteos.activo} activos</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Invitación vigente</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-aviso">{conteos.invitacion_pendiente} pendientes</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Listos para invitar</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">{conteos.sin_cuenta} por invitar</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-4 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-4">
           <p className="text-xs font-medium text-tenue uppercase">Sin correo electrónico</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-tenue">{conteos.sin_email} sin correo</p>
         </Tarjeta>

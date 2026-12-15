@@ -386,20 +386,44 @@
   animation: ruiz-trazo-mapa 1.6s linear infinite;
 }
 
-/* Botones rectilíneos corporativos (CSP-safe sin style inline) */
+/* Botones modernos corporativos con brillo deslizante al hover y rebote táctil al clic (CSP-safe) */
 .boton-animado {
   position: relative;
   overflow: hidden;
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease,
-    background-color 220ms ease-in-out,
-    border-color 220ms ease-in-out,
-    color 220ms ease-in-out;
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+
+.boton-animado::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 46%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.36) 50%, transparent 100%);
+  transform: skewX(-22deg) translateX(0);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.boton-animado:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+.boton-animado:hover:not(:disabled)::after {
+  opacity: 1;
+  transform: skewX(-22deg) translateX(340%);
 }
 
 .boton-animado:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.968);
+  box-shadow: 0 0 0 4px rgba(252, 182, 64, 0.32);
 }
 
 .cabecera-hero-tya {
@@ -1031,39 +1055,203 @@ html.ri-scroll-lock {
 
 .cabecera-arquitectonica-viva {
   background:
-    radial-gradient(circle at 88% 18%, rgba(252, 182, 64, 0.22) 0%, rgba(252, 182, 64, 0) 48%),
-    radial-gradient(circle at 12% 110%, rgba(196, 154, 49, 0.16) 0%, rgba(196, 154, 49, 0) 42%),
-    linear-gradient(125deg, #2d2c30 0%, #3d3c40 52%, #4a474c 100%);
+    radial-gradient(circle at 86% 16%, rgba(252, 182, 64, 0.28) 0%, rgba(252, 182, 64, 0) 48%),
+    radial-gradient(circle at 12% 112%, rgba(212, 160, 40, 0.22) 0%, rgba(212, 160, 40, 0) 44%),
+    linear-gradient(128deg, #242228 0%, #37343c 50%, #4b453f 100%);
   box-shadow:
-    0 12px 30px -16px rgba(45, 44, 48, 0.45),
-    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+    0 16px 34px -18px rgba(36, 34, 40, 0.5),
+    0 1px 0 rgba(255, 255, 255, 0.14) inset;
 }
 
 .cabecera-viva-brillo {
-  background: radial-gradient(circle, rgba(252, 182, 64, 0.28) 0%, rgba(252, 182, 64, 0) 68%);
+  background: radial-gradient(circle, rgba(252, 182, 64, 0.32) 0%, rgba(252, 182, 64, 0) 68%);
   animation: ruiz-cabecera-brillo 7s ease-in-out infinite;
 }
 
 .cabecera-reticula-sutil {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
 .tarjeta-viva {
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease,
-    border-color 220ms ease;
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background-color 220ms ease;
 }
 
 .tarjeta-viva:hover {
-  transform: translateY(-2px);
-  border-color: rgba(212, 160, 40, 0.55);
+  transform: translateY(-3px);
+  border-color: rgba(212, 160, 40, 0.58);
   box-shadow:
-    0 10px 26px -12px rgba(77, 76, 79, 0.16),
-    0 0 0 1px rgba(252, 182, 64, 0.16);
+    0 14px 30px -14px rgba(77, 76, 79, 0.2),
+    0 4px 12px -4px rgba(252, 182, 64, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.tarjeta-viva:active {
+  transform: translateY(-0.5px) scale(0.988);
+}
+
+/* ============================================================================
+ * Sistema Visual Moderno Admin: Paleta degradada cálida + Liquid Glass Ruiz
+ * ============================================================================ */
+
+.superficie-admin-moderna {
+  background-color: #f4ece0;
+  background-image:
+    radial-gradient(920px circle at 14% 4%, rgba(252, 182, 64, 0.2), transparent 56%),
+    radial-gradient(760px circle at 88% 14%, rgba(212, 160, 40, 0.14), transparent 52%),
+    radial-gradient(840px circle at 64% 92%, rgba(196, 154, 49, 0.14), transparent 55%),
+    linear-gradient(148deg, #fcf8f0 0%, #f5ecdc 48%, #eee2cf 100%);
+  background-attachment: fixed;
+}
+
+.sidebar-liquid-ruiz {
+  background:
+    radial-gradient(300px circle at 18% 6%, rgba(252, 182, 64, 0.24), transparent 62%),
+    radial-gradient(260px circle at 92% 94%, rgba(212, 160, 40, 0.18), transparent 60%),
+    linear-gradient(180deg, #232127 0%, #312e36 52%, #242128 100%);
+  border-right: 1px solid rgba(252, 182, 64, 0.2);
+  box-shadow: 8px 0 32px -18px rgba(25, 23, 28, 0.55);
+}
+
+.barra-liquid-glass {
+  background: linear-gradient(180deg, rgba(255, 252, 246, 0.8) 0%, rgba(250, 242, 229, 0.68) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 30px -18px rgba(45, 44, 48, 0.22);
+}
+
+.liquid-glass-oscuro {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 22px -12px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.liquid-glass-oscuro:hover {
+  border-color: rgba(252, 182, 64, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 12px 26px -12px rgba(252, 182, 64, 0.28);
+}
+
+.liquid-glass-claro {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.9) 0%, rgba(252, 246, 236, 0.78) 100%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  backdrop-filter: blur(20px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 12px 30px -16px rgba(62, 58, 52, 0.18),
+    0 2px 6px rgba(62, 58, 52, 0.04);
+}
+
+.tarjeta-superficie-moderna {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 249, 241, 0.9) 100%);
+  border-color: rgba(218, 207, 190, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px -18px rgba(58, 53, 47, 0.16),
+    0 1px 3px rgba(58, 53, 47, 0.04);
+}
+
+.nav-liquid-item {
+  position: relative;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 220ms ease,
+    border-color 220ms ease,
+    color 200ms ease,
+    box-shadow 220ms ease;
+}
+
+.nav-liquid-item:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(252, 182, 64, 0.08) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 16px -10px rgba(0, 0, 0, 0.45);
+  transform: translateX(4px);
+}
+
+.nav-liquid-item:active {
+  transform: translateX(2px) scale(0.975);
+}
+
+.nav-liquid-activo {
+  position: relative;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, rgba(255, 252, 245, 0.96) 0%, rgba(254, 240, 210, 0.9) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(252, 182, 64, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 22px -10px rgba(252, 182, 64, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.22);
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+}
+
+.nav-liquid-activo:hover {
+  transform: translateX(2px);
+}
+
+.nav-liquid-activo:active {
+  transform: scale(0.978);
+}
+
+.boton-oro-gradiente {
+  background: linear-gradient(135deg, #ffd070 0%, #fcb640 48%, #e49a1e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 6px 18px -8px rgba(154, 107, 18, 0.52);
+}
+
+.boton-oro-gradiente:hover:not(:disabled) {
+  background: linear-gradient(135deg, #c78b1e 0%, #9a6b12 58%, #7c540c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 22px -8px rgba(154, 107, 18, 0.58);
+}
+
+.pill-cristal-claro {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(250, 242, 228, 0.68) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  backdrop-filter: blur(12px) saturate(165%);
+  border: 1px solid rgba(196, 154, 49, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 4px 12px -8px rgba(58, 53, 47, 0.22);
+}
+
+.icono-salto {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .icono-salto {
+  transform: scale(1.12) rotate(-3deg);
 }
 
 .flujo-linea-animada {

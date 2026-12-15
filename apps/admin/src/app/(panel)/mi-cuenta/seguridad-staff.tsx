@@ -89,7 +89,7 @@ export function SeguridadStaff() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <Tarjeta className="grid content-start gap-4 rounded-none">
+      <Tarjeta className="grid content-start gap-4">
         <div className="border-b border-borde pb-3">
           <h2 className="text-lg font-semibold">Cambiar mi contraseña</h2>
           <p className="text-xs text-tenue">Actualiza tu contraseña personal conservando tu sesión actual verificada.</p>
@@ -164,7 +164,7 @@ export function SeguridadStaff() {
         </form>
       </Tarjeta>
 
-      <Tarjeta className="grid content-start gap-4 rounded-none">
+      <Tarjeta className="grid content-start gap-4">
         <div className="border-b border-borde pb-3">
           <h2 className="text-lg font-semibold">Códigos de respaldo 2FA (TOTP)</h2>
           <p className="text-xs text-tenue">

@@ -26,11 +26,11 @@ export default async function PaginaCuentasBancarias() {
       <GuiaRapidaPagina guiaId="cobranza-caja" abiertaPorDefecto={cuentas.length === 0} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Cuentas registradas</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{cuentas.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Cuentas activas</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{activas}</p>
         </Tarjeta>

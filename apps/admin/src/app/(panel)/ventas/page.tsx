@@ -51,7 +51,7 @@ export default async function PaginaVentas({
             {puede(actor, 'apartar_lote') ? (
               <Link
                 href="/ventas-externas"
-                className="boton-animado rounded-none border border-acento bg-acento px-3.5 py-2 text-xs font-semibold tracking-wider text-oscuro uppercase hover:opacity-90"
+                className="boton-animado rounded-xl border border-acento bg-acento px-3.5 py-2 text-xs font-semibold tracking-wider text-oscuro uppercase hover:opacity-90"
               >
                 + Apartar lote
               </Link>
@@ -59,7 +59,7 @@ export default async function PaginaVentas({
             {puede(actor, 'gestionar_cotizaciones') ? (
               <Link
                 href="/cotizador"
-                className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+                className="boton-animado rounded-xl border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
               >
                 Cotizador PDF
               </Link>
@@ -67,7 +67,7 @@ export default async function PaginaVentas({
             {puede(actor, 'editar_clientes') ? (
               <Link
                 href="/clientes?nuevo=1"
-                className="boton-animado rounded-none border border-sobre-marca/30 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-sobre-marca uppercase hover:bg-sobre-marca hover:text-oscuro"
+                className="boton-animado rounded-xl border border-sobre-marca/30 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-sobre-marca uppercase hover:bg-sobre-marca hover:text-oscuro"
               >
                 + Nuevo cliente
               </Link>
@@ -79,19 +79,19 @@ export default async function PaginaVentas({
       <GuiaRapidaPagina guiaId="ventas-apartados" abiertaPorDefecto={contadores.total === 0} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Total operaciones</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{contadores.total}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Apartadas / En enganche</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-aviso">{contadores.apartadasOEnganche}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Activas</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-botanico">{contadores.activas}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-4 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-4">
           <p className="text-xs font-medium text-tenue uppercase">Liquidadas</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{contadores.liquidadas}</p>
         </Tarjeta>

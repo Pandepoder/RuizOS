@@ -27,15 +27,15 @@ export default async function PaginaUsuarios() {
       <GuiaRapidaPagina guiaId="equipo-seguridad" />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Total personal</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{staff.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Activos con 2FA</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{activosCon2fa}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">2FA pendiente / Desactivados</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-aviso">{pendientesODesactivados}</p>
         </Tarjeta>

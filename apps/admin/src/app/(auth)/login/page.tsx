@@ -15,7 +15,7 @@ export default async function PaginaLogin({ searchParams }: { searchParams: Prom
       : undefined
 
   return (
-    <Tarjeta className="rounded-none p-7 sm:p-8">
+    <Tarjeta className="liquid-glass-claro p-7 sm:p-8">
       <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">Panel administrativo</p>
       <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-texto">Iniciar sesión</h1>
       <p className="mt-1 mb-5 text-sm text-tenue">Acceso exclusivo del personal de tesorería, ventas y administración.</p>

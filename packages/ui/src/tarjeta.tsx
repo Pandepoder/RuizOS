@@ -12,7 +12,7 @@ export function Tarjeta({ className, interactiva = false, ...props }: ComponentP
   return (
     <section
       className={cn(
-        'animar-entrada rounded-2xl border border-borde bg-superficie p-6 sombra-tarjeta transition-all duration-200',
+        'animar-entrada tarjeta-superficie-moderna rounded-2xl border p-6 transition-all duration-200',
         interactiva && 'tarjeta-viva',
         className,
       )}
@@ -94,7 +94,7 @@ export function Alerta({ tono = 'error', className, children, ...props }: Compon
     <div
       role={tono === 'error' ? 'alert' : 'status'}
       aria-atomic="true"
-      className={cn('animar-entrada flex items-start gap-2.5 rounded-control border px-3.5 py-2.5 text-sm', tonos[tono], className)}
+      className={cn('animar-entrada flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm backdrop-blur-xs', tonos[tono], className)}
       {...props}
     >
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="mt-0.5 size-4 shrink-0">
@@ -128,14 +128,14 @@ export function Insignia({
   ...props
 }: ComponentProps<'span'> & { tono?: 'neutro' | 'exito' | 'peligro' | 'aviso' | 'marca'; punto?: boolean }) {
   const clases = {
-    neutro: 'bg-superficie-tenue text-tenue border-borde',
-    exito: 'bg-exito-fondo text-exito border-exito/30',
-    peligro: 'bg-peligro-fondo text-peligro border-peligro/30',
-    aviso: 'bg-aviso-fondo text-aviso border-aviso/30',
-    marca: 'bg-marca-suave text-oscuro border-acento/60',
+    neutro: 'bg-superficie-tenue/90 text-tenue border-borde',
+    exito: 'bg-gradient-to-r from-emerald-50 to-teal-50/80 text-exito border-exito/30',
+    peligro: 'bg-gradient-to-r from-rose-50 to-red-50/80 text-peligro border-peligro/30',
+    aviso: 'bg-gradient-to-r from-amber-50 to-orange-50/75 text-aviso border-aviso/35',
+    marca: 'bg-gradient-to-r from-amber-100/90 to-yellow-50/90 text-oscuro border-acento/65',
   }
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-xs border px-2.5 py-0.5 text-xs font-medium tracking-wide', clases[tono], className)} {...props}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-wide shadow-2xs', clases[tono], className)} {...props}>
       {punto ? <span className="size-1.5 rounded-full bg-current" aria-hidden="true" /> : null}
       {children}
     </span>

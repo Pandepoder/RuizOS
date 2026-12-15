@@ -54,7 +54,7 @@ export default async function Inicio() {
               className="animar-flotar hidden size-14 shrink-0 object-contain sm:block"
             />
             <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sobre-marca/25 bg-oscuro-suave/80 px-3 py-0.5 text-xs font-medium text-sobre-marca">
+              <span className="liquid-glass-oscuro inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold text-sobre-marca">
                 <IconoEscudo className="size-3.5 text-acento" />
                 <span>Sesión verificada con 2FA</span>
               </span>
@@ -65,7 +65,7 @@ export default async function Inicio() {
             </div>
           </div>
 
-          <div className="hidden rounded-xl border border-acento/35 bg-oscuro-suave/80 px-4 py-3 text-right backdrop-blur-xs sm:block">
+          <div className="liquid-glass-oscuro hidden rounded-2xl px-4.5 py-3.5 text-right sm:block">
             <p className="inline-flex items-center justify-end gap-2 text-[11px] font-bold tracking-wider text-acento uppercase">
               <span className="pulso-anillo size-2 rounded-full bg-acento text-acento" aria-hidden="true" />
               Inventario activo
@@ -174,50 +174,50 @@ export default async function Inicio() {
           </div>
         </Tarjeta>
       ) : (
-        <Tarjeta className="grid gap-4 border-acento/40 bg-superficie p-4">
+        <Tarjeta className="liquid-glass-claro grid gap-4 border-acento/45 p-4.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="pulso-anillo size-2 rounded-full bg-acento text-acento" aria-hidden="true" />
               <p className="text-xs font-bold tracking-wider text-texto uppercase">Accesos rápidos del día</p>
             </div>
-            <Link href="/guias" className="text-xs font-semibold text-marca underline-offset-4 hover:underline">
+            <Link href="/guias" className="text-xs font-bold text-marca-fuerte underline-offset-4 hover:underline">
               Ver guías animadas paso a paso →
             </Link>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            <Link href="/desarrollos" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Link href="/desarrollos" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
+              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
                 <IconoDesarrollos className="size-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-texto">Planos y desarrollos</p>
+                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Planos y desarrollos</p>
                 <p className="truncate text-[11px] text-tenue">Subir plano o editar lotes</p>
               </div>
             </Link>
-            <Link href="/ventas-externas" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+            <Link href="/ventas-externas" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
+              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
                 <IconoVentas className="size-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-texto">Apartar lote</p>
+                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Apartar lote</p>
                 <p className="truncate text-[11px] text-tenue">Cliente nuevo o existente</p>
               </div>
             </Link>
-            <Link href="/pagos" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+            <Link href="/pagos" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
+              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
                 <IconoPagos className="size-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-texto">Cobrar en caja</p>
+                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Cobrar en caja</p>
                 <p className="truncate text-[11px] text-tenue">Registrar pago y recibo PDF</p>
               </div>
             </Link>
-            <Link href="/configuracion?tab=imagenes" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+            <Link href="/configuracion?tab=imagenes" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
+              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
                 <IconoContrato className="size-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-texto">Personalizar web</p>
+                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Personalizar web</p>
                 <p className="truncate text-[11px] text-tenue">Fotos en 1 clic y correos</p>
               </div>
             </Link>
@@ -226,24 +226,28 @@ export default async function Inicio() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tarjeta interactiva className="animar-entrada escalon-1">
+        <Tarjeta interactiva className="animar-entrada escalon-1 group">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-tenue uppercase">Inventario de lotes</p>
-            <IconoDesarrollos className="size-4 text-marca" />
+            <p className="text-[11px] font-bold tracking-wider text-tenue uppercase">Inventario de lotes</p>
+            <span className="icono-salto inline-flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-yellow-50 text-marca-fuerte shadow-2xs">
+              <IconoDesarrollos className="size-4" />
+            </span>
           </div>
-          <p className="cifra mt-1.5 text-2xl font-semibold">{resumen.lotes.disponibles} disponibles</p>
+          <p className="cifra mt-2 text-2xl font-bold text-texto">{resumen.lotes.disponibles} disponibles</p>
           <p className="mt-1 text-xs text-tenue">
             {resumen.lotes.apartados} apartados · {resumen.lotes.vendidos} vendidos · {resumen.lotes.bloqueados} bloqueados
           </p>
         </Tarjeta>
 
         {puede(actor, 'ver_ventas') ? (
-          <Tarjeta interactiva className="animar-entrada escalon-2">
+          <Tarjeta interactiva className="animar-entrada escalon-2 group">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-tenue uppercase">Ventas</p>
-              <IconoVentas className="size-4 text-marca" />
+              <p className="text-[11px] font-bold tracking-wider text-tenue uppercase">Ventas</p>
+              <span className="icono-salto inline-flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-yellow-50 text-marca-fuerte shadow-2xs">
+                <IconoVentas className="size-4" />
+              </span>
             </div>
-            <p className="cifra mt-1.5 text-2xl font-semibold">{resumen.ventas.activas} activas</p>
+            <p className="cifra mt-2 text-2xl font-bold text-texto">{resumen.ventas.activas} activas</p>
             <p className="mt-1 text-xs text-tenue">
               {resumen.ventas.apartadas} apartadas · {resumen.ventas.enEnganche} en enganche · {resumen.ventas.liquidadas} liquidadas
             </p>
@@ -252,20 +256,24 @@ export default async function Inicio() {
 
         {puede(actor, 'ver_pagos') ? (
           <>
-            <Tarjeta interactiva className="animar-entrada escalon-3">
+            <Tarjeta interactiva className="animar-entrada escalon-3 group">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-tenue uppercase">Recaudado del mes</p>
-                <IconoPagos className="size-4 text-exito" />
+                <p className="text-[11px] font-bold tracking-wider text-tenue uppercase">Recaudado del mes</p>
+                <span className="icono-salto inline-flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-teal-50 text-exito shadow-2xs">
+                  <IconoPagos className="size-4" />
+                </span>
               </div>
-              <p className="cifra mt-1.5 text-2xl font-semibold text-marca-fuerte">{formatearMxn(resumen.recaudadoMesCentavos)}</p>
+              <p className="cifra mt-2 text-2xl font-bold text-marca-fuerte">{formatearMxn(resumen.recaudadoMesCentavos)}</p>
               <p className="mt-1 text-xs text-tenue">Pagos vigentes aplicados</p>
             </Tarjeta>
-            <Tarjeta interactiva className="animar-entrada escalon-4">
+            <Tarjeta interactiva className="animar-entrada escalon-4 group">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-tenue uppercase">Cartera vencida hoy</p>
-                <IconoPagos className="size-4 text-peligro" />
+                <p className="text-[11px] font-bold tracking-wider text-tenue uppercase">Cartera vencida hoy</p>
+                <span className="icono-salto inline-flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-rose-100 to-red-50 text-peligro shadow-2xs">
+                  <IconoPagos className="size-4" />
+                </span>
               </div>
-              <p className="cifra mt-1.5 text-2xl font-semibold text-peligro">{formatearMxn(resumen.carteraVencidaCentavos)}</p>
+              <p className="cifra mt-2 text-2xl font-bold text-peligro">{formatearMxn(resumen.carteraVencidaCentavos)}</p>
               <p className="mt-1 text-xs text-tenue">
                 {resumen.ventasConAtraso} {resumen.ventasConAtraso === 1 ? 'venta con atraso' : 'ventas con atraso'}
               </p>
@@ -585,7 +593,7 @@ export default async function Inicio() {
           <summary className="cursor-pointer font-semibold">Capacidades activas de tu rol ({capacidades.length})</summary>
           <ul className="mt-3 flex flex-wrap gap-2 text-xs">
             {capacidades.map((c) => (
-              <li key={c} className="rounded-none border border-borde bg-fondo px-2.5 py-0.5 font-mono">
+              <li key={c} className="rounded-xl border border-borde bg-fondo px-2.5 py-0.5 font-mono">
                 {c}
                 {alcanceDe(actor, c) === 'propios' ? ' (propios)' : ''}
               </li>

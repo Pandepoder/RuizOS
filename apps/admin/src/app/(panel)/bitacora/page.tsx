@@ -50,15 +50,15 @@ export default async function PaginaBitacora({
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Eventos coincidentes</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{total}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Tablas en página</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-botanico">{tablasDistintas}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Modo de bitácora</p>
           <p className="mt-1.5 text-lg font-semibold text-exito">Solo inserción activa</p>
         </Tarjeta>

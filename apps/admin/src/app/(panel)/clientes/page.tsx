@@ -70,7 +70,7 @@ export default async function PaginaClientes({
             {puede(actor, 'editar_clientes') ? (
               <Link
                 href="/clientes?nuevo=1#nuevo-cliente"
-                className="boton-animado rounded-none border border-acento bg-acento px-3.5 py-2 text-xs font-semibold tracking-wider text-oscuro uppercase hover:opacity-90"
+                className="boton-animado rounded-xl border border-acento bg-acento px-3.5 py-2 text-xs font-semibold tracking-wider text-oscuro uppercase hover:opacity-90"
               >
                 + Registrar cliente
               </Link>
@@ -78,7 +78,7 @@ export default async function PaginaClientes({
             {puede(actor, 'invitar_cliente_portal') ? (
               <Link
                 href="/clientes/invitaciones"
-                className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+                className="boton-animado rounded-xl border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
               >
                 Invitaciones al portal →
               </Link>
@@ -90,15 +90,15 @@ export default async function PaginaClientes({
       <GuiaRapidaPagina guiaId="clientes-portal" abiertaPorDefecto={total === 0} />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Clientes en vista</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{total}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Con correo registrado</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-botanico">{conCorreo}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Con teléfono registrado</p>
           <p className="cifra mt-1.5 text-2xl font-bold">{conTelefono}</p>
         </Tarjeta>

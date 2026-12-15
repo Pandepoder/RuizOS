@@ -122,17 +122,17 @@ export default async function PaginaDesarrollo({
       />
 
       {/* Navegación de pestañas 360° */}
-      <nav aria-label="Secciones del desarrollo" className="flex flex-wrap gap-1.5 border-b border-borde pb-2">
+      <nav aria-label="Secciones del desarrollo" className="liquid-glass-claro flex flex-wrap gap-1.5 rounded-2xl p-1.5">
         {pestanas
           .filter((p) => p.visible)
           .map((p) => (
             <Link
               key={p.id}
               href={`/desarrollos/${desarrollo.id}?tab=${p.id}`}
-              className={`rounded-none border px-3.5 py-2 text-xs font-semibold tracking-wider uppercase transition-colors ${
+              className={`boton-animado rounded-xl border px-3.5 py-2 text-xs font-bold tracking-wide transition-all ${
                 tab === p.id
-                  ? 'border-oscuro bg-oscuro text-sobre-marca'
-                  : 'border-borde bg-superficie text-texto hover:border-oscuro'
+                  ? 'border-acento/60 bg-gradient-to-r from-[#2b292f] to-[#453f38] text-acento shadow-xs'
+                  : 'border-transparent bg-transparent text-texto hover:border-borde hover:bg-white/80'
               }`}
             >
               {p.etiqueta}

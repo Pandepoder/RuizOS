@@ -4,7 +4,7 @@ import { FormularioRecuperar } from './formulario'
 
 export default function PaginaRecuperarPassword() {
   return (
-    <Tarjeta className="rounded-none p-7 sm:p-8">
+    <Tarjeta className="liquid-glass-claro p-7 sm:p-8">
       <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">Recuperación</p>
       <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-texto">Recuperar contraseña</h1>
       <p className="mt-1 mb-5 text-sm text-tenue">Captura tu correo institucional para recibir un enlace de restablecimiento.</p>

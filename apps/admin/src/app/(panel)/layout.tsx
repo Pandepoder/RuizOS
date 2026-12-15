@@ -52,29 +52,32 @@ export default async function DisenoPanel({ children }: { children: ReactNode })
   const enlaces: EnlaceSidebar[] = candidatos.filter((c) => c.visible).map(({ href, etiqueta, grupo }) => ({ href, etiqueta, grupo }))
 
   return (
-    <div className="superficie-calma relative min-h-dvh md:flex">
+    <div className="superficie-admin-moderna relative min-h-dvh md:flex">
       <a
         href="#contenido-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:border focus:border-acento focus:bg-oscuro focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-sobre-marca"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:border focus:border-acento focus:bg-oscuro focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-sobre-marca"
       >
         Saltar al contenido principal
       </a>
       <SidebarPanel enlaces={enlaces} nombre={nombre} etiquetaRol={ETIQUETA_ROL[actor.rol]} botonSalir={<BotonSalir />} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 hidden h-14 items-center justify-between gap-4 border-b border-oscuro-suave bg-oscuro px-8 text-sobre-marca md:flex">
+        <header className="barra-liquid-glass sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 px-8 text-texto md:flex">
           <BarraContextualAdmin enlaces={enlaces} />
           <div className="flex shrink-0 items-center gap-2.5">
             <Suspense fallback={null}>
               <BotonGuiaContextual />
             </Suspense>
             {/* En tableta no cabe junto a la barra contextual: se muestra desde lg. */}
-            <SelloSeguridad texto="Doble factor verificado" className="hidden shrink-0 border-sobre-marca/25 bg-oscuro-suave text-sobre-marca lg:inline-flex" />
+            <SelloSeguridad
+              texto="Doble factor verificado"
+              className="pill-cristal-claro hidden shrink-0 rounded-xl border-exito/30 text-exito lg:inline-flex"
+            />
           </div>
         </header>
         <main id="contenido-principal" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8 focus:outline-none">
           <div className="mx-auto max-w-6xl">
             {requiereCambioPassword ? (
-              <div role="alert" className="mb-6 border border-peligro/40 bg-peligro-fondo px-4 py-3 text-sm text-peligro">
+              <div role="alert" className="mb-6 rounded-2xl border border-peligro/35 bg-peligro-fondo/90 px-4 py-3 text-sm text-peligro shadow-xs backdrop-blur-xs">
                 Tu contraseña actual es temporal. Actualízala en <strong>Mi cuenta</strong> para habilitar todo el panel operativo.
               </div>
             ) : null}

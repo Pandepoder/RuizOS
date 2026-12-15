@@ -1,3 +1,21 @@
 @import 'tailwindcss';
 @import '@ruiz/ui/estilos.css';
 @source '../../../../packages/ui/src';
+
+/* Personalización refinada exclusiva del panel Admin (scrollbars sutiles y filas interactivas) */
+.sidebar-liquid-ruiz ::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-liquid-ruiz ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-liquid-ruiz ::-webkit-scrollbar-thumb {
+  background: rgba(252, 182, 64, 0.25);
+  border-radius: 999px;
+}
+
+.sidebar-liquid-ruiz ::-webkit-scrollbar-thumb:hover {
+  background: rgba(252, 182, 64, 0.45);
+}
