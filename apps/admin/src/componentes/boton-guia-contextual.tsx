@@ -113,7 +113,7 @@ export function BotonGuiaContextual() {
 
             {/* Contenido interactivo del tutorial */}
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-              <DiagramaAnimadoGuia guiaId={guia.id} />
+              <DiagramaAnimadoGuia guiaId={guia.id} pasoActivo={pasoIdx} onCambiarPaso={setPasoIdx} />
               <p className="text-xs leading-relaxed text-tenue">{guia.resumen}</p>
 
               {/* Navegador de pasos */}

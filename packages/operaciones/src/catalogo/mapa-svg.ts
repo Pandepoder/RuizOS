@@ -212,8 +212,8 @@ export function validarMapaEditable(entrada: EntradaMapaEditable): MapaDesarroll
       throw invalido('Los metadatos de la imagen base del plano no son válidos.')
     }
     const op = opacidad === undefined ? 1 : Number(opacidad)
-    if (!Number.isFinite(op) || op < 0.1 || op > 1) {
-      throw invalido('La opacidad de la imagen base debe estar entre 0.1 y 1.')
+    if (!Number.isFinite(op) || op < 0 || op > 1) {
+      throw invalido('La opacidad de la imagen base debe estar entre 0 y 1.')
     }
     fondoLimpio = {
       medioId,

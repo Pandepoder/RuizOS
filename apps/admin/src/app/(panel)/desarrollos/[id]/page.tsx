@@ -229,6 +229,7 @@ export default async function PaginaDesarrollo({
                     precioCentavos: l.precioCentavos,
                     precioM2Centavos: l.precioM2Centavos,
                     apartadoCentavos: desarrollo.montoApartadoCentavos ?? undefined,
+                    linderos: l.linderos ?? null,
                   }))}
               />
               <VinculadorFigurasMapa
@@ -371,6 +372,7 @@ export default async function PaginaDesarrollo({
               precioCentavos: l.precioCentavos,
               estado: l.estado,
               mapaPathId: l.mapaPathId,
+              linderos: l.linderos ?? null,
             }))}
             puedeEditarMapa={editaDesarrollo}
             puedeEditarLotes={editaLotes}

@@ -60,45 +60,40 @@ export const GUIAS_ADMIN: GuiaProceso[] = [
   {
     id: 'editor-plano',
     categoria: 'Desarrollos y planos',
-    titulo: 'Usar el Editor Visual de Planos (Imagen, PDF o SVG)',
-    resumen: 'Convierte cualquier plano de AutoCAD (PDF o imagen) en un mapa interactivo con lotes clicables sin usar Illustrator.',
+    titulo: 'Diseñar y personalizar planos sin nada encimado',
+    resumen: 'Crea un plano limpio desde cero o calca tu PDF/imagen de AutoCAD, agrega múltiples formas, medidas en metros, nombres y precios directo sobre el mapa.',
     duracion: '4 min',
     rutaDestino: '/desarrollos',
     etiquetaRuta: 'Abrir Desarrollos',
     pasos: [
       {
-        titulo: 'Sube el plano maestro en imagen o PDF',
+        titulo: 'Elige lienzo limpio o sube tu calca PDF/imagen',
         descripcion:
-          'Haz clic en "Subir plano (Imagen, PDF o SVG)". Si subes un PDF de varias páginas, arriba podrás elegir la página exacta donde viene la lotificación.',
-        consejo: 'Si todavía no tienes dibujo, usa "Crear plano desde cero (lienzo en blanco)" para trazar manzanas en cuadrícula.',
+          'Puedes empezar con un plano 100 % limpio sobre rejilla magnética o subir tu PDF/JPG como calca temporal. Al terminar puedes ocultar o quitar el fondo para que nada quede encimado.',
+        consejo: 'El botón «Imán anti-encime» alinea automáticamente esquinas y bordes para que ningún lote se empalme.',
       },
       {
-        titulo: 'Traza manzanas completas con "Manzana en cuadrícula"',
+        titulo: 'Combina formas de lote y elementos de urbanización',
         descripcion:
-          'Selecciona "Manzana en cuadrícula", haz clic y arrastra un rectángulo cubriendo toda una manzana. Elige la letra de manzana, filas, columnas y lote inicial, y pulsa Generar.',
+          'Usa Manzana (con separación y chaflán opcional), Rectángulo, Esquina con chaflán, Trapecio, Lote en L o Polígono libre; y dibuja Calles, Áreas verdes, Amenidades y Rotondas detrás de los lotes.',
+        consejo: 'Si alguna figura queda encimada, aparece una alerta roja con el botón «Separar encimados automáticamente».',
       },
       {
-        titulo: 'Ajusta esquinas o dibuja lotes irregulares',
+        titulo: 'Edita nombre, medidas en metros y precio directo en el plano',
         descripcion:
-          'Cambia a "Seleccionar / Mover" para arrastrar cualquier círculo blanco (esquina) o mover un lote completo. Para terrenos en esquina o con ángulos usa "Polígono libre" y cierra con doble clic o Enter.',
-        consejo: 'Baja la opacidad del fondo a 40% o 70% si quieres ver tus trazos con más contraste sobre el plano.',
+          'Haz clic en cualquier lote para escribir su Nombre/Clave, Frente × Fondo (o los 4 linderos Norte/Sur/Oriente/Poniente), ajustar su tamaño a metros reales y fijar Precio por m² o Total directo.',
       },
       {
-        titulo: 'Crea los lotes en 1 clic o lígalos a un CSV',
+        titulo: 'Guarda el plano y publícalo en vivo en el Portal',
         descripcion:
-          'Haz clic en un lote azul ("Sin lote") para darle de alta individualmente, o haz clic en un espacio vacío del plano y usa "Alta rápida en bloque" para crear todos los lotes trazados de una sola vez.',
-      },
-      {
-        titulo: 'Guarda el plano y verifica los colores en vivo',
-        descripcion:
-          'Pulsa "Guardar plano". A partir de ese momento cada lote se pinta automáticamente en el Admin y en el Portal: verde (disponible), ámbar (apartado), rojo (vendido) y gris (bloqueado).',
+          'Pulsa «Guardar plano» (o «Crear lotes en el plano» si trazaste una manzana nueva). Cada lote se pinta automáticamente: verde (disponible), ámbar (apartado), rojo (vendido) y gris (bloqueado).',
       },
     ],
     atajos: [
-      'Rueda del ratón: acercar / alejar hacia el cursor',
-      'Ctrl + Z / Ctrl + Y: deshacer y rehacer cambios',
-      'Enter: cerrar polígono libre · Esc: cancelar trazo',
-      'Duplicar figura: copia un lote del mismo tamaño al lado',
+      'Imán anti-encime: alinea lotes a rejilla y esquinas vecinas',
+      'Botón naranja (+) en un lado: agrega esquina · Doble clic en esquina: quitar',
+      'Duplicar al lado: crea copia exacta junto al lote sin encimar',
+      'Ctrl + Z / Ctrl + Y: deshacer y rehacer · Rueda: zoom al cursor',
     ],
   },
   {

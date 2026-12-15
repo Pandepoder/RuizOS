@@ -5,8 +5,10 @@ import { afterAll, describe, expect, it } from 'vitest'
 import {
   crearAlmacenamientoLocal,
   crearLotesEnBloquePlano,
+  editarLoteDesdePlano,
   guardarFondoPlanoDesarrollo,
   guardarMapaEditableDesarrollo,
+  listarLotes,
   obtenerCatalogoPublico,
   obtenerDesarrollo,
   validarMapaEditable,
@@ -142,5 +144,32 @@ describe('editor visual de planos (imagen base + polígonos editables + alta en 
 
     const interno = await obtenerDesarrollo(ctx, dev.id)
     expect(interno.mapa?.figuras).toHaveLength(3)
+
+    // 7. Editar nombre, medidas (linderos), superficie y precio directo desde el plano preservando propietario y comentarios internos
+    const editado = await editarLoteDesdePlano(ctx, {
+      id: suelto.id,
+      manzana: 'A',
+      numero: '3E',
+      clave: 'ESQ-A3',
+      tipo: 'Esquina',
+      superficie: '185.50',
+      precioM2: '2800.00',
+      linderos: {
+        norte: { metros: '10.00', colinda: 'Av. Las Flores' },
+        sur: { metros: '10.00', colinda: 'Lote A-4' },
+        oriente: { metros: '18.55', colinda: 'Parque Central' },
+        poniente: { metros: '18.55', colinda: 'Lote A-2' },
+      },
+    })
+    expect(editado.clave).toBe('ESQ-A3')
+    expect(editado.tipo).toBe('Esquina')
+    expect(editado.superficieM2).toBe('185.50')
+    expect(editado.precioCentavos).toBe(51_940_000)
+    expect(editado.linderos?.norte?.metros).toBe('10.00')
+    expect(editado.mapaPathId).toBe('A-3')
+
+    const todosLotes = await listarLotes(ctx, { desarrolloId: dev.id })
+    const verificado = todosLotes.find((l) => l.clave === 'ESQ-A3')
+    expect(verificado?.linderos?.oriente?.colinda).toBe('Parque Central')
   })
 })

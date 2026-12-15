@@ -832,6 +832,62 @@ export async function vincularFiguraLote(ctx: Contexto, entrada: unknown): Promi
   )
 }
 
+const EntradaEditarLoteDesdePlano = z.strictObject({
+  id,
+  manzana: texto(30).min(1, 'Captura la manzana.'),
+  numero: texto(30).min(1, 'Captura el número de lote.'),
+  clave: opcional(texto(60)),
+  tipo: texto(60).default('Habitacional'),
+  superficie,
+  precioM2: pesos,
+  linderos: linderos.optional(),
+})
+
+/**
+ * Actualiza nombre/clave, medidas (`linderos`), superficie y precio de un lote directamente
+ * desde el Editor Visual de Planos, conservando intactos `propietarioId`, `comentariosInternos`,
+ * `coto`, `estado` y `mapaPathId` bajo bloqueo `FOR UPDATE` (`A-07`, `C-09`).
+ */
+export async function editarLoteDesdePlano(ctx: Contexto, entrada: unknown): Promise<Lote> {
+  const datos = EntradaEditarLoteDesdePlano.parse(entrada)
+  autorizar(ctx.actor, 'editar_lotes')
+  return conMensajesDeUnicidad(() =>
+    enTransaccion(ctx, async (tx) => {
+      const actual = await bloquearLoteParaEscribir(tx, datos.id)
+      const claveFinal = datos.clave ?? claveDeLote({ coto: actual.coto, manzana: datos.manzana, numero: datos.numero })
+      const [actualizado] = await tx
+        .update(lotes)
+        .set({
+          manzana: datos.manzana,
+          numero: datos.numero,
+          clave: claveFinal,
+          tipo: datos.tipo,
+          superficieM2: centesimasASuperficie(datos.superficie),
+          precioM2Centavos: datos.precioM2,
+          precioCentavos: calcularPrecioLote(datos.superficie, datos.precioM2),
+          ...(datos.linderos !== undefined ? { linderos: datos.linderos } : {}),
+          updatedAt: ctx.ahora,
+        })
+        .where(eq(lotes.id, datos.id))
+        .returning()
+
+      await registrarBitacora(tx, ctx, {
+        accion: 'lote_editado_desde_plano',
+        tabla: 'lotes',
+        registroId: String(actual.id),
+        detalle: {
+          claveAnterior: actual.clave,
+          claveNueva: claveFinal,
+          superficieM2: centesimasASuperficie(datos.superficie),
+          precioCentavos: calcularPrecioLote(datos.superficie, datos.precioM2),
+        },
+      })
+
+      return actualizado!
+    }),
+  )
+}
+
 const EntradaBloqueLotesPlano = z.strictObject({
   desarrolloId: id,
   lotes: z
@@ -844,6 +900,7 @@ const EntradaBloqueLotesPlano = z.strictObject({
         tipo: texto(60).default('Habitacional'),
         superficie,
         precioM2: pesos,
+        linderos: linderos.optional(),
         mapaPathId: figuraMapa,
       }),
     )
@@ -880,6 +937,7 @@ export async function crearLotesEnBloquePlano(ctx: Contexto, entrada: unknown): 
         superficieM2: centesimasASuperficie(item.superficie),
         precioM2Centavos: item.precioM2,
         precioCentavos: calcularPrecioLote(item.superficie, item.precioM2),
+        linderos: item.linderos ?? null,
         mapaPathId: item.mapaPathId,
         createdBy: idDelActor(ctx.actor),
         createdAt: ctx.ahora,

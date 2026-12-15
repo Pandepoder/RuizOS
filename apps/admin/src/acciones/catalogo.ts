@@ -29,6 +29,7 @@ import {
   editarDesarrollo,
   editarEditorialDesarrollo,
   editarLote,
+  editarLoteDesdePlano,
   editarPoliticaDesarrollo,
   editarSimuladorDesarrollo,
   extenderVigenciaBloqueo,
@@ -497,6 +498,23 @@ export async function vincularFiguraLoteAccion(entrada: {
   }
 }
 
+type LinderosPlanoEntrada = Partial<Record<'norte' | 'sur' | 'oriente' | 'poniente', { metros?: string; colinda?: string }>>
+
+function normalizarLinderosPlano(l?: LinderosPlanoEntrada): Record<string, { metros: string; colinda: string }> | undefined {
+  if (!l) return undefined
+  const salida: Record<string, { metros: string; colinda: string }> = {}
+  let hay = false
+  for (const p of PUNTOS) {
+    const m = (l[p]?.metros ?? '').trim()
+    const col = (l[p]?.colinda ?? '').trim()
+    if (m || col) {
+      salida[p] = { metros: m, colinda: col }
+      hay = true
+    }
+  }
+  return hay ? salida : {}
+}
+
 /** Crea un lote individual ligado directamente a una figura dibujada en el editor de planos. */
 export async function crearLoteDesdePlanoAccion(entrada: {
   desarrolloId: number
@@ -507,9 +525,11 @@ export async function crearLoteDesdePlanoAccion(entrada: {
   tipo?: string
   superficie: string
   precioM2: string
+  linderos?: LinderosPlanoEntrada
   mapaPathId: string
 }): Promise<EstadoForm & { lote?: Lote }> {
   const c = await ctx()
+  const linderosLimpios = normalizarLinderosPlano(entrada.linderos)
   const r = await ejecutar(() =>
     crearLote(c, {
       desarrolloId: entrada.desarrolloId,
@@ -520,6 +540,7 @@ export async function crearLoteDesdePlanoAccion(entrada: {
       tipo: entrada.tipo || 'Habitacional',
       superficie: entrada.superficie,
       precioM2: entrada.precioM2,
+      ...(linderosLimpios ? { linderos: linderosLimpios } : {}),
       mapaPathId: entrada.mapaPathId,
     }),
   )
@@ -528,6 +549,41 @@ export async function crearLoteDesdePlanoAccion(entrada: {
   return {
     ok: true,
     mensaje: `Lote ${r.datos.clave} creado y ligado al plano.`,
+    lote: r.datos,
+  }
+}
+
+/** Actualiza nombre/clave, tipo, medidas (linderos), superficie y precio de un lote directamente desde el editor visual. */
+export async function actualizarLoteDesdePlanoAccion(entrada: {
+  id: number
+  manzana: string
+  numero: string
+  clave?: string
+  tipo?: string
+  superficie: string
+  precioM2: string
+  linderos?: LinderosPlanoEntrada
+}): Promise<EstadoForm & { lote?: Lote }> {
+  const c = await ctx()
+  const linderosLimpios = normalizarLinderosPlano(entrada.linderos)
+  const r = await ejecutar(() =>
+    editarLoteDesdePlano(c, {
+      id: entrada.id,
+      manzana: entrada.manzana,
+      numero: entrada.numero,
+      clave: entrada.clave ?? '',
+      tipo: entrada.tipo || 'Habitacional',
+      superficie: entrada.superficie,
+      precioM2: entrada.precioM2,
+      ...(linderosLimpios !== undefined ? { linderos: linderosLimpios } : {}),
+    }),
+  )
+  if (!r.ok) return r
+  revalidatePath('/desarrollos', 'layout')
+  revalidatePath('/lotes', 'layout')
+  return {
+    ok: true,
+    mensaje: `Lote ${r.datos.clave} actualizado (medidas y precio guardados).`,
     lote: r.datos,
   }
 }
@@ -543,6 +599,7 @@ export async function crearLotesBloquePlanoAccion(entrada: {
     tipo?: string
     superficie: string
     precioM2: string
+    linderos?: LinderosPlanoEntrada
     mapaPathId: string
   }[]
 }): Promise<EstadoForm & { creados?: Lote[] }> {
@@ -550,16 +607,20 @@ export async function crearLotesBloquePlanoAccion(entrada: {
   const r = await ejecutar(() =>
     crearLotesEnBloquePlano(c, {
       desarrolloId: entrada.desarrolloId,
-      lotes: entrada.lotes.map((item) => ({
-        coto: item.coto ?? '',
-        manzana: item.manzana,
-        numero: item.numero,
-        clave: item.clave ?? '',
-        tipo: item.tipo || 'Habitacional',
-        superficie: item.superficie,
-        precioM2: item.precioM2,
-        mapaPathId: item.mapaPathId,
-      })),
+      lotes: entrada.lotes.map((item) => {
+        const lind = normalizarLinderosPlano(item.linderos)
+        return {
+          coto: item.coto ?? '',
+          manzana: item.manzana,
+          numero: item.numero,
+          clave: item.clave ?? '',
+          tipo: item.tipo || 'Habitacional',
+          superficie: item.superficie,
+          precioM2: item.precioM2,
+          ...(lind ? { linderos: lind } : {}),
+          mapaPathId: item.mapaPathId,
+        }
+      }),
     }),
   )
   if (!r.ok) return r

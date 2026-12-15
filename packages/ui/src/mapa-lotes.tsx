@@ -18,6 +18,13 @@ export interface MapaParaDibujar {
   fondo?: { medioId: number; ancho: number; alto: number; opacidad?: number }
 }
 
+export interface LinderoEnMapa {
+  metros?: string | null
+  colinda?: string | null
+}
+
+export type LinderosEnMapa = Partial<Record<'norte' | 'sur' | 'oriente' | 'poniente', LinderoEnMapa>>
+
 export interface LoteEnMapa {
   loteId?: number
   figura: string
@@ -31,6 +38,7 @@ export interface LoteEnMapa {
   precioCentavos?: number
   precioM2Centavos?: number
   apartadoCentavos?: number
+  linderos?: LinderosEnMapa | null
 }
 
 interface CajaVista {
@@ -120,15 +128,19 @@ function estiloDecorativo(id: string): { fill: string; fillOpacity: number; stro
   }
   // Áreas verdes, reservas ecológicas y parques
   if (/^(?:zona-verde|parque|area-verde|areadereserva|path5780)/i.test(id)) {
-    return { fill: '#cfe6d7', fillOpacity: 0.82, stroke: '#5c9173', strokeWidth: 1, opacity: 0.9 }
+    return { fill: '#cfe6d7', fillOpacity: 0.84, stroke: '#5c9173', strokeWidth: 1.1, opacity: 0.92 }
   }
-  // Áreas de donación / equipamiento / casa club
-  if (/^(?:zona-donacion|zona-amenidad)/i.test(id)) {
-    return { fill: '#e2ecf2', fillOpacity: 0.82, stroke: '#7a95a8', strokeWidth: 1, opacity: 0.88 }
+  // Rotondas / glorietas
+  if (/^(?:rotonda|glorieta)/i.test(id)) {
+    return { fill: '#f4e7c8', fillOpacity: 0.88, stroke: '#c49a31', strokeWidth: 1.3, opacity: 0.94 }
+  }
+  // Áreas de donación / equipamiento / casa club / alberca / caseta / cancha
+  if (/^(?:zona-donacion|zona-amenidad|alberca|caseta|cancha)/i.test(id)) {
+    return { fill: '#dbeafe', fillOpacity: 0.82, stroke: '#60a5fa', strokeWidth: 1.1, opacity: 0.9 }
   }
   // Vialidades y avenidas pavimentadas
   if (/^(?:vialidad|avenida|boulevard|circuito)/i.test(id)) {
-    return { fill: '#eef2f5', fillOpacity: 0.95, stroke: '#cbd5e1', strokeWidth: 0.9, opacity: 0.95 }
+    return { fill: '#e9eef3', fillOpacity: 0.95, stroke: '#cbd5e1', strokeWidth: 0.95, opacity: 0.96 }
   }
   // Contornos de traza general o polígono envolvente
   if (/^(?:cad-marco|path21|path253)$/i.test(id)) {
@@ -701,7 +713,7 @@ export function MapaLotes({
             aria-label={titulo}
             className="size-full select-none"
           >
-            {mapa.fondo && Number.isInteger(mapa.fondo.medioId) && mapa.fondo.medioId > 0 ? (
+            {mapa.fondo && Number.isInteger(mapa.fondo.medioId) && mapa.fondo.medioId > 0 && (mapa.fondo.opacidad ?? 1) > 0 ? (
               <image
                 href={`/api/medios/${mapa.fondo.medioId}`}
                 x={0}
@@ -713,9 +725,10 @@ export function MapaLotes({
                 pointerEvents="none"
               />
             ) : null}
-            {mapa.figuras.map((f) => {
-              const lote = porFigura.get(f.id)
-              if (!lote) {
+            {/* Capa 1: elementos urbanísticos/decorativos siempre detrás de los lotes */}
+            {mapa.figuras
+              .filter((f) => !porFigura.has(f.id))
+              .map((f) => {
                 const deco = estiloDecorativo(f.id)
                 return (
                   <path
@@ -735,101 +748,106 @@ export function MapaLotes({
                     pointerEvents="none"
                   />
                 )
-              }
+              })}
+            {/* Capa 2: lotes interactivos siempre al frente */}
+            {mapa.figuras
+              .filter((f) => porFigura.has(f.id))
+              .map((f) => {
+                const lote = porFigura.get(f.id)!
 
-              const pintura = PINTURA_LOTE[lote.estado]
-              const esSeleccionada = seleccionada === f.id
-              const esHover = hoverFigura === f.id
-              const atenuada =
-                (filtroEstado !== 'todos' && filtroEstado !== lote.estado) ||
-                (filtroManzana !== 'todas' && lote.manzana !== filtroManzana)
-              const resaltada = esSeleccionada || esHover
+                const pintura = PINTURA_LOTE[lote.estado]
+                const esSeleccionada = seleccionada === f.id
+                const esHover = hoverFigura === f.id
+                const atenuada =
+                  (filtroEstado !== 'todos' && filtroEstado !== lote.estado) ||
+                  (filtroManzana !== 'todas' && lote.manzana !== filtroManzana)
+                const resaltada = esSeleccionada || esHover
 
-              return (
-                <path
-                  key={f.id}
-                  id={f.id}
-                  data-estado={lote.estado}
-                  d={f.d}
-                  transform={f.transform}
-                  fill={atenuada ? (modoOscuro ? '#1e293b' : '#f1f5f9') : resaltada ? pintura.fillHover : pintura.fill}
-                  fillOpacity={
-                    atenuada
-                      ? mapa.fondo
-                        ? 0.2
-                        : 0.35
-                      : resaltada
-                        ? mapa.fondo
-                          ? 0.78
-                          : 0.94
-                        : mapa.fondo
-                          ? 0.52
-                          : pintura.opacity
-                  }
-                  stroke={
-                    esSeleccionada
-                      ? modoOscuro
-                        ? '#f8fafc'
-                        : '#0f172a'
-                      : atenuada
+                return (
+                  <path
+                    key={f.id}
+                    id={f.id}
+                    data-estado={lote.estado}
+                    d={f.d}
+                    transform={f.transform}
+                    fill={atenuada ? (modoOscuro ? '#1e293b' : '#f1f5f9') : resaltada ? pintura.fillHover : pintura.fill}
+                    fillOpacity={
+                      atenuada
+                        ? mapa.fondo && (mapa.fondo.opacidad ?? 1) > 0
+                          ? 0.2
+                          : 0.35
+                        : resaltada
+                          ? mapa.fondo && (mapa.fondo.opacidad ?? 1) > 0
+                            ? 0.78
+                            : 0.94
+                          : mapa.fondo && (mapa.fondo.opacidad ?? 1) > 0
+                            ? 0.52
+                            : pintura.opacity
+                    }
+                    stroke={
+                      esSeleccionada
                         ? modoOscuro
-                          ? '#334155'
-                          : '#cbd5e1'
-                        : pintura.stroke
-                  }
-                  strokeWidth={esSeleccionada ? 2.4 : esHover ? 1.8 : 1.05}
-                  vectorEffect="non-scaling-stroke"
-                  role="button"
-                  tabIndex={!atenuada && focoActivoId === f.id ? 0 : -1}
-                  aria-label={lote.etiqueta}
-                  aria-pressed={esSeleccionada}
-                  onMouseEnter={() => setHoverFigura(f.id)}
-                  onMouseLeave={() => setHoverFigura((actual) => (actual === f.id ? null : actual))}
-                  onFocus={() => {
-                    setFocoFigura(f.id)
-                    setHoverFigura(f.id)
-                  }}
-                  onBlur={() => setHoverFigura((actual) => (actual === f.id ? null : actual))}
-                  onClick={() => {
-                    if (ignorarClickRef.current) return
-                    setFocoFigura(f.id)
-                    setSeleccionada((actual) => (actual === f.id ? null : f.id))
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
+                          ? '#f8fafc'
+                          : '#0f172a'
+                        : atenuada
+                          ? modoOscuro
+                            ? '#334155'
+                            : '#cbd5e1'
+                          : pintura.stroke
+                    }
+                    strokeWidth={esSeleccionada ? 2.4 : esHover ? 1.8 : 1.05}
+                    vectorEffect="non-scaling-stroke"
+                    role="button"
+                    tabIndex={!atenuada && focoActivoId === f.id ? 0 : -1}
+                    aria-label={lote.etiqueta}
+                    aria-pressed={esSeleccionada}
+                    onMouseEnter={() => setHoverFigura(f.id)}
+                    onMouseLeave={() => setHoverFigura((actual) => (actual === f.id ? null : actual))}
+                    onFocus={() => {
+                      setFocoFigura(f.id)
+                      setHoverFigura(f.id)
+                    }}
+                    onBlur={() => setHoverFigura((actual) => (actual === f.id ? null : actual))}
+                    onClick={() => {
+                      if (ignorarClickRef.current) return
                       setFocoFigura(f.id)
                       setSeleccionada((actual) => (actual === f.id ? null : f.id))
-                      return
-                    }
-                    if (figurasInteractivas.length <= 1) return
-                    const idxActual = figurasInteractivas.indexOf(f.id)
-                    if (idxActual < 0) return
-                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      moverFocoA(figurasInteractivas[(idxActual + 1) % figurasInteractivas.length]!)
-                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      moverFocoA(figurasInteractivas[(idxActual - 1 + figurasInteractivas.length) % figurasInteractivas.length]!)
-                    } else if (e.key === 'Home') {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      moverFocoA(figurasInteractivas[0]!)
-                    } else if (e.key === 'End') {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      moverFocoA(figurasInteractivas[figurasInteractivas.length - 1]!)
-                    }
-                  }}
-                  className={cn(
-                    'mapa-parcela cursor-pointer transition-opacity duration-150 focus-visible:outline-none',
-                    esSeleccionada ? 'lote-seleccionado-animado' : '',
-                  )}
-                />
-              )
-            })}
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setFocoFigura(f.id)
+                        setSeleccionada((actual) => (actual === f.id ? null : f.id))
+                        return
+                      }
+                      if (figurasInteractivas.length <= 1) return
+                      const idxActual = figurasInteractivas.indexOf(f.id)
+                      if (idxActual < 0) return
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        moverFocoA(figurasInteractivas[(idxActual + 1) % figurasInteractivas.length]!)
+                      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        moverFocoA(figurasInteractivas[(idxActual - 1 + figurasInteractivas.length) % figurasInteractivas.length]!)
+                      } else if (e.key === 'Home') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        moverFocoA(figurasInteractivas[0]!)
+                      } else if (e.key === 'End') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        moverFocoA(figurasInteractivas[figurasInteractivas.length - 1]!)
+                      }
+                    }}
+                    className={cn(
+                      'mapa-parcela cursor-pointer transition-opacity duration-150 focus-visible:outline-none',
+                      esSeleccionada ? 'lote-seleccionado-animado' : '',
+                    )}
+                  />
+                )
+              })}
 
             {mapa.textos.map((t, i) => (
               <text
@@ -929,6 +947,39 @@ export function MapaLotes({
                       <span className="block text-[11px] text-tenue">Precio por m²</span>
                       <span className="cifra mt-0.5 block font-semibold text-texto">{moneda(seleccionado.precioM2Centavos)}</span>
                     </div>
+                  </div>
+                ) : null}
+
+                {seleccionado.linderos &&
+                (['norte', 'sur', 'oriente', 'poniente'] as const).some(
+                  (lado) => seleccionado.linderos?.[lado]?.metros || seleccionado.linderos?.[lado]?.colinda,
+                ) ? (
+                  <div className="rounded-control border border-borde bg-superficie-tenue/55 p-2.5 text-xs">
+                    <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-tenue uppercase">
+                      Medidas y linderos
+                    </span>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      {(
+                        [
+                          ['norte', 'Norte'],
+                          ['sur', 'Sur'],
+                          ['oriente', 'Oriente'],
+                          ['poniente', 'Poniente'],
+                        ] as const
+                      ).map(([clave, tituloLado]) => {
+                        const info = seleccionado.linderos?.[clave]
+                        if (!info?.metros && !info?.colinda) return null
+                        return (
+                          <div key={clave}>
+                            <dt className="text-[10px] text-tenue">{tituloLado}</dt>
+                            <dd className="cifra font-medium text-texto">
+                              {info.metros ? `${info.metros} m` : '—'}
+                              {info.colinda ? <span className="block truncate text-[10px] font-normal text-tenue">{info.colinda}</span> : null}
+                            </dd>
+                          </div>
+                        )
+                      })}
+                    </dl>
                   </div>
                 ) : null}
 

@@ -95,13 +95,20 @@ function mapaDeDemostracion(): { svg: string; csv: string } {
         d = `M ${x},${y} L ${x + ancho},${y + off} L ${x + ancho - off},${y + alto} L ${x},${y + alto} Z`
       }
 
-      if (m === 3 && col >= 1) {
-        // M4 lotes 2,3,5,6 ordenados en columna lateral junto al parque
-        const rx = 384 + (row * 44)
-        const ry = 224 + (col - 1) * 58 + (l % 2) * 10
-        d = `M ${rx},${ry} l 38,-6 v 48 h -38 Z`
+      if (m === 3) {
+        // Manzana 4: 2 columnas × 3 filas limpias junto al parque (sin encimar ningún lote)
+        const colM4 = l % 2
+        const rowM4 = Math.floor(l / 2)
+        const wM4 = 44
+        const hM4 = 37
+        const rx = 382 + colM4 * (wM4 + 8)
+        const ry = 224 + rowM4 * (hM4 + 8)
+        d =
+          colM4 === 1 && rowM4 === 0
+            ? `M ${rx},${ry} h ${wM4 - 8} l 8,8 v ${hM4 - 8} h ${-wM4} Z`
+            : `M ${rx},${ry} h ${wM4} v ${hM4} h ${-wM4} Z`
         figuras.push(`<path id="${id}" d="${d}" />`)
-        textos.push(`<text x="${rx + 15}" y="${ry + 25}" font-size="9">${l + 1}</text>`)
+        textos.push(`<text x="${rx + wM4 / 2 - 3}" y="${ry + hM4 / 2 + 3}" font-size="9">${l + 1}</text>`)
       } else {
         figuras.push(`<path id="${id}" d="${d}" />`)
         textos.push(`<text x="${x + ancho / 2 - 4}" y="${y + alto / 2 + 4}" font-size="10">${l + 1}</text>`)

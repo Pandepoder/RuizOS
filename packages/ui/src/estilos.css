@@ -1141,3 +1141,115 @@ html.ri-scroll-lock {
 .foto-brillo-demo {
   animation: ruiz-foto-brillo 2.8s ease-in-out infinite;
 }
+
+@keyframes ruiz-demo-escena {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ruiz-demo-progreso {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ruiz-demo-ripple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.95;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes ruiz-demo-trazo {
+  0% {
+    stroke-dashoffset: 160;
+    fill-opacity: 0.08;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0.55;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0.72;
+  }
+}
+
+@keyframes ruiz-demo-pop {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes ruiz-demo-cursor-clic {
+  0% {
+    transform: translate(0px, 0px);
+  }
+  45% {
+    transform: translate(56px, 24px);
+  }
+  65% {
+    transform: translate(56px, 24px) scale(0.86);
+  }
+  80% {
+    transform: translate(56px, 24px) scale(1);
+  }
+  100% {
+    transform: translate(0px, 0px);
+  }
+}
+
+.demo-escena-entrada {
+  animation: ruiz-demo-escena 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.demo-barra-progreso {
+  transform-origin: left center;
+  animation: ruiz-demo-progreso 3.6s linear both;
+}
+
+.demo-ripple-clic {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-demo-ripple 1.8s ease-out infinite;
+}
+
+.demo-trazo-vivo {
+  stroke-dasharray: 160;
+  animation: ruiz-demo-trazo 2.6s ease-in-out infinite;
+}
+
+.demo-cota-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-demo-pop 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.demo-cursor-clic {
+  transform-box: fill-box;
+  transform-origin: top left;
+  animation: ruiz-demo-cursor-clic 3.2s ease-in-out infinite;
+}
