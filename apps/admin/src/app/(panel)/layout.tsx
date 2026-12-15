@@ -1,6 +1,7 @@
 import { puede } from '@ruiz/auth'
 import { SelloSeguridad } from '@ruiz/ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, Suspense } from 'react'
+import { BotonGuiaContextual } from '@/componentes/boton-guia-contextual'
 import { requerirStaff } from '@/servidor/auth'
 import { BotonSalir } from './salir'
 import { BarraContextualAdmin, type EnlaceSidebar, SidebarPanel } from './sidebar'
@@ -44,6 +45,7 @@ export default async function DisenoPanel({ children }: { children: ReactNode })
     { href: '/bitacora', etiqueta: 'Bitácora', grupo: 'Gobierno', visible: puede(actor, 'ver_bitacora') },
     // Ocultar no es proteger: la página y cada operación vuelven a autorizar.
     { href: '/usuarios', etiqueta: 'Usuarios', grupo: 'Gobierno', visible: puede(actor, 'administrar_usuarios') },
+    { href: '/guias', etiqueta: 'Guías y tutoriales', grupo: 'Gobierno', visible: true },
     { href: '/mi-cuenta', etiqueta: 'Mi cuenta', grupo: 'Gobierno', visible: true },
   ]
 
@@ -61,8 +63,13 @@ export default async function DisenoPanel({ children }: { children: ReactNode })
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 hidden h-14 items-center justify-between gap-4 border-b border-oscuro-suave bg-oscuro px-8 text-sobre-marca md:flex">
           <BarraContextualAdmin enlaces={enlaces} />
-          {/* En tableta no cabe junto a la barra contextual: se muestra desde lg. */}
-          <SelloSeguridad texto="Doble factor verificado" className="hidden shrink-0 border-sobre-marca/25 bg-oscuro-suave text-sobre-marca lg:inline-flex" />
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Suspense fallback={null}>
+              <BotonGuiaContextual />
+            </Suspense>
+            {/* En tableta no cabe junto a la barra contextual: se muestra desde lg. */}
+            <SelloSeguridad texto="Doble factor verificado" className="hidden shrink-0 border-sobre-marca/25 bg-oscuro-suave text-sobre-marca lg:inline-flex" />
+          </div>
         </header>
         <main id="contenido-principal" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8 focus:outline-none">
           <div className="mx-auto max-w-6xl">

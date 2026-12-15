@@ -23,6 +23,7 @@ import { CamposDesarrollo, CamposLote } from '@/componentes/campos-catalogo'
 import { DiffAuditoria } from '@/componentes/diff-auditoria'
 import { EditorPlanoVisual } from '@/componentes/editor-plano-visual'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { FormularioAjustePreciosMasivo, FormularioAutoVincularMapa } from '@/componentes/herramientas-desarrollo'
 import { VinculadorFigurasMapa } from '@/componentes/vinculador-figuras-mapa'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
@@ -350,6 +351,7 @@ export default async function PaginaDesarrollo({
       {/* PESTAÑA: EDITOR VISUAL DE PLANO (imagen JPG/PNG/WebP, PDF AutoCAD o SVG + trazado editable de lotes) */}
       {tab === 'mapa' ? (
         <div className="grid gap-6">
+          <GuiaRapidaPagina guiaId="editor-plano" abiertaPorDefecto={!mapa || mapa.figuras.length === 0} />
           <EditorPlanoVisual
             desarrolloId={desarrollo.id}
             desarrolloNombre={desarrollo.nombre}

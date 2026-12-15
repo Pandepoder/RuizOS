@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { clonarDesarrolloAccion, crearDesarrolloAccion } from '@/acciones/catalogo'
 import { CamposNuevoDesarrollo } from '@/componentes/campos-nuevo-desarrollo'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { oNoEncontrado } from '@/servidor/paginas'
 
@@ -39,6 +40,8 @@ export default async function PaginaDesarrollos() {
           ) : null
         }
       />
+
+      <GuiaRapidaPagina guiaId="desarrollos" abiertaPorDefecto={desarrollos.length === 0} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">

@@ -85,6 +85,73 @@ export default async function Inicio() {
         </Alerta>
       ) : null}
 
+      {totalLotes === 0 ? (
+        <Tarjeta className="grid gap-4 border-acento/50 bg-superficie">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-bold tracking-widest text-marca uppercase">Primeros pasos en RuizOS</p>
+              <h2 className="text-lg font-semibold text-texto">Pon en marcha tu primer desarrollo en 4 pasos</h2>
+              <p className="text-xs text-tenue">
+                Sigue esta guía rápida o abre el centro completo de tutoriales en cualquier momento con el botón <strong>? Guía de esta pantalla</strong> arriba.
+              </p>
+            </div>
+            <Link
+              href="/guias"
+              className="inline-flex shrink-0 items-center rounded-control border border-borde bg-fondo px-3.5 py-2 text-xs font-semibold text-texto hover:border-oscuro"
+            >
+              Ver todos los tutoriales →
+            </Link>
+          </div>
+          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-marca">1. Crea tu desarrollo</p>
+                <p className="text-xs text-tenue">Registra nombre, ubicación, apartado y enganche mínimo.</p>
+              </div>
+              <Link href="/desarrollos" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
+                Ir a Desarrollos →
+              </Link>
+            </li>
+            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-marca">2. Sube el plano y traza lotes</p>
+                <p className="text-xs text-tenue">Carga tu imagen o PDF de AutoCAD y traza manzanas clicables encima.</p>
+              </div>
+              <Link href="/desarrollos" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
+                Abrir Editor de planos →
+              </Link>
+            </li>
+            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-marca">3. Fotos y cuentas bancarias</p>
+                <p className="text-xs text-tenue">Personaliza las 31 fotos de la web y agrega tus cuentas para recibir pagos.</p>
+              </div>
+              <Link href="/configuracion?tab=imagenes" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
+                Imágenes del sitio →
+              </Link>
+            </li>
+            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-marca">4. Aprende ventas y caja</p>
+                <p className="text-xs text-tenue">Consulta los tutoriales paso a paso de apartados, recibos PDF y portal cliente.</p>
+              </div>
+              <Link href="/guias" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
+                Abrir guías y tutoriales →
+              </Link>
+            </li>
+          </ol>
+        </Tarjeta>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-borde bg-superficie px-4 py-2.5 text-xs">
+          <span className="text-tenue">
+            ¿Necesitas repasar cómo subir planos, formalizar una venta, registrar un pago o cambiar fotos del sitio?
+          </span>
+          <Link href="/guias" className="font-semibold text-marca underline-offset-4 hover:underline">
+            Abrir guías y tutoriales paso a paso →
+          </Link>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tarjeta interactiva className="animar-entrada escalon-1">
           <div className="flex items-center justify-between gap-2">
