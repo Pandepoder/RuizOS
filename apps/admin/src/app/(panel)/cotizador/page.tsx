@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { convertirCotizacionEnApartadoAccion, descartarCotizacionAccion, extenderVigenciaCotizacionAccion } from '@/acciones/cotizaciones'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { CotizadorInteractivo } from './cotizador-interactivo'
 
@@ -71,6 +72,8 @@ export default async function PaginaCotizador({
           </form>
         }
       />
+
+      <GuiaRapidaPagina guiaId="ventas-apartados" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Tarjeta>

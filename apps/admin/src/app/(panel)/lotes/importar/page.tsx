@@ -3,6 +3,7 @@ import { COLUMNAS_IMPORTACION, MAX_FILAS_IMPORTACION } from '@ruiz/operaciones'
 import { EncabezadoSeccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { requerirStaff } from '@/servidor/auth'
 import { FormularioActualizacionCsv, FormularioImportacion } from './formulario'
 
@@ -21,6 +22,8 @@ export default async function PaginaImportar() {
         titulo="Carga y actualización masiva de lotes"
         subtitulo={`Archivo CSV de hasta 1 MB y ${MAX_FILAS_IMPORTACION.toLocaleString('es-MX')} filas. En Excel: Archivo → Guardar como → «CSV UTF-8 (delimitado por comas)».`}
       />
+
+      <GuiaRapidaPagina guiaId="lotes-csv" />
 
       <Tarjeta>
         <h2 className="mb-1 font-semibold">1. Crear lotes nuevos</h2>

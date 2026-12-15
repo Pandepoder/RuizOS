@@ -4,6 +4,7 @@ import { EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/
 import { notFound } from 'next/navigation'
 import { cambiarRolStaffAccion, desactivarStaffAccion, reactivarStaffAccion, restablecer2faStaffAccion } from '@/acciones/staff'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { ETIQUETA_ROL } from '../layout'
 import { FormularioAlta } from './formulario-alta'
@@ -22,6 +23,8 @@ export default async function PaginaUsuarios() {
         titulo="Usuarios del personal"
         subtitulo="Gestión de cuentas internas por rol RBAC, verificación TOTP 2FA obligatoria y revocación inmediata de sesiones."
       />
+
+      <GuiaRapidaPagina guiaId="equipo-seguridad" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">

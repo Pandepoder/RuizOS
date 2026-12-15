@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { cancelarConvenioAccion } from '@/acciones/pagos'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { formatearFecha } from '../ventas/etiquetas'
 
@@ -24,6 +25,8 @@ export default async function PaginaConvenios() {
         titulo="Convenios de pago"
         subtitulo="Para crear un nuevo convenio, entra al detalle de la venta correspondiente."
       />
+
+      <GuiaRapidaPagina guiaId="cobranza-caja" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">

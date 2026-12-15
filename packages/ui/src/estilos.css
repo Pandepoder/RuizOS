@@ -1253,3 +1253,151 @@ html.ri-scroll-lock {
   transform-origin: top left;
   animation: ruiz-demo-cursor-clic 3.2s ease-in-out infinite;
 }
+
+@keyframes ruiz-demo-escaner-y {
+  0% {
+    transform: translateY(0px);
+    opacity: 0.4;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(58px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0px);
+    opacity: 0.4;
+  }
+}
+
+@keyframes ruiz-demo-vuelo-x {
+  0% {
+    transform: translateX(0px) scale(0.92);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  78% {
+    transform: translateX(96px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(112px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes ruiz-demo-deslizar-recibo {
+  0%,
+  12% {
+    transform: translateY(-14px);
+    opacity: 0.2;
+  }
+  45%,
+  85% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-14px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes ruiz-demo-cambio-estado {
+  0%,
+  32% {
+    fill: #10b981;
+    stroke: #065f46;
+  }
+  50%,
+  88% {
+    fill: #f59e0b;
+    stroke: #92400e;
+  }
+  100% {
+    fill: #10b981;
+    stroke: #065f46;
+  }
+}
+
+@keyframes ruiz-demo-llenado-campo {
+  0%,
+  10% {
+    transform: scaleX(0.12);
+  }
+  55%,
+  88% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0.12);
+  }
+}
+
+@keyframes ruiz-demo-pulso-sello {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+}
+
+@keyframes ruiz-demo-subir-tarjeta {
+  0%,
+  15% {
+    transform: translateY(10px);
+    opacity: 0.15;
+  }
+  45%,
+  88% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(10px);
+    opacity: 0.15;
+  }
+}
+
+.demo-escaner-y {
+  animation: ruiz-demo-escaner-y 2.8s ease-in-out infinite;
+}
+
+.demo-vuelo-x {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-demo-vuelo-x 2.8s ease-in-out infinite;
+}
+
+.demo-deslizar-recibo {
+  animation: ruiz-demo-deslizar-recibo 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.demo-cambio-estado {
+  animation: ruiz-demo-cambio-estado 3.2s ease-in-out infinite;
+}
+
+.demo-llenado-campo {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: ruiz-demo-llenado-campo 3s ease-in-out infinite;
+}
+
+.demo-pulso-sello {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-demo-pulso-sello 2.2s ease-in-out infinite;
+}
+
+.demo-subir-tarjeta {
+  animation: ruiz-demo-subir-tarjeta 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}

@@ -28,6 +28,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { marcarIncidenciaMigracionAccion } from '@/acciones/integridad'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { VerificadorIntegridad } from './verificador-integridad'
 
@@ -198,6 +199,8 @@ export default async function PaginaIntegridad({
           </Insignia>
         }
       />
+
+      <GuiaRapidaPagina guiaId="equipo-seguridad" />
 
       <nav aria-label="Secciones de integridad y operación" className="flex flex-wrap gap-2 border-b border-borde pb-2">
         {(
