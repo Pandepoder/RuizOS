@@ -5,16 +5,18 @@
  * saneados y control de estado con motivo auditado.
  */
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { autorizar } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { ErrorDeNegocio } from '@ruiz/dominio'
 import { and, asc, count, eq, isNull, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { type Contexto, idDelActor } from '../contexto'
+import { type ServicioAlmacenamiento, validarArchivoSubido } from '../infra/almacenamiento'
 import { enTransaccion, registrarBitacora } from '../transaccion'
 import { clave, id, opcional, pesos, rutaImagenSegura, texto, textoLargo } from './esquemas'
-import { LIMITE_BYTES_SVG, mapaDesdeSvg } from './mapa-svg'
+import { LIMITE_BYTES_SVG, mapaDesdeSvg, validarMapaEditable } from './mapa-svg'
+import { MIMES_MEDIO_PUBLICO, limpiarMetadatosImagen, urlMedioPublico } from './medios'
 
 const { cuentasBancarias, desarrollos, lotes, mediosPublicos, plantillasContrato } = esquema
 
@@ -415,7 +417,13 @@ export async function obtenerChecklistPublicacionDesarrollo(
   const plantillasContratoActivas = resumenPlantillas?.total ?? 0
 
   const pendientes: string[] = []
-  if (!tieneMapa) pendientes.push('Subir plano SVG del desarrollo')
+  if (!tieneMapa) {
+    pendientes.push(
+      d.mapa?.fondo
+        ? 'Trazar al menos un lote sobre el plano en el editor visual'
+        : 'Subir plano (imagen, PDF o SVG) del desarrollo',
+    )
+  }
   if (totalLotes === 0) pendientes.push('Cargar inventario de lotes (CSV o alta manual)')
   else if (lotesDisponibles === 0) pendientes.push('Activar al menos un lote disponible')
   if (tieneMapa && totalLotes > 0 && lotesConFigura === 0) pendientes.push('Vincular figuras del plano SVG con lotes')
@@ -538,5 +546,225 @@ export async function guardarMapaDesarrollo(ctx: Contexto, entrada: unknown): Pr
     })
 
     return { figuras: mapa.figuras.length, textos: mapa.textos.length, lotesSinFigura }
+  })
+}
+
+export const LIMITE_BYTES_FONDO_PLANO = 8 * 1024 * 1024 // 8 MB para planos arquitectónicos nítidos
+
+const EntradaFondoPlano = z.strictObject({
+  desarrolloId: id,
+  ancho: z.coerce.number().int().min(100).max(20_000),
+  alto: z.coerce.number().int().min(100).max(20_000),
+  nombreOriginal: texto(180).min(1),
+  conservarFiguras: z.boolean().default(false),
+})
+
+/**
+ * Sube una imagen base de plano maestro (JPG/PNG/WEBP o PDF rasterizado en navegador),
+ * limpia metadatos EXIF/XMP, la almacena como medio público (`entidad = 'etapa'`) y deja
+ * listo el lienzo editable del desarrollo para trazar lotes encima.
+ */
+export async function guardarFondoPlanoDesarrollo(
+  ctx: Contexto,
+  almacenamiento: ServicioAlmacenamiento,
+  entrada: unknown,
+  bytes: Uint8Array,
+): Promise<{ medioId: number; url: string; ancho: number; alto: number; mapa: esquema.MapaDesarrollo }> {
+  const datos = EntradaFondoPlano.parse(entrada)
+  autorizar(ctx.actor, 'editar_desarrollos')
+
+  const [des] = await ctx.db
+    .select({ id: desarrollos.id, nombre: desarrollos.nombre, mapa: desarrollos.mapa })
+    .from(desarrollos)
+    .where(eq(desarrollos.id, datos.desarrolloId))
+  if (!des) throw new ErrorDeNegocio('desarrollo_no_encontrado', 'El desarrollo no existe.')
+
+  const archivo = validarArchivoSubido({
+    bytes,
+    nombreOriginal: datos.nombreOriginal,
+    mimesPermitidos: MIMES_MEDIO_PUBLICO,
+    maxBytes: LIMITE_BYTES_FONDO_PLANO,
+  })
+  const mimePublico = archivo.mime as (typeof MIMES_MEDIO_PUBLICO)[number]
+  const bytesLimpios = limpiarMetadatosImagen(bytes, mimePublico)
+  if (bytesLimpios.byteLength === 0) {
+    throw new ErrorDeNegocio('archivo_corrupto', 'La imagen del plano quedó vacía tras limpiar metadatos.')
+  }
+  const sha256Limpio = createHash('sha256').update(bytesLimpios).digest('hex')
+  const storageKey = `publico/etapa/${randomUUID()}.${archivo.extension}`
+
+  await almacenamiento.guardar({ clave: storageKey, bytes: bytesLimpios, mime: mimePublico })
+
+  try {
+    return await enTransaccion(ctx, async (tx) => {
+      const [medio] = await tx
+        .insert(mediosPublicos)
+        .values({
+          entidad: 'etapa',
+          entidadId: datos.desarrolloId,
+          rol: 'portada',
+          orden: 0,
+          titulo: `Plano maestro · ${des.nombre}`.slice(0, 140),
+          subtitulo: `${datos.ancho}×${datos.alto} px`,
+          altText: `Plano maestro de ${des.nombre}`.slice(0, 200),
+          storageKey,
+          nombreOriginal: archivo.nombreSeguro,
+          mime: mimePublico,
+          tamanoBytes: bytesLimpios.byteLength,
+          sha256: sha256Limpio,
+          estado: 'activo',
+          subidoPor: idDelActor(ctx.actor),
+          createdAt: ctx.ahora,
+        })
+        .returning()
+
+      const figurasPrevias = datos.conservarFiguras && des.mapa ? des.mapa.figuras : []
+      const textosPrevios = datos.conservarFiguras && des.mapa ? des.mapa.textos : []
+      const mapa: esquema.MapaDesarrollo = validarMapaEditable({
+        viewBox: [0, 0, datos.ancho, datos.alto],
+        figuras: figurasPrevias,
+        textos: textosPrevios,
+        fondo: {
+          medioId: medio!.id,
+          ancho: datos.ancho,
+          alto: datos.alto,
+          opacidad: 1,
+        },
+      })
+
+      await tx.update(desarrollos).set({ mapa, updatedAt: ctx.ahora }).where(eq(desarrollos.id, datos.desarrolloId))
+
+      await registrarBitacora(tx, ctx, {
+        accion: 'plano_fondo_actualizado',
+        tabla: 'desarrollos',
+        registroId: String(datos.desarrolloId),
+        detalle: {
+          medioId: medio!.id,
+          ancho: datos.ancho,
+          alto: datos.alto,
+          tamanoBytes: bytesLimpios.byteLength,
+          sha256: sha256Limpio,
+          conservarFiguras: datos.conservarFiguras,
+        },
+      })
+
+      return {
+        medioId: medio!.id,
+        url: urlMedioPublico(medio!.id),
+        ancho: datos.ancho,
+        alto: datos.alto,
+        mapa,
+      }
+    })
+  } catch (e) {
+    await almacenamiento.eliminar(storageKey).catch(() => {})
+    throw e
+  }
+}
+
+const EntradaMapaEditableSchema = z.strictObject({
+  desarrolloId: id,
+  viewBox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  figuras: z.array(
+    z.strictObject({
+      id: z.string().min(1).max(64),
+      d: z.string().min(1).max(20_000),
+      transform: z.string().max(300).optional(),
+    }),
+  ),
+  textos: z.array(
+    z.strictObject({
+      x: z.number(),
+      y: z.number(),
+      texto: z.string().max(80),
+      tamano: z.number(),
+      transform: z.string().max(300).optional(),
+    }),
+  ),
+  fondo: z
+    .strictObject({
+      medioId: id,
+      ancho: z.number(),
+      alto: z.number(),
+      opacidad: z.number().optional(),
+    })
+    .nullable()
+    .optional(),
+})
+
+/**
+ * Guarda cambios realizados desde el editor visual de planos (polígonos, cuadrículas de manzanas,
+ * etiquetas y opacidad del plano base) pasando por la misma lista blanca anti-XSS que `mapaDesdeSvg`.
+ */
+export async function guardarMapaEditableDesarrollo(
+  ctx: Contexto,
+  entrada: unknown,
+): Promise<{ figuras: number; textos: number; lotesSinFigura: string[]; tieneFondo: boolean }> {
+  const datos = EntradaMapaEditableSchema.parse(entrada)
+  autorizar(ctx.actor, 'editar_desarrollos')
+
+  const mapa = validarMapaEditable({
+    viewBox: datos.viewBox,
+    figuras: datos.figuras,
+    textos: datos.textos,
+    ...(datos.fondo ? { fondo: datos.fondo } : {}),
+  })
+  const sha256Mapa = createHash('sha256').update(JSON.stringify(mapa)).digest('hex')
+
+  return enTransaccion(ctx, async (tx) => {
+    const [previo] = await tx
+      .select({ id: desarrollos.id, mapa: desarrollos.mapa })
+      .from(desarrollos)
+      .where(eq(desarrollos.id, datos.desarrolloId))
+    if (!previo) throw new ErrorDeNegocio('desarrollo_no_encontrado', 'El desarrollo no existe.')
+
+    if (mapa.fondo) {
+      const [medio] = await tx
+        .select({ id: mediosPublicos.id })
+        .from(mediosPublicos)
+        .where(
+          and(
+            eq(mediosPublicos.id, mapa.fondo.medioId),
+            eq(mediosPublicos.entidad, 'etapa'),
+            eq(mediosPublicos.entidadId, datos.desarrolloId),
+            eq(mediosPublicos.estado, 'activo'),
+          ),
+        )
+      if (!medio) {
+        throw new ErrorDeNegocio('medio_no_valido', 'La imagen base seleccionada no pertenece a este desarrollo.')
+      }
+    }
+
+    const figurasAntes = previo.mapa?.figuras.length ?? 0
+    await tx.update(desarrollos).set({ mapa, updatedAt: ctx.ahora }).where(eq(desarrollos.id, datos.desarrolloId))
+
+    const ids = new Set(mapa.figuras.map((f) => f.id))
+    const ligados = await tx
+      .select({ clave: lotes.clave, figura: lotes.mapaPathId })
+      .from(lotes)
+      .where(eq(lotes.desarrolloId, datos.desarrolloId))
+    const lotesSinFigura = ligados.filter((l) => l.figura !== null && !ids.has(l.figura)).map((l) => l.clave)
+
+    await registrarBitacora(tx, ctx, {
+      accion: 'mapa_desarrollo_editado',
+      tabla: 'desarrollos',
+      registroId: String(datos.desarrolloId),
+      detalle: {
+        figurasAntes,
+        figurasDespues: mapa.figuras.length,
+        textosDespues: mapa.textos.length,
+        tieneFondo: Boolean(mapa.fondo),
+        medioFondoId: mapa.fondo?.medioId ?? null,
+        sha256Mapa,
+        lotesSinFigura,
+      },
+    })
+
+    return {
+      figuras: mapa.figuras.length,
+      textos: mapa.textos.length,
+      lotesSinFigura,
+      tieneFondo: Boolean(mapa.fondo),
+    }
   })
 }

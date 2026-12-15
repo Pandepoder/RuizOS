@@ -8,7 +8,9 @@
 
 import {
   LIMITE_BYTES_CSV,
+  LIMITE_BYTES_FONDO_PLANO,
   LIMITE_BYTES_SVG,
+  type Lote,
   type ReporteActualizacionCsv,
   type ReporteImportacion,
   type ResultadoAjustePreciosMasivo,
@@ -21,6 +23,7 @@ import {
   clonarDesarrollo,
   crearDesarrollo,
   crearLote,
+  crearLotesEnBloquePlano,
   decodificarCsv,
   desbloquearLote,
   editarDesarrollo,
@@ -29,9 +32,14 @@ import {
   editarPoliticaDesarrollo,
   editarSimuladorDesarrollo,
   extenderVigenciaBloqueo,
+  guardarFondoPlanoDesarrollo,
   guardarMapaDesarrollo,
+  guardarMapaEditableDesarrollo,
   importarLotes,
+  infra,
+  vincularFiguraLote,
 } from '@ruiz/operaciones'
+import type { MapaParaDibujar } from '@ruiz/ui'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import type { EstadoForm } from '@/componentes/formulario-accion'
@@ -402,5 +410,163 @@ export async function autoVincularMapaAccion(form: FormData): Promise<EstadoAuto
         ? `Se encontraron ${r.datos.emparejamientos.length} coincidencia(s) inequívoca(s). Marca "Aplicar vinculación" para guardar.`
         : 'No se encontraron coincidencias inequívocas entre lotes libres y figuras libres.',
     resultado: r.datos,
+  }
+}
+
+export interface EstadoFondoPlano extends EstadoForm {
+  mapa?: MapaParaDibujar
+}
+
+/** Sube imagen base (JPG/PNG/WEBP o PDF convertido a imagen en navegador) para editar el plano en RuizOS. */
+export async function subirFondoPlanoAccion(form: FormData): Promise<EstadoFondoPlano> {
+  const c = await ctx()
+  const archivoRaw = form.get('archivo')
+  const archivo = await leerArchivo(form, LIMITE_BYTES_FONDO_PLANO, 'una imagen de plano (JPG, PNG o WEBP)')
+  if ('mensaje' in archivo) return archivo
+  const nombreOriginal = archivoRaw instanceof File && archivoRaw.name ? archivoRaw.name : 'plano.webp'
+  const r = await ejecutar(() =>
+    guardarFondoPlanoDesarrollo(
+      c,
+      infra().almacenamiento,
+      {
+        desarrolloId: form.get('desarrolloId'),
+        ancho: form.get('ancho'),
+        alto: form.get('alto'),
+        nombreOriginal,
+        conservarFiguras: form.get('conservarFiguras') === 'si',
+      },
+      archivo.bytes,
+    ),
+  )
+  if (!r.ok) return r
+  revalidatePath('/desarrollos', 'layout')
+  return {
+    ok: true,
+    mensaje: `Plano base cargado (${r.datos.ancho}×${r.datos.alto} px). Ya puedes trazar lotes encima.`,
+    mapa: r.datos.mapa,
+  }
+}
+
+/** Guarda la geometría editada en el editor visual de planos (polígonos, cuadrículas, textos y fondo). */
+export async function guardarMapaEditableAccion(entrada: {
+  desarrolloId: number
+  mapa: MapaParaDibujar
+}): Promise<EstadoForm & { figuras?: number; textos?: number; lotesSinFigura?: string[] }> {
+  const c = await ctx()
+  const r = await ejecutar(() =>
+    guardarMapaEditableDesarrollo(c, {
+      desarrolloId: entrada.desarrolloId,
+      viewBox: entrada.mapa.viewBox,
+      figuras: entrada.mapa.figuras,
+      textos: entrada.mapa.textos,
+      ...(entrada.mapa.fondo ? { fondo: entrada.mapa.fondo } : {}),
+    }),
+  )
+  if (!r.ok) return r
+  revalidatePath('/desarrollos', 'layout')
+  const aviso = r.datos.lotesSinFigura.length
+    ? ` Atención: ${r.datos.lotesSinFigura.length} lote(s) quedaron sin figura asignada (${r.datos.lotesSinFigura.slice(0, 8).join(', ')}).`
+    : ''
+  return {
+    ok: true,
+    mensaje: `Plano guardado: ${r.datos.figuras} figura(s) y ${r.datos.textos} etiqueta(s).${aviso}`,
+    figuras: r.datos.figuras,
+    textos: r.datos.textos,
+    lotesSinFigura: r.datos.lotesSinFigura,
+  }
+}
+
+/** Vincula o desvincula una figura del plano con un lote ya existente del desarrollo. */
+export async function vincularFiguraLoteAccion(entrada: {
+  loteId: number
+  mapaPathId: string | null
+}): Promise<EstadoForm & { lote?: Lote }> {
+  const c = await ctx()
+  const r = await ejecutar(() =>
+    vincularFiguraLote(c, {
+      loteId: entrada.loteId,
+      mapaPathId: entrada.mapaPathId ?? '',
+    }),
+  )
+  if (!r.ok) return r
+  revalidatePath('/desarrollos', 'layout')
+  return {
+    ok: true,
+    mensaje: entrada.mapaPathId ? `Lote ${r.datos.clave} ligado a la figura ${entrada.mapaPathId}.` : `Figura desvinculada del lote ${r.datos.clave}.`,
+    lote: r.datos,
+  }
+}
+
+/** Crea un lote individual ligado directamente a una figura dibujada en el editor de planos. */
+export async function crearLoteDesdePlanoAccion(entrada: {
+  desarrolloId: number
+  coto?: string
+  manzana: string
+  numero: string
+  clave?: string
+  tipo?: string
+  superficie: string
+  precioM2: string
+  mapaPathId: string
+}): Promise<EstadoForm & { lote?: Lote }> {
+  const c = await ctx()
+  const r = await ejecutar(() =>
+    crearLote(c, {
+      desarrolloId: entrada.desarrolloId,
+      coto: entrada.coto ?? '',
+      manzana: entrada.manzana,
+      numero: entrada.numero,
+      clave: entrada.clave ?? '',
+      tipo: entrada.tipo || 'Habitacional',
+      superficie: entrada.superficie,
+      precioM2: entrada.precioM2,
+      mapaPathId: entrada.mapaPathId,
+    }),
+  )
+  if (!r.ok) return r
+  revalidatePath('/desarrollos', 'layout')
+  return {
+    ok: true,
+    mensaje: `Lote ${r.datos.clave} creado y ligado al plano.`,
+    lote: r.datos,
+  }
+}
+
+/** Crea en una sola transacción todos los lotes trazados en bloque (ej. cuadrícula de manzana). */
+export async function crearLotesBloquePlanoAccion(entrada: {
+  desarrolloId: number
+  lotes: {
+    coto?: string
+    manzana: string
+    numero: string
+    clave?: string
+    tipo?: string
+    superficie: string
+    precioM2: string
+    mapaPathId: string
+  }[]
+}): Promise<EstadoForm & { creados?: Lote[] }> {
+  const c = await ctx()
+  const r = await ejecutar(() =>
+    crearLotesEnBloquePlano(c, {
+      desarrolloId: entrada.desarrolloId,
+      lotes: entrada.lotes.map((item) => ({
+        coto: item.coto ?? '',
+        manzana: item.manzana,
+        numero: item.numero,
+        clave: item.clave ?? '',
+        tipo: item.tipo || 'Habitacional',
+        superficie: item.superficie,
+        precioM2: item.precioM2,
+        mapaPathId: item.mapaPathId,
+      })),
+    }),
+  )
+  if (!r.ok) return r
+  revalidatePath('/desarrollos', 'layout')
+  return {
+    ok: true,
+    mensaje: `Se crearon ${r.datos.creados.length} lote(s) ligados al plano.`,
+    creados: r.datos.creados,
   }
 }

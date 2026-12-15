@@ -10,11 +10,20 @@ const id = () => bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAs
 const momento = (nombre: string) => timestamp(nombre, { withTimezone: true })
 const centavos = (nombre: string) => bigint(nombre, { mode: 'number' })
 
-/** Mapa de un desarrollo ya saneado: solo geometría y texto, nunca SVG crudo (ver operaciones/catalogo/mapa-svg). */
+/** Imagen base de plano maestro almacenada en `medios_publicos` (`entidad = 'etapa'`) para trazar lotes encima. */
+export interface FondoMapaDesarrollo {
+  medioId: number
+  ancho: number
+  alto: number
+  opacidad?: number
+}
+
+/** Mapa de un desarrollo ya saneado: solo geometría, textos y opcionalmente una imagen base interna (ver operaciones/catalogo/mapa-svg). */
 export interface MapaDesarrollo {
   viewBox: [number, number, number, number]
   figuras: { id: string; d: string; transform?: string }[]
   textos: { x: number; y: number; texto: string; tamano: number; transform?: string }[]
+  fondo?: FondoMapaDesarrollo
 }
 
 export interface AmenidadEditorialDb {

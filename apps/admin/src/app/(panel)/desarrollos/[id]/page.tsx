@@ -21,6 +21,7 @@ import {
 import { actualizarMedioPublicoAccion, archivarMedioPublicoAccion, subirMedioPublicoAccion } from '@/acciones/configuracion'
 import { CamposDesarrollo, CamposLote } from '@/componentes/campos-catalogo'
 import { DiffAuditoria } from '@/componentes/diff-auditoria'
+import { EditorPlanoVisual } from '@/componentes/editor-plano-visual'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { FormularioAjustePreciosMasivo, FormularioAutoVincularMapa } from '@/componentes/herramientas-desarrollo'
 import { VinculadorFigurasMapa } from '@/componentes/vinculador-figuras-mapa'
@@ -78,7 +79,7 @@ export default async function PaginaDesarrollo({
 
   const pestanas: { id: Pestana; etiqueta: string; visible: boolean }[] = [
     { id: 'resumen', etiqueta: 'Resumen y lotes', visible: true },
-    { id: 'mapa', etiqueta: 'Plano SVG y vinculación', visible: true },
+    { id: 'mapa', etiqueta: 'Editor visual de plano', visible: true },
     { id: 'editorial', etiqueta: 'Editorial, simulador y galería', visible: editaContenido || editaDesarrollo },
     { id: 'reglas', etiqueta: 'Reglas, estado y precios', visible: editaDesarrollo || editaLotes || editaSistema },
     { id: 'auditoria', etiqueta: 'Auditoría e historial', visible: veAuditoria },
@@ -152,8 +153,10 @@ export default async function PaginaDesarrollo({
           </div>
           <div className="grid gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div className="rounded-xs border border-borde bg-fondo/60 p-2.5">
-              <p className="text-tenue">Plano SVG</p>
-              <p className="mt-0.5 font-semibold">{checklist.tieneMapa ? `${checklist.figurasMapa} figuras` : 'Falta subir'}</p>
+              <p className="text-tenue">Plano interactivo</p>
+              <p className="mt-0.5 font-semibold">
+                {checklist.tieneMapa ? `${checklist.figurasMapa} figura(s)` : mapa?.fondo ? 'Fondo listo (traza lotes)' : 'Falta subir'}
+              </p>
             </div>
             <div className="rounded-xs border border-borde bg-fondo/60 p-2.5">
               <p className="text-tenue">Lotes ligados</p>
@@ -193,7 +196,17 @@ export default async function PaginaDesarrollo({
         <>
           {mapa ? (
             <Tarjeta>
-              <h2 className="mb-3 font-semibold">Mapa</h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold">Mapa</h2>
+                {editaDesarrollo || editaLotes ? (
+                  <Link
+                    href={`/desarrollos/${desarrollo.id}?tab=mapa`}
+                    className="inline-flex items-center rounded-control bg-oscuro px-3.5 py-1.5 text-xs font-semibold text-sobre-marca transition-colors hover:bg-marca"
+                  >
+                    Abrir editor visual de plano
+                  </Link>
+                ) : null}
+              </div>
               <MapaLotes
                 mapa={mapa}
                 titulo={`Mapa de ${desarrollo.nombre}`}
@@ -219,6 +232,22 @@ export default async function PaginaDesarrollo({
                 figurasLibres={figurasLibres}
                 puedeEditarLotes={editaLotes}
               />
+            </Tarjeta>
+          ) : editaDesarrollo ? (
+            <Tarjeta className="flex flex-wrap items-center justify-between gap-4 border-marca/40 bg-marca/5">
+              <div className="space-y-1">
+                <p className="text-xs font-bold tracking-wider text-marca uppercase">Paso siguiente recomendado</p>
+                <h2 className="text-base font-semibold text-texto">Sube tu plano (imagen JPG/PNG/WebP, PDF o SVG) y traza lotes encima</h2>
+                <p className="text-xs text-tenue">
+                  Ya no necesitas Illustrator: sube el plano arquitectónico o PDF de AutoCAD y dibuja lotes o manzanas completas en cuadrícula directo dentro de RuizOS.
+                </p>
+              </div>
+              <Link
+                href={`/desarrollos/${desarrollo.id}?tab=mapa`}
+                className="inline-flex items-center rounded-control bg-oscuro px-4 py-2.5 text-xs font-semibold text-sobre-marca transition-colors hover:bg-marca"
+              >
+                Abrir editor visual de plano
+              </Link>
             </Tarjeta>
           ) : null}
 
@@ -318,64 +347,40 @@ export default async function PaginaDesarrollo({
         </>
       ) : null}
 
-      {/* PESTAÑA: PLANO SVG Y AUTO-VINCULACIÓN */}
+      {/* PESTAÑA: EDITOR VISUAL DE PLANO (imagen JPG/PNG/WebP, PDF AutoCAD o SVG + trazado editable de lotes) */}
       {tab === 'mapa' ? (
         <div className="grid gap-6">
-          {mapa ? (
-            <Tarjeta>
-              <h2 className="mb-3 font-semibold">Plano interactivo actual ({mapa.figuras.length} figuras)</h2>
-              <MapaLotes
-                mapa={mapa}
-                titulo={`Mapa de ${desarrollo.nombre}`}
-                lotes={lotes
-                  .filter((l) => l.mapaPathId)
-                  .map((l) => ({
-                    figura: l.mapaPathId!,
-                    estado: l.estado,
-                    etiqueta: etiqueta(l),
-                    href: `/lotes/${l.id}`,
-                    clave: l.clave,
-                    manzana: l.manzana,
-                    tipo: l.tipo ?? undefined,
-                    superficieM2: l.superficieM2,
-                    precioCentavos: l.precioCentavos,
-                    precioM2Centavos: l.precioM2Centavos,
-                    apartadoCentavos: desarrollo.montoApartadoCentavos ?? undefined,
-                  }))}
-              />
-              <VinculadorFigurasMapa
-                totalFiguras={mapa.figuras.length}
-                lotesTotales={lotes.length}
-                figurasLibres={figurasLibres}
-                puedeEditarLotes={editaLotes}
-              />
-            </Tarjeta>
-          ) : (
-            <Alerta>Este desarrollo aún no tiene un plano SVG cargado.</Alerta>
-          )}
+          <EditorPlanoVisual
+            desarrolloId={desarrollo.id}
+            desarrolloNombre={desarrollo.nombre}
+            mapaInicial={mapa}
+            lotesIniciales={lotes.map((l) => ({
+              id: l.id,
+              clave: l.clave,
+              manzana: l.manzana,
+              numero: l.numero,
+              tipo: l.tipo,
+              superficieM2: l.superficieM2,
+              precioM2Centavos: l.precioM2Centavos,
+              precioCentavos: l.precioCentavos,
+              estado: l.estado,
+              mapaPathId: l.mapaPathId,
+            }))}
+            puedeEditarMapa={editaDesarrollo}
+            puedeEditarLotes={editaLotes}
+          />
 
-          {editaLotes && mapa ? (
-            <Tarjeta className="grid gap-3">
-              <h2 className="font-semibold">Auto-vincular figuras SVG ↔ lotes</h2>
-              <p className="text-xs text-tenue">
-                Empareja automáticamente lotes sin figura con figuras SVG libres cuando coinciden de forma inequívoca por clave o manzana-número (ej. <code>f_M1-L2</code> ↔ <code>M1-L2</code>).
-              </p>
-              <FormularioAutoVincularMapa desarrolloId={desarrollo.id} />
-            </Tarjeta>
-          ) : null}
-
-          {editaDesarrollo ? (
+          {editaLotes && mapa && mapa.figuras.length > 0 ? (
             <Tarjeta>
-              <h2 className="mb-2 font-semibold">{mapa ? 'Reemplazar plano SVG' : 'Subir plano SVG'}</h2>
-              <p className="mb-4 text-xs text-tenue">
-                Cada reemplazo se sanea para eliminar scripts/estilos inline y deja huella SHA-256 en la pestaña de Auditoría.
-              </p>
-              <FormularioAccion accion={subirMapaAccion} textoBoton="Guardar mapa SVG" textoEnviando="Procesando…">
-                <input type="hidden" name="desarrolloId" value={desarrollo.id} />
-                <Campo etiqueta="Archivo SVG (máx. 2 MB)" htmlFor="archivo_mapa_tab">
-                  <Entrada id="archivo_mapa_tab" name="archivo" type="file" accept=".svg,image/svg+xml" required className="py-1.5" />
-                </Campo>
-              </FormularioAccion>
+              <details>
+                <summary className="cursor-pointer font-semibold">
+                  Auto-vincular figuras del plano con lotes importados por CSV
+                </summary>
+                <p className="mt-2 mb-3 text-xs text-tenue">
+                  Empareja automáticamente lotes sin figura con figuras libres cuando coinciden de forma inequívoca por clave o manzana-número (ej. <code>A-1</code> ↔ <code>A-1</code>).
+                </p>
+                <FormularioAutoVincularMapa desarrolloId={desarrollo.id} />
+              </details>
             </Tarjeta>
           ) : null}
         </div>

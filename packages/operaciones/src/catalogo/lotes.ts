@@ -804,3 +804,98 @@ export async function autoVincularFigurasMapa(ctx: Contexto, entrada: unknown): 
 
   return { desarrolloId: des.id, emparejamientos, sinEmparejarLotes, sinEmparejarFiguras, aplicada: true }
 }
+
+const EntradaVincularFigura = z.strictObject({
+  loteId: id,
+  mapaPathId: opcional(figuraMapa),
+})
+
+/** Vincula o desvincula la figura SVG/plano de un lote sin alterar sus datos comerciales. */
+export async function vincularFiguraLote(ctx: Contexto, entrada: unknown): Promise<Lote> {
+  const datos = EntradaVincularFigura.parse(entrada)
+  autorizar(ctx.actor, 'editar_lotes')
+  return conMensajesDeUnicidad(() =>
+    enTransaccion(ctx, async (tx) => {
+      const [actual] = await tx
+        .select({ id: lotes.id, desarrolloId: lotes.desarrolloId, mapaPathId: lotes.mapaPathId })
+        .from(lotes)
+        .where(eq(lotes.id, datos.loteId))
+      if (!actual) throw new ErrorDeNegocio('lote_no_encontrado', 'El lote no existe.')
+      await exigirFiguraEnMapa(tx, actual.desarrolloId, datos.mapaPathId)
+      const [actualizado] = await tx
+        .update(lotes)
+        .set({ mapaPathId: datos.mapaPathId, updatedAt: ctx.ahora })
+        .where(eq(lotes.id, datos.loteId))
+        .returning()
+      return actualizado!
+    }),
+  )
+}
+
+const EntradaBloqueLotesPlano = z.strictObject({
+  desarrolloId: id,
+  lotes: z
+    .array(
+      z.strictObject({
+        coto: opcional(texto(30)),
+        manzana: texto(30).min(1, 'Captura la manzana.'),
+        numero: texto(30).min(1, 'Captura el número de lote.'),
+        clave: opcional(texto(60)),
+        tipo: texto(60).default('Habitacional'),
+        superficie,
+        precioM2: pesos,
+        mapaPathId: figuraMapa,
+      }),
+    )
+    .min(1, 'Agrega al menos un lote.')
+    .max(300, 'Máximo 300 lotes por operación.'),
+})
+
+/**
+ * Crea múltiples lotes ligados a figuras trazadas en el editor visual de planos dentro
+ * de una sola transacción ACID (todo o nada).
+ */
+export async function crearLotesEnBloquePlano(ctx: Contexto, entrada: unknown): Promise<{ creados: Lote[] }> {
+  const datos = EntradaBloqueLotesPlano.parse(entrada)
+  autorizar(ctx.actor, 'editar_lotes')
+
+  return conMensajesDeUnicidad(() =>
+    enTransaccion(ctx, async (tx) => {
+      const [des] = await tx.select({ id: desarrollos.id, mapa: desarrollos.mapa }).from(desarrollos).where(eq(desarrollos.id, datos.desarrolloId))
+      if (!des) throw new ErrorDeNegocio('desarrollo_no_encontrado', 'El desarrollo no existe.')
+      const idsMapa = new Set((des.mapa?.figuras ?? []).map((f) => f.id))
+      for (const item of datos.lotes) {
+        if (!idsMapa.has(item.mapaPathId)) {
+          throw new ErrorDeNegocio('figura_inexistente', `La figura "${item.mapaPathId}" no existe en el plano guardado.`)
+        }
+      }
+
+      const filas = datos.lotes.map((item) => ({
+        desarrolloId: datos.desarrolloId,
+        coto: item.coto,
+        manzana: item.manzana,
+        numero: item.numero,
+        clave: item.clave ?? claveDeLote(item),
+        tipo: item.tipo,
+        superficieM2: centesimasASuperficie(item.superficie),
+        precioM2Centavos: item.precioM2,
+        precioCentavos: calcularPrecioLote(item.superficie, item.precioM2),
+        mapaPathId: item.mapaPathId,
+        createdBy: idDelActor(ctx.actor),
+        createdAt: ctx.ahora,
+        updatedAt: ctx.ahora,
+      }))
+
+      const creados = await tx.insert(lotes).values(filas).returning()
+
+      await registrarBitacora(tx, ctx, {
+        accion: 'lotes_creados_desde_plano',
+        tabla: 'desarrollos',
+        registroId: String(datos.desarrolloId),
+        detalle: { cantidad: creados.length, claves: creados.slice(0, 20).map((l) => l.clave) },
+      })
+
+      return { creados }
+    }),
+  )
+}

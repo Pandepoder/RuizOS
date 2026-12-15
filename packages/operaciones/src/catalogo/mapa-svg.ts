@@ -162,3 +162,127 @@ function tamanoDeFuente(...fuentes: Record<string, string>[]): number {
   }
   return 12
 }
+
+export interface EntradaMapaEditable {
+  viewBox: [number, number, number, number]
+  figuras: { id: string; d: string; transform?: string }[]
+  textos: { x: number; y: number; texto: string; tamano: number; transform?: string }[]
+  fondo?: { medioId: number; ancho: number; alto: number; opacidad?: number }
+}
+
+/**
+ * Sanea y valida un mapa editado desde el editor visual del panel administrativo usando
+ * exactamente las mismas listas blancas anti-XSS que `mapaDesdeSvg`.
+ */
+export function validarMapaEditable(entrada: EntradaMapaEditable): MapaDesarrollo {
+  const [vx, vy, vw, vh] = entrada.viewBox
+  if (
+    !Number.isFinite(vx) ||
+    !Number.isFinite(vy) ||
+    !Number.isFinite(vw) ||
+    !Number.isFinite(vh) ||
+    vw <= 0 ||
+    vh <= 0 ||
+    vw > 100_000 ||
+    vh > 100_000
+  ) {
+    throw invalido('Las dimensiones (viewBox) del plano no son válidas.')
+  }
+
+  if (entrada.figuras.length > MAX_FIGURAS) {
+    throw invalido(`El mapa supera el límite de ${MAX_FIGURAS} figuras.`)
+  }
+  if (entrada.textos.length > MAX_TEXTOS) {
+    throw invalido(`El mapa supera el límite de ${MAX_TEXTOS} etiquetas de texto.`)
+  }
+
+  let fondoLimpio: MapaDesarrollo['fondo']
+  if (entrada.fondo) {
+    const { medioId, ancho, alto, opacidad } = entrada.fondo
+    if (
+      !Number.isInteger(medioId) ||
+      medioId <= 0 ||
+      !Number.isFinite(ancho) ||
+      !Number.isFinite(alto) ||
+      ancho < 50 ||
+      alto < 50 ||
+      ancho > 20_000 ||
+      alto > 20_000
+    ) {
+      throw invalido('Los metadatos de la imagen base del plano no son válidos.')
+    }
+    const op = opacidad === undefined ? 1 : Number(opacidad)
+    if (!Number.isFinite(op) || op < 0.1 || op > 1) {
+      throw invalido('La opacidad de la imagen base debe estar entre 0.1 y 1.')
+    }
+    fondoLimpio = {
+      medioId,
+      ancho: Math.round(ancho),
+      alto: Math.round(alto),
+      opacidad: Math.round(op * 100) / 100,
+    }
+  }
+
+  const idsUsados = new Set<string>()
+  const figuras: MapaDesarrollo['figuras'] = []
+  for (const f of entrada.figuras) {
+    const idLimpio = f.id.trim()
+    const dLimpio = f.d.trim()
+    if (!RE_ID.test(idLimpio)) {
+      throw invalido(`El identificador de figura "${idLimpio.slice(0, 40)}" tiene caracteres no permitidos.`)
+    }
+    if (idsUsados.has(idLimpio)) {
+      throw invalido(`Hay dos figuras con el mismo identificador "${idLimpio}".`)
+    }
+    if (!RE_PATH.test(dLimpio)) {
+      throw invalido(`La geometría de la figura "${idLimpio}" no es válida.`)
+    }
+    let transformLimpio: string | undefined
+    if (f.transform && f.transform.trim().length > 0) {
+      const t = f.transform.trim()
+      if (t.length > 300 || !RE_TRANSFORM.test(t)) {
+        throw invalido(`La figura "${idLimpio}" tiene una transformación no soportada.`)
+      }
+      transformLimpio = t
+    }
+    idsUsados.add(idLimpio)
+    figuras.push(transformLimpio ? { id: idLimpio, d: dLimpio, transform: transformLimpio } : { id: idLimpio, d: dLimpio })
+  }
+
+  if (figuras.length === 0 && !fondoLimpio) {
+    throw invalido('El plano debe tener al menos una figura o una imagen base.')
+  }
+
+  const textos: MapaDesarrollo['textos'] = []
+  for (const t of entrada.textos) {
+    const limpio = t.texto
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80)
+    if (!limpio || /[<>]/.test(limpio)) continue
+    if (!Number.isFinite(t.x) || !Number.isFinite(t.y)) continue
+    const tamano = Number.isFinite(t.tamano) && t.tamano > 0 && t.tamano <= 400 ? Math.round(t.tamano * 10) / 10 : 14
+    let transformLimpio: string | undefined
+    if (t.transform && t.transform.trim().length > 0) {
+      const tr = t.transform.trim()
+      if (tr.length > 300 || !RE_TRANSFORM.test(tr)) {
+        throw invalido('Una etiqueta del plano tiene una transformación no soportada.')
+      }
+      transformLimpio = tr
+    }
+    textos.push(
+      transformLimpio
+        ? { x: Math.round(t.x * 100) / 100, y: Math.round(t.y * 100) / 100, texto: limpio, tamano, transform: transformLimpio }
+        : { x: Math.round(t.x * 100) / 100, y: Math.round(t.y * 100) / 100, texto: limpio, tamano },
+    )
+  }
+
+  const mapa: MapaDesarrollo = {
+    viewBox: [Math.round(vx * 100) / 100, Math.round(vy * 100) / 100, Math.round(vw * 100) / 100, Math.round(vh * 100) / 100],
+    figuras,
+    textos,
+  }
+  if (fondoLimpio) mapa.fondo = fondoLimpio
+  return mapa
+}

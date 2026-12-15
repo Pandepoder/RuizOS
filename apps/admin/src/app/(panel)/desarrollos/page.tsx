@@ -4,7 +4,7 @@ import { listarDesarrollos } from '@ruiz/operaciones'
 import { Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import { clonarDesarrolloAccion, crearDesarrolloAccion } from '@/acciones/catalogo'
-import { CamposDesarrollo } from '@/componentes/campos-catalogo'
+import { CamposNuevoDesarrollo } from '@/componentes/campos-nuevo-desarrollo'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { oNoEncontrado } from '@/servidor/paginas'
@@ -27,7 +27,7 @@ export default async function PaginaDesarrollos() {
       <EncabezadoSeccion
         etiqueta="Catálogo maestro"
         titulo="Desarrollos"
-        subtitulo="Administración 360° de fraccionamientos, editorial del portal, reglas comerciales, planimetría SVG y auditoría."
+        subtitulo="Crea tus fraccionamientos en 3 pasos: datos básicos, plano interactivo editable (imagen, PDF o SVG) y fotos del portal."
         acciones={
           puede(actor, 'importar_lotes') ? (
             <Link
@@ -66,13 +66,14 @@ export default async function PaginaDesarrollos() {
               <th scope="col" className="px-4 py-3 text-right font-medium">Lotes</th>
               <th scope="col" className="px-4 py-3 text-right font-medium">Disponibles</th>
               <th scope="col" className="px-4 py-3 text-right font-medium">Apartado</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Plano</th>
             </tr>
           </thead>
           <tbody>
             {desarrollos.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-tenue">
-                  Aún no hay desarrollos.
+                <td colSpan={8} className="px-4 py-6 text-center text-tenue">
+                  Aún no hay desarrollos. Crea el primero en el formulario de abajo y luego sube su plano en imagen o PDF.
                 </td>
               </tr>
             ) : null}
@@ -96,6 +97,14 @@ export default async function PaginaDesarrollos() {
                 <td className="cifra px-4 py-3 text-right">{d.totalLotes}</td>
                 <td className="cifra px-4 py-3 text-right">{d.lotesDisponibles}</td>
                 <td className="cifra px-4 py-3 text-right">{formatearMxn(d.montoApartadoCentavos)}</td>
+                <td className="px-4 py-3 text-right">
+                  <Link
+                    href={`/desarrollos/${d.id}?tab=mapa`}
+                    className="inline-flex items-center rounded-control border border-borde bg-fondo px-2.5 py-1 text-xs font-semibold text-texto transition-colors hover:border-marca hover:text-marca"
+                  >
+                    {d.tieneMapa ? 'Editar plano' : 'Subir plano'}
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -104,10 +113,22 @@ export default async function PaginaDesarrollos() {
 
       {puede(actor, 'editar_desarrollos') ? (
         <div className="grid gap-6">
-          <Tarjeta>
-            <h2 className="mb-4 font-semibold">Nuevo desarrollo desde cero</h2>
+          <Tarjeta className="grid gap-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-borde pb-4">
+              <div>
+                <h2 className="text-lg font-semibold">Nuevo desarrollo desde cero</h2>
+                <p className="mt-1 text-xs text-tenue">
+                  Solo llena lo básico. Al guardar pasarás directo a su ficha para subir el plano (imagen JPG/PNG/WebP, PDF o SVG) y trazar los lotes visualmente.
+                </p>
+              </div>
+              <ol className="flex flex-wrap items-center gap-2 text-xs font-medium text-tenue">
+                <li className="rounded-control border border-marca/40 bg-marca/10 px-2.5 py-1 text-marca">1. Datos básicos</li>
+                <li className="rounded-control border border-borde bg-fondo px-2.5 py-1">2. Subir plano y trazar lotes</li>
+                <li className="rounded-control border border-borde bg-fondo px-2.5 py-1">3. Fotos y publicación</li>
+              </ol>
+            </div>
             <FormularioAccion accion={crearDesarrolloAccion} textoBoton="Crear desarrollo" className="grid gap-4 sm:grid-cols-3">
-              <CamposDesarrollo />
+              <CamposNuevoDesarrollo />
             </FormularioAccion>
           </Tarjeta>
 

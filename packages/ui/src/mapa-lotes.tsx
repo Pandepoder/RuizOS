@@ -15,6 +15,7 @@ export interface MapaParaDibujar {
   viewBox: [number, number, number, number]
   figuras: { id: string; d: string; transform?: string }[]
   textos: { x: number; y: number; texto: string; tamano: number; transform?: string }[]
+  fondo?: { medioId: number; ancho: number; alto: number; opacidad?: number }
 }
 
 export interface LoteEnMapa {
@@ -700,6 +701,18 @@ export function MapaLotes({
             aria-label={titulo}
             className="size-full select-none"
           >
+            {mapa.fondo && Number.isInteger(mapa.fondo.medioId) && mapa.fondo.medioId > 0 ? (
+              <image
+                href={`/api/medios/${mapa.fondo.medioId}`}
+                x={0}
+                y={0}
+                width={mapa.fondo.ancho}
+                height={mapa.fondo.alto}
+                opacity={mapa.fondo.opacidad ?? 1}
+                preserveAspectRatio="none"
+                pointerEvents="none"
+              />
+            ) : null}
             {mapa.figuras.map((f) => {
               const lote = porFigura.get(f.id)
               if (!lote) {
@@ -740,7 +753,19 @@ export function MapaLotes({
                   d={f.d}
                   transform={f.transform}
                   fill={atenuada ? (modoOscuro ? '#1e293b' : '#f1f5f9') : resaltada ? pintura.fillHover : pintura.fill}
-                  fillOpacity={atenuada ? 0.35 : resaltada ? 0.94 : pintura.opacity}
+                  fillOpacity={
+                    atenuada
+                      ? mapa.fondo
+                        ? 0.2
+                        : 0.35
+                      : resaltada
+                        ? mapa.fondo
+                          ? 0.78
+                          : 0.94
+                        : mapa.fondo
+                          ? 0.52
+                          : pintura.opacity
+                  }
                   stroke={
                     esSeleccionada
                       ? modoOscuro

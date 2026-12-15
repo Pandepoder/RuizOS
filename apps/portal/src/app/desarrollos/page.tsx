@@ -123,7 +123,32 @@ export default async function PaginaCatalogoDesarrollos() {
         </div>
       </section>
 
-      {/* 2. Intro editorial + Galería curvilínea con Lightbox */}
+      {/* 2. Catálogo interactivo en vivo (conectado a PostgreSQL y planos interactivos) */}
+      <section id="catalogo-vivo" className="w-full border-b border-borde bg-papel py-14 md:py-18">
+        <div className="mx-auto max-w-[1440px] px-5 md:px-12 lg:px-20">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2">
+              <p className="text-xs font-bold tracking-[0.2em] text-marca-fuerte uppercase">
+                Portafolio en vivo · {desarrollos.length} desarrollos activos · {totalDisponibles} lotes disponibles
+              </p>
+              <h2 className="ri-h3-strong">
+                Catálogo y planos <span className="text-marca-fuerte">interactivos</span>
+              </h2>
+              <p className="max-w-2xl text-sm leading-relaxed text-tenue sm:text-base">
+                Filtra por ubicación o disponibilidad y entra al plano interactivo para ver medidas exactas y precios por metro cuadrado actualizados en vivo.
+              </p>
+            </div>
+            <Link href="/soporte" className="btn-ri-oscuro px-6 py-3 text-sm">
+              <span>Solicitar asesoría</span>
+              <IconoFlecha className="size-4" />
+            </Link>
+          </div>
+
+          <CatalogoPaginaDesarrollos desarrollos={desarrollos} />
+        </div>
+      </section>
+
+      {/* 3. Intro editorial + Galería curvilínea con Lightbox + Planes */}
       <section className="flex w-full flex-col items-center gap-16 py-16 md:gap-20 md:py-20">
         <RevelarScroll direccion="arriba" className="mx-auto max-w-[1200px] px-5 md:px-16">
           <p className="ri-body text-center">{TEXTO_INTRO}</p>
@@ -190,31 +215,6 @@ export default async function PaginaCatalogoDesarrollos() {
               ))}
             </div>
           </RevelarScroll>
-        </div>
-      </section>
-
-      {/* 3. Catálogo interactivo en vivo (conectado a PostgreSQL y planos SVG) */}
-      <section id="catalogo-vivo" className="w-full border-t border-borde bg-papel py-16 md:py-22">
-        <div className="mx-auto max-w-[1440px] px-5 md:px-12 lg:px-20">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-2">
-              <p className="text-xs font-bold tracking-[0.2em] text-marca-fuerte uppercase">
-                Portafolio en vivo · {desarrollos.length} desarrollos activos · {totalDisponibles} lotes disponibles
-              </p>
-              <h2 className="ri-h3-strong">
-                Catálogo y planos <span className="text-marca-fuerte">interactivos</span>
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-tenue sm:text-base">
-                Filtra por ubicación o disponibilidad y entra al plano interactivo para ver medidas exactas y precios por metro cuadrado actualizados en vivo.
-              </p>
-            </div>
-            <Link href="/soporte" className="btn-ri-oscuro px-6 py-3 text-sm">
-              <span>Solicitar asesoría</span>
-              <IconoFlecha className="size-4" />
-            </Link>
-          </div>
-
-          <CatalogoPaginaDesarrollos desarrollos={desarrollos} />
         </div>
       </section>
     </main>
