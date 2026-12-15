@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { crearClienteAccion } from '@/acciones/clientes'
 import { CamposCliente } from '@/componentes/campos-cliente'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { oNoEncontrado } from '@/servidor/paginas'
 
@@ -65,16 +66,28 @@ export default async function PaginaClientes({
         titulo="Clientes"
         subtitulo="Registro maestro de compradores, datos cifrados LFPDPPP, beneficiarios y accesos al portal."
         acciones={
-          puede(actor, 'invitar_cliente_portal') ? (
-            <Link
-              href="/clientes/invitaciones"
-              className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
-            >
-              Invitaciones al portal →
-            </Link>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            {puede(actor, 'editar_clientes') ? (
+              <Link
+                href="/clientes?nuevo=1#nuevo-cliente"
+                className="boton-animado rounded-none border border-acento bg-acento px-3.5 py-2 text-xs font-semibold tracking-wider text-oscuro uppercase hover:opacity-90"
+              >
+                + Registrar cliente
+              </Link>
+            ) : null}
+            {puede(actor, 'invitar_cliente_portal') ? (
+              <Link
+                href="/clientes/invitaciones"
+                className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+              >
+                Invitaciones al portal →
+              </Link>
+            ) : null}
+          </div>
         }
       />
+
+      <GuiaRapidaPagina guiaId="clientes-portal" abiertaPorDefecto={total === 0} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
@@ -159,7 +172,7 @@ export default async function PaginaClientes({
 
       {puede(actor, 'editar_clientes') ? (
         <Tarjeta>
-          <details open={abrirNuevo}>
+          <details id="nuevo-cliente" open={abrirNuevo || total === 0}>
             <summary className="cursor-pointer font-semibold">Nuevo cliente</summary>
             <FormularioAccion accion={crearClienteAccion} textoBoton="Crear cliente" className="mt-4 grid gap-4 sm:grid-cols-3">
               {ticketIdValido ? <input type="hidden" name="ticketId" value={ticketIdValido} /> : null}

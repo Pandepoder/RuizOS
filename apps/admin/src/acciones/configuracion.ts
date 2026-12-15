@@ -435,3 +435,67 @@ export async function archivarMedioPublicoAccion(form: FormData): Promise<Estado
   revalidatePath('/configuracion')
   return { ok: true, mensaje: 'Imagen archivada (ya no se publica en el portal).' }
 }
+
+/**
+ * Sube una foto desde la computadora y la aplica de inmediato a un espacio fotográfico
+ * del sitio público en un solo paso (sin tener que subir primero en biblioteca y luego elegir ID).
+ */
+export async function subirYAsignarFotoSitioAccion(form: FormData): Promise<EstadoForm> {
+  const c = await ctx()
+  const archivo = form.get('archivo')
+  if (!(archivo instanceof File) || archivo.size === 0) {
+    return { ok: false, mensaje: 'Elige una foto (JPG, PNG o WEBP) desde tu computadora.' }
+  }
+  if (archivo.size > LIMITE_BYTES_MEDIO_PUBLICO) {
+    return { ok: false, mensaje: 'La foto supera el máximo permitido de 5 MB.' }
+  }
+
+  const clave = String(form.get('clave') ?? '').trim()
+  const pagina = String(form.get('pagina') ?? '').trim() || 'Sitio'
+  const tituloSlot = String(form.get('tituloSlot') ?? '').trim() || 'Foto del portal'
+  const altText = String(form.get('altText') ?? '').trim() || tituloSlot
+  const orden = String(form.get('orden') ?? '0')
+  const bloqueIdRaw = String(form.get('bloqueId') ?? '').trim()
+  const bytes = new Uint8Array(await archivo.arrayBuffer())
+
+  const subido = await ejecutar(() =>
+    subirMedioPublico(
+      c,
+      infra().almacenamiento,
+      {
+        entidad: 'sitio',
+        entidadId: null,
+        rol: 'hero',
+        orden,
+        titulo: `${pagina} · ${tituloSlot}`.slice(0, 140),
+        subtitulo: `Foto aplicada en ${pagina}`.slice(0, 240),
+        altText: altText.slice(0, 200),
+        nombreOriginal: archivo.name,
+      },
+      bytes,
+    ),
+  )
+  if (!subido.ok) return subido
+
+  const asignado = await ejecutar(() =>
+    guardarBloquePortal(c, {
+      ...(bloqueIdRaw ? { id: bloqueIdRaw } : {}),
+      tipo: 'hero_slide',
+      clave,
+      orden,
+      activo: true,
+      medioId: subido.datos.id,
+      datos: {
+        titulo: altText.slice(0, 180),
+        subtitulo: `Foto de ${pagina} · ${tituloSlot}`,
+        ctaTexto: null,
+        ctaHref: null,
+        imagenFallback: null,
+      },
+    }),
+  )
+  if (!asignado.ok) return asignado
+
+  revalidatePath('/configuracion')
+  return { ok: true, mensaje: `Foto actualizada en "${tituloSlot}". Ya se refleja en tu página pública.` }
+}

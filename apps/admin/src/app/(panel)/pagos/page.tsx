@@ -7,6 +7,7 @@ import {
   listarDesarrollos,
   listarDevoluciones,
   listarPagosReportePaginado,
+  listarVentasPaginado,
   obtenerAnaliticaCobranza,
 } from '@ruiz/operaciones'
 import { Alerta, AnilloOcupacion, Boton, Campo, EncabezadoSeccion, Entrada, GraficaBarras, GraficaColumnasSvg, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
@@ -14,8 +15,10 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { resolverCobroRevisionAccion } from '@/acciones/pagos'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
+import { SelectorVentaCaja } from '@/componentes/selector-venta-caja'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
-import { formatearFecha } from '../ventas/etiquetas'
+import { ETIQUETA_ESTADO_VENTA, formatearFecha } from '../ventas/etiquetas'
 
 const TONO_CUOTA = { vencida: 'peligro', parcial: 'aviso', pendiente: 'neutro', pagada: 'exito' } as const
 
@@ -57,7 +60,7 @@ export default async function PaginaPagos({
     desarrolloId: desarrolloId || undefined,
   }
 
-  const [desarrollos, resultadoPagos, analitica, cartera, revision, devoluciones] = await Promise.all([
+  const [desarrollos, resultadoPagos, analitica, cartera, revision, devoluciones, ventasCobrables] = await Promise.all([
     listarDesarrollos(ctx),
     listarPagosReportePaginado(ctx, {
       ...filtroBase,
@@ -71,7 +74,20 @@ export default async function PaginaPagos({
     listarCuotasPendientesYVencidas(ctx, { ...filtroBase, soloVencidas }),
     listarCobrosRevision(ctx),
     listarDevoluciones(ctx),
+    puede(actor, 'registrar_pago') && puede(actor, 'ver_ventas')
+      ? listarVentasPaginado(ctx, { pagina: 1, porPagina: 100 })
+      : Promise.resolve(null),
   ])
+  const listaVentasCaja = (ventasCobrables?.ventas ?? [])
+    .filter((v) => v.estado !== 'cancelada' && v.estado !== 'liquidada')
+    .map((v) => ({
+      id: v.id,
+      cliente: v.cliente,
+      desarrollo: v.desarrollo,
+      lote: v.lote,
+      saldoTexto: formatearMxn(v.saldoRestanteCentavos),
+      estadoEtiqueta: ETIQUETA_ESTADO_VENTA[v.estado],
+    }))
   const { pagos, total: totalPagosFiltrados, pagina: paginaActual, porPagina, totalPaginas } = resultadoPagos
 
   const construirQs = (extra?: Record<string, string | undefined>) => {
@@ -134,6 +150,27 @@ export default async function PaginaPagos({
           ) : null
         }
       />
+
+      <GuiaRapidaPagina guiaId="cobranza-caja" abiertaPorDefecto={totalPagosFiltrados === 0 && !hayFiltros} />
+
+      {puede(actor, 'registrar_pago') ? (
+        <Tarjeta className="grid gap-3 border-acento/45 bg-superficie">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-texto">Registrar cobro en caja (ventanilla)</h2>
+              <p className="text-xs text-tenue">
+                Busca al cliente o lote, elige la operación y entra directo a capturar el pago y descargar el recibo PDF.
+              </p>
+            </div>
+            {puede(actor, 'gestionar_cuentas_bancarias') ? (
+              <Link href="/cuentas-bancarias" className="text-xs font-semibold text-marca underline-offset-4 hover:underline">
+                Administrar cuentas bancarias →
+              </Link>
+            ) : null}
+          </div>
+          <SelectorVentaCaja ventas={listaVentasCaja} />
+        </Tarjeta>
+      ) : null}
 
       {revision.length > 0 ? (
         <Alerta tono="aviso">

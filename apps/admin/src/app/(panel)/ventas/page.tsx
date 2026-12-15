@@ -1,7 +1,9 @@
+import { puede } from '@ruiz/auth'
 import { formatearMxn } from '@ruiz/dominio'
 import { listarVentasPaginado } from '@ruiz/operaciones'
 import { Boton, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { oNoEncontrado } from '@/servidor/paginas'
 import { ETIQUETA_ESTADO_VENTA } from './etiquetas'
@@ -43,8 +45,38 @@ export default async function PaginaVentas({
       <EncabezadoSeccion
         etiqueta="Operación patrimonial"
         titulo="Ventas"
-        subtitulo="Para iniciar una venta, abre el expediente del cliente y aparta un lote."
+        subtitulo="Consulta apartados, planes de pago y ventas liquidadas, o inicia una operación nueva desde los accesos directos."
+        acciones={
+          <div className="flex flex-wrap gap-2">
+            {puede(actor, 'apartar_lote') ? (
+              <Link
+                href="/ventas-externas"
+                className="boton-animado rounded-none border border-acento bg-acento px-3.5 py-2 text-xs font-semibold tracking-wider text-oscuro uppercase hover:opacity-90"
+              >
+                + Apartar lote
+              </Link>
+            ) : null}
+            {puede(actor, 'gestionar_cotizaciones') ? (
+              <Link
+                href="/cotizador"
+                className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+              >
+                Cotizador PDF
+              </Link>
+            ) : null}
+            {puede(actor, 'editar_clientes') ? (
+              <Link
+                href="/clientes?nuevo=1"
+                className="boton-animado rounded-none border border-sobre-marca/30 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-sobre-marca uppercase hover:bg-sobre-marca hover:text-oscuro"
+              >
+                + Nuevo cliente
+              </Link>
+            ) : null}
+          </div>
+        }
       />
+
+      <GuiaRapidaPagina guiaId="ventas-apartados" abiertaPorDefecto={contadores.total === 0} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">

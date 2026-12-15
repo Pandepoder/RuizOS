@@ -21,6 +21,7 @@ import {
 import { actualizarMedioPublicoAccion, archivarMedioPublicoAccion, subirMedioPublicoAccion } from '@/acciones/configuracion'
 import { CamposDesarrollo, CamposLote } from '@/componentes/campos-catalogo'
 import { DiffAuditoria } from '@/componentes/diff-auditoria'
+import { EditorListaPares } from '@/componentes/editor-lista-pares'
 import { EditorPlanoVisual } from '@/componentes/editor-plano-visual'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
@@ -450,26 +451,34 @@ export default async function PaginaDesarrollo({
                   </Campo>
                 </div>
                 <div className="sm:col-span-2">
-                  <Campo etiqueta="Pilares del proyecto (formato: Título | Descripción, uno por línea)" htmlFor="ed_pilares">
-                    <AreaTexto
-                      id="ed_pilares"
-                      name="pilares"
-                      rows={4}
-                      defaultValue={(editorial?.pilares ?? []).map((p) => `${p.titulo} | ${p.detalle}`).join('\n')}
-                    />
-                  </Campo>
+                  <EditorListaPares
+                    name="pilares"
+                    titulo="Pilares del proyecto"
+                    ayuda="Destaca las ventajas principales del desarrollo en su ficha pública."
+                    etiquetaA="Título del pilar"
+                    placeholderA="Ej. Certeza jurídica"
+                    etiquetaB="Descripción"
+                    placeholderB="Ej. Escrituración y respaldo directo."
+                    inicial={(editorial?.pilares ?? []).map((p) => ({ a: p.titulo, b: p.detalle }))}
+                    textoAgregar="+ Agregar pilar"
+                    maxFilas={6}
+                  />
                 </div>
                 <div className="sm:col-span-2">
-                  <Campo etiqueta="Amenidades (formato: Título | Detalle | /imagenes/... opcional, una por línea)" htmlFor="ed_amenidades">
-                    <AreaTexto
-                      id="ed_amenidades"
-                      name="amenidades"
-                      rows={4}
-                      defaultValue={(editorial?.amenidades ?? [])
-                        .map((a) => [a.titulo, a.detalle, a.imagen].filter(Boolean).join(' | '))
-                        .join('\n')}
-                    />
-                  </Campo>
+                  <EditorListaPares
+                    name="amenidades"
+                    titulo="Amenidades del desarrollo"
+                    ayuda="Lista de amenidades visibles en la página del proyecto (casa club, parques, acceso controlado…)."
+                    etiquetaA="Nombre de amenidad"
+                    placeholderA="Ej. Casa Club"
+                    etiquetaB="Descripción"
+                    placeholderB="Ej. Alberca, terraza y área de juegos."
+                    etiquetaC="Imagen (opcional)"
+                    placeholderC="/imagenes/casa-club.jpg"
+                    inicial={(editorial?.amenidades ?? []).map((a) => ({ a: a.titulo, b: a.detalle, c: a.imagen ?? '' }))}
+                    textoAgregar="+ Agregar amenidad"
+                    maxFilas={12}
+                  />
                 </div>
               </FormularioAccion>
             </Tarjeta>

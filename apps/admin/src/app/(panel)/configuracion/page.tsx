@@ -30,8 +30,13 @@ import {
   restaurarConfigAccion,
   subirMedioPublicoAccion,
 } from '@/acciones/configuracion'
+import { CamposBannerAutoClave, CamposFaqAutoClave, CamposTituloYSlugNoticia } from '@/componentes/campos-auto-clave'
 import { DiffAuditoria } from '@/componentes/diff-auditoria'
+import { EditorListaPares } from '@/componentes/editor-lista-pares'
+import { EditorPlantillasCorreo } from '@/componentes/editor-plantillas-correo'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GestorImagenesSitio } from '@/componentes/gestor-imagenes-sitio'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { SLOTS_IMAGENES_ADMIN } from '@/lib/slots-sitio'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 
@@ -73,7 +78,7 @@ export default async function PaginaConfiguracion({
     { id: 'privacidad', etiqueta: 'Aviso de privacidad', visible: puedeSistema },
     { id: 'correos', etiqueta: 'Plantillas de correo', visible: puedeSistema },
     { id: 'politicas', etiqueta: 'Políticas financieras', visible: puedeSistema },
-    { id: 'historial', etiqueta: 'Historial y rollback', visible: puedeSistema },
+    { id: 'historial', etiqueta: 'Historial y restaurar', visible: puedeSistema },
   ]
 
   const visibles = pestanas.filter((p) => p.visible)
@@ -96,10 +101,12 @@ export default async function PaginaConfiguracion({
   return (
     <div className="grid gap-6">
       <EncabezadoSeccion
-        etiqueta="Gobierno y personalización"
+        etiqueta="Personalización de tu sitio y negocio"
         titulo="Configuración del sistema y CMS del portal"
-        subtitulo="Personaliza identidad, contacto, contenido editorial, medios públicos, avisos legales y políticas comerciales con validación estricta, RBAC y bitácora inmutable."
+        subtitulo="Cambia textos, fotos, WhatsApp, correos automáticos, aviso de privacidad y reglas comerciales sin conocimientos técnicos. Todos los cambios se pueden deshacer en Historial."
       />
+
+      <GuiaRapidaPagina guiaId="sitio-imagenes" />
 
       <nav aria-label="Secciones de configuración" className="flex flex-wrap gap-1.5 border-b border-borde pb-2">
         {visibles.map((p) => (
@@ -202,14 +209,17 @@ export default async function PaginaConfiguracion({
                 <Entrada id="ct_maps" name="mapsUrl" type="url" defaultValue={config.contacto.mapsUrl ?? ''} />
               </Campo>
               <div className="sm:col-span-2">
-                <Campo etiqueta="Redes sociales (formato: Nombre | https://..., una por línea)" htmlFor="ct_redes">
-                  <AreaTexto
-                    id="ct_redes"
-                    name="redesSociales"
-                    rows={3}
-                    defaultValue={config.contacto.redesSociales.map((r) => `${r.nombre} | ${r.url}`).join('\n')}
-                  />
-                </Campo>
+                <EditorListaPares
+                  name="redesSociales"
+                  titulo="Redes sociales oficiales"
+                  ayuda="Agrega o edita las redes que aparecen en el pie de página de tu sitio web."
+                  etiquetaA="Red social"
+                  placeholderA="Ej. Facebook o Instagram"
+                  etiquetaB="Enlace completo (https://…)"
+                  placeholderB="https://www.instagram.com/ruizinmobiliaria"
+                  inicial={config.contacto.redesSociales.map((r) => ({ a: r.nombre, b: r.url }))}
+                  textoAgregar="+ Agregar red social"
+                />
               </div>
               <div className="sm:col-span-2">
                 <Campo etiqueta="Motivo del cambio (obligatorio)" htmlFor="ct_motivo">
@@ -297,14 +307,17 @@ export default async function PaginaConfiguracion({
               <Campo etiqueta="Valores (uno por línea)" htmlFor="no_val">
                 <AreaTexto id="no_val" name="valores" rows={4} required defaultValue={config.nosotros.valores.join('\n')} />
               </Campo>
-              <Campo etiqueta="Indicadores destacados (formato: Valor | Etiqueta, uno por línea)" htmlFor="no_est">
-                <AreaTexto
-                  id="no_est"
-                  name="estadisticas"
-                  rows={4}
-                  defaultValue={config.nosotros.estadisticas.map((e) => `${e.valor} | ${e.etiqueta}`).join('\n')}
-                />
-              </Campo>
+              <EditorListaPares
+                name="estadisticas"
+                titulo="Cifras e indicadores destacados"
+                ayuda="Números que aparecen como respaldo institucional en la página Nosotros."
+                etiquetaA="Cifra"
+                placeholderA="Ej. 25+"
+                etiquetaB="Descripción"
+                placeholderB="Ej. Años de experiencia"
+                inicial={config.nosotros.estadisticas.map((e) => ({ a: e.valor, b: e.etiqueta }))}
+                textoAgregar="+ Agregar indicador"
+              />
               <Campo etiqueta="Motivo del cambio (obligatorio)" htmlFor="no_mot">
                 <Entrada id="no_mot" name="motivo" required minLength={5} maxLength={240} placeholder="Ej. Actualización institucional" />
               </Campo>
@@ -329,15 +342,17 @@ export default async function PaginaConfiguracion({
               <Campo etiqueta="Requisitos (uno por línea)" htmlFor="fi_req">
                 <AreaTexto id="fi_req" name="requisitos" rows={4} required defaultValue={config.financiamiento.requisitos.join('\n')} />
               </Campo>
-              <Campo etiqueta="Pasos del proceso (formato: Título | Detalle, uno por línea)" htmlFor="fi_pasos">
-                <AreaTexto
-                  id="fi_pasos"
-                  name="pasos"
-                  rows={4}
-                  required
-                  defaultValue={config.financiamiento.pasos.map((p) => `${p.titulo} | ${p.detalle}`).join('\n')}
-                />
-              </Campo>
+              <EditorListaPares
+                name="pasos"
+                titulo="Pasos del proceso de compra y financiamiento"
+                ayuda="Explica de forma sencilla los pasos que sigue el cliente al adquirir su terreno."
+                etiquetaA="Título del paso"
+                placeholderA="Ej. 1. Elige tu lote"
+                etiquetaB="Explicación breve"
+                placeholderB="Ej. Revisa el plano interactivo y aparta con tu asesor."
+                inicial={config.financiamiento.pasos.map((p) => ({ a: p.titulo, b: p.detalle }))}
+                textoAgregar="+ Agregar paso"
+              />
               <Campo etiqueta="Motivo del cambio (obligatorio)" htmlFor="fi_mot">
                 <Entrada id="fi_mot" name="motivo" required minLength={5} maxLength={240} placeholder="Ej. Ajuste de requisitos de financiamiento" />
               </Campo>
@@ -355,9 +370,7 @@ export default async function PaginaConfiguracion({
               Cuando existan noticias publicadas en base de datos, el portal las mostrará automáticamente en <code>/noticias</code> y portada.
             </p>
             <FormularioAccion accion={guardarNoticiaPortalAccion} textoBoton="Guardar noticia" limpiarAlTerminar className="grid gap-4 sm:grid-cols-2">
-              <Campo etiqueta="Slug único (minúsculas y guiones)" htmlFor="not_slug">
-                <Entrada id="not_slug" name="slug" required placeholder="avance-obra-etapa-2" />
-              </Campo>
+              <CamposTituloYSlugNoticia />
               <Campo etiqueta="Categoría" htmlFor="not_cat">
                 <Seleccion id="not_cat" name="categoria" defaultValue="Avance de obra">
                   <option value="Avance de obra">Avance de obra</option>
@@ -372,11 +385,6 @@ export default async function PaginaConfiguracion({
               <Campo etiqueta="Fecha de publicación" htmlFor="not_fecha">
                 <Entrada id="not_fecha" name="fechaPublicacion" type="date" required defaultValue={hoy} />
               </Campo>
-              <div className="sm:col-span-2">
-                <Campo etiqueta="Título" htmlFor="not_tit">
-                  <Entrada id="not_tit" name="titulo" required minLength={4} maxLength={180} />
-                </Campo>
-              </div>
               <div className="sm:col-span-2">
                 <Campo etiqueta="Resumen breve" htmlFor="not_res">
                   <AreaTexto id="not_res" name="resumen" rows={2} required minLength={10} maxLength={500} />
@@ -464,29 +472,29 @@ export default async function PaginaConfiguracion({
               <h2 className="mb-3 font-semibold">Nuevo Banner promocional</h2>
               <FormularioAccion accion={guardarBloquePortalAccion} textoBoton="Guardar banner" limpiarAlTerminar className="grid gap-3">
                 <input type="hidden" name="tipo" value="banner" />
-                <Campo etiqueta="Clave única" htmlFor="bn_clave">
-                  <Entrada id="bn_clave" name="clave" required placeholder="promo-fin-anio" />
-                </Campo>
+                <CamposBannerAutoClave />
                 <Campo etiqueta="Etiqueta superior" htmlFor="bn_etq">
                   <Entrada id="bn_etq" name="etiqueta" required placeholder="PROMOCIÓN VIGENTE" />
-                </Campo>
-                <Campo etiqueta="Título" htmlFor="bn_tit">
-                  <Entrada id="bn_tit" name="titulo" required />
                 </Campo>
                 <Campo etiqueta="Detalle" htmlFor="bn_det">
                   <AreaTexto id="bn_det" name="detalle" rows={2} required />
                 </Campo>
                 <div className="grid grid-cols-2 gap-3">
-                  <Campo etiqueta="Texto botón" htmlFor="bn_cta">
+                  <Campo etiqueta="Texto del botón" htmlFor="bn_cta">
                     <Entrada id="bn_cta" name="ctaTexto" required defaultValue="Explorar desarrollos" />
                   </Campo>
-                  <Campo etiqueta="Enlace (/... o https://)" htmlFor="bn_href">
-                    <Entrada id="bn_href" name="ctaHref" required defaultValue="/desarrollos" />
+                  <Campo etiqueta="A dónde lleva el botón" htmlFor="bn_href">
+                    <Entrada id="bn_href" name="ctaHref" required defaultValue="/desarrollos" list="rutas-portal-sugeridas" />
+                    <datalist id="rutas-portal-sugeridas">
+                      <option value="/desarrollos">Nuestros desarrollos</option>
+                      <option value="/financiamiento">Financiamiento</option>
+                      <option value="/nosotros">Nosotros / Conoce RI</option>
+                      <option value="/soporte">Contacto y WhatsApp</option>
+                      <option value="/alianzas">Alianzas</option>
+                    </datalist>
                   </Campo>
                 </div>
-                <Campo etiqueta="Imagen fallback (/imagenes/...)" htmlFor="bn_img">
-                  <Entrada id="bn_img" name="imagenFallback" defaultValue="/imagenes/banner-inversion-patrimonio.jpg" />
-                </Campo>
+                <input type="hidden" name="imagenFallback" value="/imagenes/banner-inversion-patrimonio.jpg" />
               </FormularioAccion>
             </Tarjeta>
 
@@ -494,20 +502,7 @@ export default async function PaginaConfiguracion({
               <h2 className="mb-3 font-semibold">Nueva Pregunta Frecuente (FAQ)</h2>
               <FormularioAccion accion={guardarBloquePortalAccion} textoBoton="Guardar FAQ" limpiarAlTerminar className="grid gap-3">
                 <input type="hidden" name="tipo" value="faq" />
-                <div className="grid grid-cols-2 gap-3">
-                  <Campo etiqueta="Clave única" htmlFor="fq_clave">
-                    <Entrada id="fq_clave" name="clave" required placeholder="faq-apartado" />
-                  </Campo>
-                  <Campo etiqueta="Orden" htmlFor="fq_ord">
-                    <Entrada id="fq_ord" name="orden" type="number" min={0} defaultValue={0} />
-                  </Campo>
-                </div>
-                <Campo etiqueta="Pregunta" htmlFor="fq_preg">
-                  <Entrada id="fq_preg" name="pregunta" required />
-                </Campo>
-                <Campo etiqueta="Respuesta" htmlFor="fq_resp">
-                  <AreaTexto id="fq_resp" name="respuesta" rows={4} required />
-                </Campo>
+                <CamposFaqAutoClave />
               </FormularioAccion>
             </Tarjeta>
           </div>
@@ -542,115 +537,36 @@ export default async function PaginaConfiguracion({
         </div>
       ) : null}
 
-      {/* 5. BIBLIOTECA DE MEDIOS PÚBLICOS */}
+      {/* 5. CAMBIO DE FOTOS DEL SITIO EN 1 CLIC */}
       {tab === 'imagenes' && puedeContenido ? (
-        <div className="grid gap-6">
-          <Alerta tono="aviso">
-            Cambia cualquier fotografía del sitio público (portadas, galería de Proyectos, Alianzas, Conoce RI, Cert RI y Contacto) eligiendo una imagen subida en <strong>Biblioteca de medios</strong>. Si deseas cambiar las fotos de un desarrollo específico, entra a <strong>Desarrollos → Editorial</strong>.
-          </Alerta>
-
-          <Tarjeta>
-            <h2 className="mb-1 font-semibold">Subir foto rápida para el sitio</h2>
-            <p className="mb-4 text-xs text-tenue">
-              Sube una imagen JPEG, PNG o WEBP (máx. 5 MB, limpia EXIF automáticamente) y luego asígnala a cualquier ranura de abajo.
+        <div className="grid gap-5">
+          <Tarjeta className="grid gap-2 border-acento/40 bg-superficie">
+            <h2 className="font-semibold">Fotografías del sitio público ({SLOTS_IMAGENES_ADMIN.length})</h2>
+            <p className="text-xs text-tenue">
+              Elige la página que quieres personalizar y pulsa <strong>Cambiar foto desde mi computadora</strong> en cualquier tarjeta: la imagen se sube, se optimiza automáticamente y aparece en tu sitio al instante. Si te arrepientes, pulsa <strong>Restaurar original</strong>.
             </p>
-            <FormularioAccion accion={subirMedioPublicoAccion} textoBoton="Subir imagen" textoEnviando="Saneando…" limpiarAlTerminar className="grid gap-4 sm:grid-cols-3">
-              <input type="hidden" name="entidad" value="sitio" />
-              <input type="hidden" name="rol" value="hero" />
-              <input type="hidden" name="orden" value="0" />
-              <Campo etiqueta="Archivo" htmlFor="img_rapida_arch">
-                <Entrada id="img_rapida_arch" name="archivo" type="file" accept="image/jpeg,image/png,image/webp" required className="py-1.5" />
-              </Campo>
-              <Campo etiqueta="Título identificador" htmlFor="img_rapida_tit">
-                <Entrada id="img_rapida_tit" name="titulo" placeholder="Ej. Portada nueva 2027" maxLength={140} />
-              </Campo>
-              <Campo etiqueta="Texto alternativo (alt)" htmlFor="img_rapida_alt">
-                <Entrada id="img_rapida_alt" name="altText" required minLength={3} maxLength={200} placeholder="Descripción breve de la foto" />
-              </Campo>
-            </FormularioAccion>
           </Tarjeta>
 
-          <Tarjeta className="grid gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Ranuras fotográficas del sitio público ({SLOTS_IMAGENES_ADMIN.length})</h2>
-              <span className="text-xs text-tenue">Las ranuras sin sobrescribir muestran la foto original aprobada de webRi.</span>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {SLOTS_IMAGENES_ADMIN.map((slot, idx) => {
-                const existente = bloques.find((b) => b.tipo === 'hero_slide' && b.clave === slot.clave)
-                const personalizada = Boolean(existente && existente.activo && existente.medioId)
-                const medioActivo = personalizada ? mediosSitio.find((m) => m.id === existente?.medioId) : null
-
-                return (
-                  <div key={slot.clave} className="grid gap-3 rounded-tarjeta border border-borde bg-papel/50 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Insignia tono="marca">{slot.pagina}</Insignia>
-                          <Insignia tono={personalizada ? 'exito' : 'neutro'}>
-                            {personalizada ? `Personalizada (#${existente?.medioId})` : 'Original webRi'}
-                          </Insignia>
-                        </div>
-                        <h3 className="mt-1.5 text-sm font-semibold text-texto">{slot.titulo}</h3>
-                        <p className="font-mono text-xs text-tenue">{slot.clave}</p>
-                      </div>
-                      {medioActivo ? (
-                        <img src={medioActivo.url} alt={medioActivo.altText} className="h-14 w-22 rounded-control border border-borde object-cover" />
-                      ) : null}
-                    </div>
-
-                    <FormularioAccion accion={guardarBloquePortalAccion} textoBoton="Guardar foto" className="grid gap-2.5">
-                      {existente ? <input type="hidden" name="id" value={existente.id} /> : null}
-                      <input type="hidden" name="tipo" value="hero_slide" />
-                      <input type="hidden" name="clave" value={slot.clave} />
-                      <input type="hidden" name="orden" value={idx} />
-                      <input type="hidden" name="activo" value="si" />
-                      <input type="hidden" name="subtitulo" value={`Ranura ${slot.pagina} · ${slot.clave}`} />
-
-                      <Campo etiqueta="Elegir imagen de Biblioteca de medios" htmlFor={`slot_med_${slot.clave}`}>
-                        <Seleccion
-                          id={`slot_med_${slot.clave}`}
-                          name="medioId"
-                          required
-                          defaultValue={existente?.medioId ? String(existente.medioId) : ''}
-                        >
-                          <option value="">Selecciona una imagen subida…</option>
-                          {mediosSitio.map((m) => (
-                            <option key={m.id} value={String(m.id)}>
-                              #{m.id} · {m.titulo ?? m.nombreOriginal} ({m.entidad})
-                            </option>
-                          ))}
-                        </Seleccion>
-                      </Campo>
-
-                      <Campo etiqueta="Texto alternativo (alt)" htmlFor={`slot_alt_${slot.clave}`}>
-                        <Entrada
-                          id={`slot_alt_${slot.clave}`}
-                          name="titulo"
-                          required
-                          minLength={3}
-                          maxLength={180}
-                          defaultValue={
-                            typeof existente?.datos.titulo === 'string' && existente.datos.titulo.trim()
-                              ? existente.datos.titulo
-                              : slot.altDefault
-                          }
-                        />
-                      </Campo>
-                    </FormularioAccion>
-
-                    {personalizada && existente ? (
-                      <FormularioAccion accion={alternarBloquePortalAccion} textoBoton="Restaurar original webRi" variante="secundario">
-                        <input type="hidden" name="id" value={existente.id} />
-                        <input type="hidden" name="activo" value="no" />
-                      </FormularioAccion>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-          </Tarjeta>
+          <GestorImagenesSitio
+            slots={SLOTS_IMAGENES_ADMIN}
+            bloques={bloques
+              .filter((b) => b.tipo === 'hero_slide')
+              .map((b) => ({
+                id: b.id,
+                clave: b.clave,
+                activo: b.activo,
+                medioId: b.medioId,
+                tituloDatos: typeof b.datos.titulo === 'string' ? b.datos.titulo : null,
+              }))}
+            medios={mediosSitio.map((m) => ({
+              id: m.id,
+              titulo: m.titulo,
+              nombreOriginal: m.nombreOriginal,
+              entidad: m.entidad,
+              altText: m.altText,
+              url: m.url,
+            }))}
+          />
         </div>
       ) : null}
 
@@ -793,35 +709,18 @@ export default async function PaginaConfiguracion({
         </div>
       ) : null}
 
-      {/* 7. PLANTILLAS DE CORREO */}
+      {/* 7. PLANTILLAS DE CORREO SIN VARIABLES A MANO */}
       {tab === 'correos' && puedeSistema ? (
         <Tarjeta>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="font-semibold">Plantillas de correo transaccional</h2>
+            <h2 className="font-semibold">Correos automáticos para clientes</h2>
             <Insignia tono="neutro">v{config.versiones.correos}</Insignia>
           </div>
           <p className="mb-4 text-xs text-tenue">
-            Variables seguras permitidas en texto plano: <code>{'{{cliente_nombre}}'}</code>, <code>{'{{pago_folio}}'}</code>, <code>{'{{desarrollo_nombre}}'}</code>, <code>{'{{lote_clave}}'}</code>, <code>{'{{monto_mxn}}'}</code>, <code>{'{{forma_pago}}'}</code>, <code>{'{{fecha_pago}}'}</code>, <code>{'{{empresa_nombre}}'}</code>, <code>{'{{enlace_activacion}}'}</code>.
+            Personaliza el mensaje que reciben tus clientes. No necesitas saber programación: usa los botones de datos automáticos y revisa la vista previa abajo antes de guardar.
           </p>
           <FormularioAccion accion={guardarConfigCorreosAccion} textoBoton="Guardar plantillas de correo" className="grid gap-4">
-            <Campo etiqueta="Asunto confirmación de pago" htmlFor="co_ap">
-              <Entrada id="co_ap" name="asuntoConfirmacionPago" required defaultValue={config.correos.asuntoConfirmacionPago} />
-            </Campo>
-            <Campo etiqueta="Cuerpo confirmación de pago" htmlFor="co_cp">
-              <AreaTexto id="co_cp" name="cuerpoConfirmacionPago" rows={7} required defaultValue={config.correos.cuerpoConfirmacionPago} />
-            </Campo>
-            <Campo etiqueta="Asunto invitación al portal" htmlFor="co_ai">
-              <Entrada id="co_ai" name="asuntoInvitacionPortal" required defaultValue={config.correos.asuntoInvitacionPortal} />
-            </Campo>
-            <Campo etiqueta="Cuerpo invitación al portal" htmlFor="co_ci">
-              <AreaTexto id="co_ci" name="cuerpoInvitacionPortal" rows={5} required defaultValue={config.correos.cuerpoInvitacionPortal} />
-            </Campo>
-            <Campo etiqueta="Firma del equipo" htmlFor="co_firma">
-              <Entrada id="co_firma" name="firmaEquipo" required defaultValue={config.correos.firmaEquipo} />
-            </Campo>
-            <Campo etiqueta="Motivo del cambio (obligatorio)" htmlFor="co_mot">
-              <Entrada id="co_mot" name="motivo" required minLength={5} maxLength={240} placeholder="Ej. Ajuste de redacción institucional" />
-            </Campo>
+            <EditorPlantillasCorreo inicial={config.correos} />
           </FormularioAccion>
         </Tarjeta>
       ) : null}
@@ -830,7 +729,7 @@ export default async function PaginaConfiguracion({
       {tab === 'politicas' && puedeSistema ? (
         <div className="grid gap-6">
           <Alerta tono="aviso">
-            Los cambios aquí se congelan automáticamente en <code>ventas.politica_snapshot</code> al formalizar nuevas ventas. <strong>Nunca alteran retroactivamente</strong> ventas ya formalizadas ni convenios previos.
+            Estas reglas se aplican <strong>solo a ventas nuevas</strong> que se formalicen a partir de hoy. Nunca alteran contratos ni convenios que ya estaban firmados.
           </Alerta>
           <Tarjeta>
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -893,7 +792,7 @@ export default async function PaginaConfiguracion({
           <div>
             <h2 className="font-semibold">Historial de cambios y restauración rápida</h2>
             <p className="text-xs text-tenue">
-              Cada cambio a <code>configuracion_sistema</code> queda en bitácora inmutable y puede restaurarse creando una nueva versión auditada.
+              Cada ajuste que hagas en la configuración queda guardado con fecha y responsable. Si algo no quedó como querías, puedes restaurar cualquier versión anterior en 1 clic.
             </p>
           </div>
           {historial.length === 0 ? (

@@ -218,27 +218,32 @@ export const GUIAS_ADMIN: GuiaProceso[] = [
   {
     id: 'sitio-imagenes',
     categoria: 'Portal y marca',
-    titulo: 'Cambiar fotos, textos y avisos de la página pública',
-    resumen: 'Personaliza las 31 fotografías del sitio web, WhatsApp, datos de contacto, misión/visión y noticias sin tocar código.',
+    titulo: 'Personalizar fotos, textos y correos sin saber programación',
+    resumen: 'Cambia las 31 fotos del sitio web en 1 clic, edita WhatsApp, redes sociales, textos y correos automáticos con vista previa en vivo.',
     duracion: '3 min',
     rutaDestino: '/configuracion?tab=imagenes',
     etiquetaRuta: 'Ir a Imágenes del sitio',
     pasos: [
       {
-        titulo: 'Reemplaza cualquier fotografía de la página web',
+        titulo: 'Cambia cualquier foto de la página en 1 clic',
         descripcion:
-          'Entra a Configuración y portal → pestaña "Imágenes del sitio". Verás las 31 ranuras agrupadas por página (Inicio, Proyectos, Alianzas, Nosotros, Cert-RI, Contacto).',
-        consejo: 'Cada imagen subida elimina automáticamente metadatos GPS/EXIF y puedes restaurar la original con 1 clic.',
+          'Entra a Configuración → Imágenes del sitio, filtra por la página (Inicio, Proyectos, Alianzas, Conoce RI, Cert RI o Contacto) y pulsa "Cambiar foto desde mi computadora".',
+        consejo: 'Se aplica al instante en tu portal y siempre puedes volver a la foto original con el botón "Restaurar original".',
       },
       {
-        titulo: 'Edita WhatsApp, dirección y textos institucionales',
+        titulo: 'Actualiza WhatsApp, redes y textos sin códigos raros',
         descripcion:
-          'En las pestañas "Identidad y contacto", "Portada y bloques" y "Nosotros y financiamiento" actualizas teléfonos, horarios, títulos y textos del portal al instante.',
+          'En "Identidad y contacto" y "Portada, Nosotros y Financiamiento" editas teléfonos, horarios, redes sociales, cifras y pasos en cajitas separadas con botones "+ Agregar" y "Quitar".',
       },
       {
-        titulo: 'Publica avisos o noticias',
+        titulo: 'Personaliza correos usando botones clicables (sin variables)',
         descripcion:
-          'Usa la pestaña "Noticias y banners" para activar promociones, preventas o comunicados visibles en la portada pública.',
+          'En la pestaña "Plantillas de correo" haz clic en los botones de datos automáticos ("+ Nombre del cliente", "+ Monto pagado", "+ Clave del lote") y revisa la vista previa en vivo antes de guardar.',
+      },
+      {
+        titulo: '¿Te equivocaste? Restaura cualquier cambio anterior',
+        descripcion:
+          'En "Historial y restaurar" quedan guardadas todas las versiones anteriores con fecha y responsable para deshacer un cambio en 1 clic.',
       },
     ],
   },
