@@ -3,6 +3,7 @@
 import { Entrada, Insignia, Tarjeta, cn } from '@ruiz/ui'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { DiagramaAnimadoGuia } from '@/componentes/diagramas-animados'
 import { GUIAS_ADMIN, type GuiaProceso } from '@/lib/guias-admin'
 
 const CATEGORIAS: ('Todas' | GuiaProceso['categoria'])[] = [
@@ -91,24 +92,27 @@ export function CentroGuiasInteractivo() {
                 </Link>
               </div>
 
-              <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {guia.pasos.map((paso, idx) => (
-                  <li key={paso.titulo} className="grid content-start gap-2 rounded-control border border-borde bg-fondo/60 p-3.5">
-                    <div className="flex items-center gap-2">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-oscuro text-xs font-bold text-acento">
-                        {idx + 1}
-                      </span>
-                      <h3 className="text-sm font-semibold text-texto">{paso.titulo}</h3>
-                    </div>
-                    <p className="text-xs leading-relaxed text-tenue">{paso.descripcion}</p>
-                    {paso.consejo ? (
-                      <p className="rounded-xs border border-acento/35 bg-superficie px-2.5 py-1.5 text-[11px] text-marca-fuerte">
-                        <strong>Tip:</strong> {paso.consejo}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
+              <div className="grid items-center gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+                <DiagramaAnimadoGuia guiaId={guia.id} />
+                <ol className="grid gap-3 sm:grid-cols-2">
+                  {guia.pasos.map((paso, idx) => (
+                    <li key={paso.titulo} className="tarjeta-viva grid content-start gap-1.5 rounded-xl border border-borde bg-fondo/60 p-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-oscuro text-xs font-bold text-acento">
+                          {idx + 1}
+                        </span>
+                        <h3 className="text-sm font-semibold text-texto">{paso.titulo}</h3>
+                      </div>
+                      <p className="text-xs leading-relaxed text-tenue">{paso.descripcion}</p>
+                      {paso.consejo ? (
+                        <p className="rounded-xs border border-acento/35 bg-superficie px-2.5 py-1 text-[11px] text-marca-fuerte">
+                          <strong>Tip:</strong> {paso.consejo}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              </div>
 
               {guia.atajos && guia.atajos.length > 0 ? (
                 <div className="rounded-control border border-borde bg-fondo/40 px-3.5 py-2.5 text-xs text-tenue">

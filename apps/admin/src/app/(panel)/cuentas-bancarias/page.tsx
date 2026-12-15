@@ -4,6 +4,7 @@ import { BotonCopiar, Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Ta
 import { notFound } from 'next/navigation'
 import { crearCuentaBancariaAccion, editarCuentaBancariaAccion } from '@/acciones/pagos'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 
 export default async function PaginaCuentasBancarias() {
@@ -19,8 +20,10 @@ export default async function PaginaCuentasBancarias() {
       <EncabezadoSeccion
         etiqueta="Tesorería receptora"
         titulo="Cuentas bancarias"
-        subtitulo="Administración de cuentas concentradoras con validación estricta de CLABE a 18 dígitos y trazabilidad de transferencias."
+        subtitulo="Registra las cuentas donde recibes apartados y mensualidades. El sistema valida automáticamente que la CLABE tenga 18 dígitos."
       />
+
+      <GuiaRapidaPagina guiaId="cobranza-caja" abiertaPorDefecto={cuentas.length === 0} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
@@ -102,7 +105,17 @@ export default async function PaginaCuentasBancarias() {
             <Entrada id="cb_nombre" name="nombre" required minLength={2} maxLength={120} />
           </Campo>
           <Campo etiqueta="Banco" htmlFor="cb_banco">
-            <Entrada id="cb_banco" name="banco" required minLength={2} maxLength={80} />
+            <Entrada id="cb_banco" name="banco" list="bancos-mx-sugeridos" required minLength={2} maxLength={80} placeholder="Ej. BBVA, Santander, Banorte…" />
+            <datalist id="bancos-mx-sugeridos">
+              <option value="BBVA" />
+              <option value="Santander" />
+              <option value="Banorte" />
+              <option value="Citibanamex" />
+              <option value="HSBC" />
+              <option value="Scotiabank" />
+              <option value="Banregio" />
+              <option value="Inbursa" />
+            </datalist>
           </Campo>
           <Campo etiqueta="CLABE interbancaria (18 dígitos)" htmlFor="cb_clabe">
             <Entrada id="cb_clabe" name="clabe" required pattern="\d{18}" maxLength={18} />

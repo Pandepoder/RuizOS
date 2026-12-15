@@ -7,7 +7,7 @@ import {
   obtenerChecklistPublicacionDesarrollo,
   obtenerDesarrollo,
 } from '@ruiz/operaciones'
-import { Alerta, AreaTexto, Campo, EncabezadoSeccion, Entrada, Insignia, MapaLotes, Seleccion, Tarjeta } from '@ruiz/ui'
+import { Alerta, AreaTexto, Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
 import Link from 'next/link'
 import {
   cambiarEstadoDesarrolloAccion,
@@ -26,6 +26,7 @@ import { EditorPlanoVisual } from '@/componentes/editor-plano-visual'
 import { FormularioAccion } from '@/componentes/formulario-accion'
 import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { FormularioAjustePreciosMasivo, FormularioAutoVincularMapa } from '@/componentes/herramientas-desarrollo'
+import { MapaDesarrolloAdmin } from '@/componentes/mapa-desarrollo-admin'
 import { VinculadorFigurasMapa } from '@/componentes/vinculador-figuras-mapa'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { oNoEncontrado } from '@/servidor/paginas'
@@ -209,12 +210,14 @@ export default async function PaginaDesarrollo({
                   </Link>
                 ) : null}
               </div>
-              <MapaLotes
+              <MapaDesarrolloAdmin
                 mapa={mapa}
                 titulo={`Mapa de ${desarrollo.nombre}`}
+                puedeApartar={puede(actor, 'apartar_lote')}
                 lotes={lotes
                   .filter((l) => l.mapaPathId)
                   .map((l) => ({
+                    loteId: l.id,
                     figura: l.mapaPathId!,
                     estado: l.estado,
                     etiqueta: etiqueta(l),

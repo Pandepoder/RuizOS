@@ -4,6 +4,7 @@ import { Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from 
 import { notFound } from 'next/navigation'
 import { alternarPlantillaContratoAccion, clonarPlantillaContratoAccion, crearPlantillaContratoAccion } from '@/acciones/contratos'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 
 export default async function PaginaContratos() {
@@ -26,6 +27,8 @@ export default async function PaginaContratos() {
         titulo="Plantillas y contratos"
         subtitulo="Administra versiones de contratos por desarrollo, previsualiza el PDF resultante y controla qué plantilla se usa al emitir."
       />
+
+      <GuiaRapidaPagina guiaId="ventas-apartados" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
@@ -94,7 +97,9 @@ export default async function PaginaContratos() {
 
       <Tarjeta>
         <h2 className="mb-1 text-lg font-semibold">Nueva plantilla o versión de contrato</h2>
-        <p className="mb-4 text-xs text-tenue">Cada plantilla queda inmutable en el snapshot de los contratos emitidos con ella.</p>
+        <p className="mb-4 text-xs text-tenue">
+          Los datos del cliente, lote y precio se rellenan solos al generar el PDF. Cambiar esta plantilla nunca altera contratos ya emitidos.
+        </p>
         <FormularioAccion accion={crearPlantillaContratoAccion} textoBoton="Crear plantilla de contrato" className="grid gap-4 sm:grid-cols-2" limpiarAlTerminar>
           <Campo etiqueta="Nombre interno" htmlFor="p-nombre">
             <Entrada id="p-nombre" name="nombre" required placeholder="Ej. Promesa Pueblos de la Barranca v2" />

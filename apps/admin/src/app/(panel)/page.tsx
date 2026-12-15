@@ -26,6 +26,7 @@ import {
   Tarjeta,
 } from '@ruiz/ui'
 import Link from 'next/link'
+import { DiagramaAnimadoGuia } from '@/componentes/diagramas-animados'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 
 export default async function Inicio() {
@@ -41,20 +42,30 @@ export default async function Inicio() {
 
   return (
     <div className="grid gap-6">
-      <div className="animar-entrada pleca-arquitectonica sombra-tarjeta relative overflow-hidden rounded-none border border-oscuro-suave bg-oscuro p-6 text-sobre-marca sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-none border border-sobre-marca/25 bg-oscuro-suave px-3 py-1 text-xs font-medium text-sobre-marca">
-              <IconoEscudo className="size-3.5 text-acento" />
-              <span>Sesión verificada con 2FA</span>
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight uppercase sm:text-3xl">Hola, {nombre}</h1>
-            <p className="text-sm text-sobre-marca/80">
-              Fecha de operación (México): <span className="font-medium text-sobre-marca">{resumen.fechaMexico}</span>
-            </p>
+      <div className="animar-entrada cabecera-arquitectonica-viva relative overflow-hidden rounded-2xl border border-oscuro-suave border-l-4 border-l-acento p-6 text-sobre-marca sm:p-7">
+        <div aria-hidden="true" className="cabecera-reticula-sutil pointer-events-none absolute inset-0 opacity-70" />
+        <div aria-hidden="true" className="cabecera-viva-brillo pointer-events-none absolute -top-20 -right-12 size-72 rounded-full" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img
+              src="/marca/ri-corona-claro.svg"
+              alt=""
+              aria-hidden="true"
+              className="animar-flotar hidden size-14 shrink-0 object-contain sm:block"
+            />
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sobre-marca/25 bg-oscuro-suave/80 px-3 py-0.5 text-xs font-medium text-sobre-marca">
+                <IconoEscudo className="size-3.5 text-acento" />
+                <span>Sesión verificada con 2FA</span>
+              </span>
+              <h1 className="font-serif text-2xl font-bold tracking-tight uppercase sm:text-3xl">Hola, {nombre}</h1>
+              <p className="text-sm text-sobre-marca/80">
+                Fecha de operación (México): <span className="font-medium text-sobre-marca">{resumen.fechaMexico}</span>
+              </p>
+            </div>
           </div>
 
-          <div className="hidden rounded-none border border-sobre-marca/20 bg-oscuro-suave px-4 py-3 text-right sm:block">
+          <div className="hidden rounded-xl border border-acento/35 bg-oscuro-suave/80 px-4 py-3 text-right backdrop-blur-xs sm:block">
             <p className="inline-flex items-center justify-end gap-2 text-[11px] font-bold tracking-wider text-acento uppercase">
               <span className="pulso-anillo size-2 rounded-full bg-acento text-acento" aria-hidden="true" />
               Inventario activo
@@ -86,70 +97,132 @@ export default async function Inicio() {
       ) : null}
 
       {totalLotes === 0 ? (
-        <Tarjeta className="grid gap-4 border-acento/50 bg-superficie">
+        <Tarjeta className="grid gap-5 border-acento/50 bg-superficie">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-bold tracking-widest text-marca uppercase">Primeros pasos en RuizOS</p>
-              <h2 className="text-lg font-semibold text-texto">Pon en marcha tu primer desarrollo en 4 pasos</h2>
-              <p className="text-xs text-tenue">
-                Sigue esta guía rápida o abre el centro completo de tutoriales en cualquier momento con el botón <strong>? Guía de esta pantalla</strong> arriba.
-              </p>
+              <h2 className="font-serif text-xl font-semibold text-texto">Pon en marcha tu primer desarrollo en 4 pasos</h2>
             </div>
             <Link
               href="/guias"
-              className="inline-flex shrink-0 items-center rounded-control border border-borde bg-fondo px-3.5 py-2 text-xs font-semibold text-texto hover:border-oscuro"
+              className="boton-animado inline-flex shrink-0 items-center rounded-xl border border-oscuro bg-oscuro px-4 py-2 text-xs font-semibold text-acento hover:bg-marca hover:text-sobre-marca"
             >
-              Ver todos los tutoriales →
+              Centro visual de tutoriales →
             </Link>
           </div>
-          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-marca">1. Crea tu desarrollo</p>
-                <p className="text-xs text-tenue">Registra nombre, ubicación, apartado y enganche mínimo.</p>
-              </div>
-              <Link href="/desarrollos" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
-                Ir a Desarrollos →
-              </Link>
-            </li>
-            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-marca">2. Sube el plano y traza lotes</p>
-                <p className="text-xs text-tenue">Carga tu imagen o PDF de AutoCAD y traza manzanas clicables encima.</p>
-              </div>
-              <Link href="/desarrollos" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
-                Abrir Editor de planos →
-              </Link>
-            </li>
-            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-marca">3. Fotos y cuentas bancarias</p>
-                <p className="text-xs text-tenue">Personaliza las 31 fotos de la web y agrega tus cuentas para recibir pagos.</p>
-              </div>
-              <Link href="/configuracion?tab=imagenes" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
-                Imágenes del sitio →
-              </Link>
-            </li>
-            <li className="grid content-between gap-2 rounded-control border border-borde bg-fondo/70 p-3.5">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-marca">4. Aprende ventas y caja</p>
-                <p className="text-xs text-tenue">Consulta los tutoriales paso a paso de apartados, recibos PDF y portal cliente.</p>
-              </div>
-              <Link href="/guias" className="text-xs font-semibold text-texto underline-offset-4 hover:text-marca hover:underline">
-                Abrir guías y tutoriales →
-              </Link>
-            </li>
-          </ol>
+
+          <div className="grid items-center gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+            <DiagramaAnimadoGuia guiaId="desarrollos" />
+            <ol className="grid gap-3 sm:grid-cols-2">
+              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                    <IconoDesarrollos className="size-4" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-texto">1. Crea tu desarrollo</p>
+                    <p className="text-xs text-tenue">Nombre, ubicación, apartado y enganche.</p>
+                  </div>
+                </div>
+                <Link href="/desarrollos" className="text-xs font-semibold text-marca hover:underline">
+                  Ir a Desarrollos →
+                </Link>
+              </li>
+              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                    <IconoLotes className="size-4" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-texto">2. Sube el plano y traza lotes</p>
+                    <p className="text-xs text-tenue">Imagen o PDF de AutoCAD + cuadrícula clicable.</p>
+                  </div>
+                </div>
+                <Link href="/desarrollos" className="text-xs font-semibold text-marca hover:underline">
+                  Abrir Editor de planos →
+                </Link>
+              </li>
+              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                    <IconoBancos className="size-4" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-texto">3. Fotos y cuentas bancarias</p>
+                    <p className="text-xs text-tenue">Cambia fotos en 1 clic y registra tu CLABE.</p>
+                  </div>
+                </div>
+                <Link href="/configuracion?tab=imagenes" className="text-xs font-semibold text-marca hover:underline">
+                  Personalizar sitio →
+                </Link>
+              </li>
+              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                    <IconoVentas className="size-4" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-texto">4. Vende, cobra y emite PDFs</p>
+                    <p className="text-xs text-tenue">Guías visuales para apartados, caja y portal.</p>
+                  </div>
+                </div>
+                <Link href="/guias" className="text-xs font-semibold text-marca hover:underline">
+                  Ver tutoriales animados →
+                </Link>
+              </li>
+            </ol>
+          </div>
         </Tarjeta>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-borde bg-superficie px-4 py-2.5 text-xs">
-          <span className="text-tenue">
-            ¿Necesitas repasar cómo subir planos, formalizar una venta, registrar un pago o cambiar fotos del sitio?
-          </span>
-          <Link href="/guias" className="font-semibold text-marca underline-offset-4 hover:underline">
-            Abrir guías y tutoriales paso a paso →
-          </Link>
-        </div>
+        <Tarjeta className="grid gap-4 border-acento/40 bg-superficie p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="pulso-anillo size-2 rounded-full bg-acento text-acento" aria-hidden="true" />
+              <p className="text-xs font-bold tracking-wider text-texto uppercase">Accesos rápidos del día</p>
+            </div>
+            <Link href="/guias" className="text-xs font-semibold text-marca underline-offset-4 hover:underline">
+              Ver guías animadas paso a paso →
+            </Link>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <Link href="/desarrollos" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                <IconoDesarrollos className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-texto">Planos y desarrollos</p>
+                <p className="truncate text-[11px] text-tenue">Subir plano o editar lotes</p>
+              </div>
+            </Link>
+            <Link href="/ventas-externas" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                <IconoVentas className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-texto">Apartar lote</p>
+                <p className="truncate text-[11px] text-tenue">Cliente nuevo o existente</p>
+              </div>
+            </Link>
+            <Link href="/pagos" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                <IconoPagos className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-texto">Cobrar en caja</p>
+                <p className="truncate text-[11px] text-tenue">Registrar pago y recibo PDF</p>
+              </div>
+            </Link>
+            <Link href="/configuracion?tab=imagenes" className="tarjeta-viva flex items-center gap-3 rounded-xl border border-borde bg-fondo/70 px-3.5 py-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                <IconoContrato className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-texto">Personalizar web</p>
+                <p className="truncate text-[11px] text-tenue">Fotos en 1 clic y correos</p>
+              </div>
+            </Link>
+          </div>
+        </Tarjeta>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

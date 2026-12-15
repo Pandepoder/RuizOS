@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { apartarLoteAccion, crearYApartarLoteAccion } from '@/acciones/ventas'
 import { FormularioAccion } from '@/componentes/formulario-accion'
+import { GuiaRapidaPagina } from '@/componentes/guia-rapida-pagina'
 import { contextoDe, requerirStaff } from '@/servidor/auth'
 import { ETIQUETA_ESTADO_VENTA } from '../ventas/etiquetas'
 
@@ -20,13 +21,14 @@ const FILTROS_ESTADO = [
 export default async function PaginaVentasExternas({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string }>
+  searchParams: Promise<{ estado?: string; loteId?: string }>
 }) {
   const { actor } = await requerirStaff()
   if (!puede(actor, 'apartar_lote')) notFound()
   const ctx = await contextoDe(actor)
   const sp = await searchParams
   const estadoFiltro = sp.estado && ['apartada', 'en_enganche', 'activa', 'liquidada', 'cancelada'].includes(sp.estado) ? sp.estado : ''
+  const loteIdParam = sp.loteId && /^\d+$/.test(sp.loteId) ? Number(sp.loteId) : null
 
   const [desarrollos, clientes, ventas] = await Promise.all([
     listarDesarrollos(ctx),
@@ -43,6 +45,7 @@ export default async function PaginaVentasExternas({
     ),
   )
   const disponibles = lotesPorDes.flat()
+  const lotePreseleccionado = loteIdParam && disponibles.some((l) => l.id === loteIdParam) ? String(loteIdParam) : ''
   const visibles = estadoFiltro ? ventas.filter((v) => v.estado === estadoFiltro) : ventas
 
   return (
@@ -53,19 +56,31 @@ export default async function PaginaVentasExternas({
         subtitulo={
           actor.rol === 'vendedor_externo'
             ? 'Vista acotada a tus propios prospectos y apartados. La formalización la concluye el área interna de contratos.'
-            : 'Registro ágil de apartados sobre inventario disponible en tiempo real.'
+            : 'Aparta cualquier lote disponible en 1 paso (creando al cliente nuevo ahí mismo o eligiendo uno existente).'
         }
       />
+
+      <GuiaRapidaPagina guiaId="ventas-apartados" />
+
+      {lotePreseleccionado ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-acento/60 bg-aviso-fondo px-4 py-2.5 text-xs font-medium text-texto">
+          <span>
+            Lote preseleccionado desde el mapa:{' '}
+            <strong>{disponibles.find((l) => String(l.id) === lotePreseleccionado)?.texto}</strong>
+          </span>
+          <Insignia tono="exito">Listo para apartar</Insignia>
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {puede(actor, 'editar_clientes') ? (
           <Tarjeta>
-            <h2 className="mb-1 text-lg font-semibold">Alta rápida de prospecto + apartado</h2>
-            <p className="mb-4 text-xs text-tenue">Registra al cliente ligado a tu usuario y aparta el lote en un solo paso atómico.</p>
+            <h2 className="mb-1 text-lg font-semibold">Cliente nuevo + apartado en 1 paso</h2>
+            <p className="mb-4 text-xs text-tenue">Da de alta al comprador y aparta el lote al mismo tiempo sin cambiar de pantalla.</p>
             <FormularioAccion accion={crearYApartarLoteAccion} textoBoton="Crear cliente y apartar lote" className="grid gap-3.5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <Campo etiqueta="Lote disponible" htmlFor="vr-lote">
-                  <Seleccion id="vr-lote" name="loteId" required defaultValue="">
+                  <Seleccion id="vr-lote" name="loteId" required defaultValue={lotePreseleccionado}>
                     <option value="" disabled>
                       Selecciona un lote…
                     </option>
@@ -118,7 +133,7 @@ export default async function PaginaVentasExternas({
                 </Seleccion>
               </Campo>
               <Campo etiqueta="Lote disponible" htmlFor="ve-lote">
-                <Seleccion id="ve-lote" name="loteId" required defaultValue="">
+                <Seleccion id="ve-lote" name="loteId" required defaultValue={lotePreseleccionado}>
                   <option value="" disabled>
                     Selecciona un lote…
                   </option>

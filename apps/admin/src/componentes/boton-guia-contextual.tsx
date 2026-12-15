@@ -10,6 +10,7 @@ import { Boton, Insignia, cn } from '@ruiz/ui'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
+import { DiagramaAnimadoGuia } from '@/componentes/diagramas-animados'
 import { GUIAS_ADMIN, guiaParaRuta } from '@/lib/guias-admin'
 
 export function BotonGuiaContextual() {
@@ -112,7 +113,8 @@ export function BotonGuiaContextual() {
 
             {/* Contenido interactivo del tutorial */}
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-              <p className="text-sm leading-relaxed text-tenue">{guia.resumen}</p>
+              <DiagramaAnimadoGuia guiaId={guia.id} />
+              <p className="text-xs leading-relaxed text-tenue">{guia.resumen}</p>
 
               {/* Navegador de pasos */}
               <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Pasos del tutorial">

@@ -12,8 +12,8 @@ export function Tarjeta({ className, interactiva = false, ...props }: ComponentP
   return (
     <section
       className={cn(
-        'animar-entrada rounded-tarjeta border border-borde bg-superficie p-6 sombra-tarjeta transition-all duration-200',
-        interactiva && 'hover:-translate-y-0.5 hover:border-borde-fuerte hover:sombra-elevada',
+        'animar-entrada rounded-2xl border border-borde bg-superficie p-6 sombra-tarjeta transition-all duration-200',
+        interactiva && 'tarjeta-viva',
         className,
       )}
       {...props}
@@ -21,7 +21,7 @@ export function Tarjeta({ className, interactiva = false, ...props }: ComponentP
   )
 }
 
-/** Cabecera arquitectónica unificada para páginas del Panel Administrativo y Portal de Clientes. */
+/** Cabecera arquitectónica unificada con gradiente vivo, retícula sutil y emblema RI de marca. */
 export function EncabezadoSeccion({
   etiqueta,
   titulo,
@@ -40,21 +40,45 @@ export function EncabezadoSeccion({
   return (
     <section
       className={cn(
-        'animar-entrada pleca-arquitectonica sombra-tarjeta relative overflow-hidden rounded-none border border-oscuro-suave border-l-4 border-l-acento bg-oscuro p-6 text-sobre-marca sm:p-7',
+        'animar-entrada cabecera-arquitectonica-viva relative overflow-hidden rounded-2xl border border-oscuro-suave border-l-4 border-l-acento p-6 text-sobre-marca sm:p-7',
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* Fondo vivo arquitectónico + aura dorada + corona RI en marca de agua */}
+      <div aria-hidden="true" className="cabecera-reticula-sutil pointer-events-none absolute inset-0 opacity-70" />
+      <div aria-hidden="true" className="cabecera-viva-brillo pointer-events-none absolute -top-20 -right-12 size-64 rounded-full" />
+      <svg
+        viewBox="0 0 120 120"
+        fill="none"
+        aria-hidden="true"
+        className="animar-flotar pointer-events-none absolute -right-4 -bottom-6 hidden size-36 text-acento/12 sm:block"
+      >
+        <path
+          d="M22 44L36 22L60 38L84 22L98 44L88 86H32L22 44Z"
+          stroke="currentColor"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <circle cx="36" cy="18" r="4.5" fill="currentColor" />
+        <circle cx="60" cy="13" r="5.5" fill="currentColor" />
+        <circle cx="84" cy="18" r="4.5" fill="currentColor" />
+        <path d="M30 96H90" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+
+      <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
           {etiqueta ? (
-            <p className="text-[11px] font-bold tracking-widest text-acento uppercase">{etiqueta}</p>
+            <p className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest text-acento uppercase">
+              <span className="pulso-anillo size-1.5 rounded-full bg-acento text-acento" aria-hidden="true" />
+              <span>{etiqueta}</span>
+            </p>
           ) : null}
           <h1 className="font-serif text-2xl font-semibold tracking-tight text-sobre-marca sm:text-3xl">{titulo}</h1>
           {subtitulo ? <p className="max-w-3xl text-sm text-sobre-marca/80">{subtitulo}</p> : null}
         </div>
         {acciones ? <div className="flex shrink-0 flex-wrap items-center gap-2">{acciones}</div> : null}
       </div>
-      {children ? <div className="mt-4 border-t border-sobre-marca/15 pt-4">{children}</div> : null}
+      {children ? <div className="relative z-10 mt-4 border-t border-sobre-marca/15 pt-4">{children}</div> : null}
     </section>
   )
 }

@@ -830,7 +830,22 @@ html.ri-scroll-lock {
   .animar-whatsapp-ri,
   .animar-whatsapp-ping-ri,
   .animar-lightbox-ri,
-  .animar-backdrop-ri {
+  .animar-backdrop-ri,
+  .cabecera-viva-brillo,
+  .flujo-linea-animada,
+  .cursor-demo-animado,
+  .lote-pulso-1,
+  .lote-pulso-2,
+  .lote-pulso-3,
+  .nodo-flujo-1,
+  .nodo-flujo-2,
+  .nodo-flujo-3,
+  .nodo-flujo-4,
+  .moneda-flujo-demo,
+  .barra-saldo-demo,
+  .chip-vuelo-demo,
+  .escudo-pulso-demo,
+  .foto-brillo-demo {
     animation: none;
   }
 
@@ -881,4 +896,248 @@ html.ri-scroll-lock {
   .degradado-oscuro :focus-visible {
     outline-color: var(--color-acento);
   }
+}
+
+/* ==========================================================================
+ * Pulido visual vivo y diagramas animados SVG (100 % CSS/CSP-safe, sin GIFs)
+ * ========================================================================== */
+
+@keyframes ruiz-cabecera-brillo {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.62;
+    transform: translate3d(-12px, 6px, 0) scale(1.06);
+  }
+}
+
+@keyframes ruiz-flujo-linea {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ruiz-cursor-trazo {
+  0% {
+    transform: translate(0px, 0px);
+    opacity: 0.9;
+  }
+  25% {
+    transform: translate(82px, 0px);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(82px, 38px);
+    opacity: 1;
+  }
+  80% {
+    transform: translate(0px, 38px);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(0px, 0px);
+    opacity: 0.9;
+  }
+}
+
+@keyframes ruiz-lote-pulso {
+  0%,
+  15%,
+  100% {
+    fill-opacity: 0.25;
+  }
+  40%,
+  75% {
+    fill-opacity: 0.78;
+  }
+}
+
+@keyframes ruiz-nodo-secuencia {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  25%,
+  45% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes ruiz-moneda-flujo {
+  0% {
+    transform: translateX(0px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(88px);
+    opacity: 0;
+  }
+}
+
+@keyframes ruiz-barra-saldo {
+  0%,
+  15% {
+    transform: scaleX(0.32);
+  }
+  55%,
+  85% {
+    transform: scaleX(0.92);
+  }
+  100% {
+    transform: scaleX(0.32);
+  }
+}
+
+@keyframes ruiz-chip-vuelo {
+  0%,
+  15% {
+    transform: translate(0px, 0px);
+    opacity: 1;
+  }
+  55%,
+  80% {
+    transform: translate(0px, 24px);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(0px, 0px);
+    opacity: 1;
+  }
+}
+
+@keyframes ruiz-foto-brillo {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.cabecera-arquitectonica-viva {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(252, 182, 64, 0.22) 0%, rgba(252, 182, 64, 0) 48%),
+    radial-gradient(circle at 12% 110%, rgba(196, 154, 49, 0.16) 0%, rgba(196, 154, 49, 0) 42%),
+    linear-gradient(125deg, #2d2c30 0%, #3d3c40 52%, #4a474c 100%);
+  box-shadow:
+    0 12px 30px -16px rgba(45, 44, 48, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cabecera-viva-brillo {
+  background: radial-gradient(circle, rgba(252, 182, 64, 0.28) 0%, rgba(252, 182, 64, 0) 68%);
+  animation: ruiz-cabecera-brillo 7s ease-in-out infinite;
+}
+
+.cabecera-reticula-sutil {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.tarjeta-viva {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+.tarjeta-viva:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212, 160, 40, 0.55);
+  box-shadow:
+    0 10px 26px -12px rgba(77, 76, 79, 0.16),
+    0 0 0 1px rgba(252, 182, 64, 0.16);
+}
+
+.flujo-linea-animada {
+  stroke-dasharray: 6 6;
+  animation: ruiz-flujo-linea 1.5s linear infinite;
+}
+
+.cursor-demo-animado {
+  animation: ruiz-cursor-trazo 4.4s ease-in-out infinite;
+}
+
+.lote-pulso-1 {
+  animation: ruiz-lote-pulso 3.8s ease-in-out infinite;
+  animation-delay: 0s;
+}
+
+.lote-pulso-2 {
+  animation: ruiz-lote-pulso 3.8s ease-in-out infinite;
+  animation-delay: 0.45s;
+}
+
+.lote-pulso-3 {
+  animation: ruiz-lote-pulso 3.8s ease-in-out infinite;
+  animation-delay: 0.9s;
+}
+
+.nodo-flujo-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-nodo-secuencia 4.8s ease-in-out infinite;
+  animation-delay: 0s;
+}
+
+.nodo-flujo-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-nodo-secuencia 4.8s ease-in-out infinite;
+  animation-delay: 1.2s;
+}
+
+.nodo-flujo-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-nodo-secuencia 4.8s ease-in-out infinite;
+  animation-delay: 2.4s;
+}
+
+.nodo-flujo-4 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-nodo-secuencia 4.8s ease-in-out infinite;
+  animation-delay: 3.6s;
+}
+
+.moneda-flujo-demo {
+  animation: ruiz-moneda-flujo 2.6s ease-in-out infinite;
+}
+
+.barra-saldo-demo {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: ruiz-barra-saldo 4s ease-in-out infinite;
+}
+
+.chip-vuelo-demo {
+  animation: ruiz-chip-vuelo 3.4s ease-in-out infinite;
+}
+
+.escudo-pulso-demo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ruiz-nodo-secuencia 3.2s ease-in-out infinite;
+}
+
+.foto-brillo-demo {
+  animation: ruiz-foto-brillo 2.8s ease-in-out infinite;
 }
