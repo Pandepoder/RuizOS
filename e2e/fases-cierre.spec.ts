@@ -131,6 +131,8 @@ test('Fase 3 y 4: embudo comercial visitante→cliente completo y /mi-cuenta en 
   await vis.getByLabel('Teléfono de contacto').fill('33 4455 6677')
   await vis.getByLabel('Correo electrónico para apartado').fill('carlos.prospecto@ruiz.test')
   await vis.getByRole('checkbox', { name: 'Acepto el Aviso de Privacidad Integral.' }).check()
+  // Respetar el tiempo mínimo anti-spam del formulario público (TIEMPO_MINIMO_FORMULARIO_MS = 1_500 ms)
+  await vis.waitForTimeout(1_650)
   await vis.getByRole('button', { name: /Enviar solicitud/ }).click()
   await expect(vis.getByText('Recibimos tu mensaje. Nuestro equipo te contactará pronto.')).toBeVisible()
   await ctxVis.close()
