@@ -133,7 +133,7 @@ export function GaleriaInmueble({
         }
       }}
     >
-      <div className={cn('relative overflow-hidden rounded-none border border-borde bg-oscuro', aspecto)}>
+      <div className={cn('relative overflow-hidden rounded-2xl border border-borde bg-oscuro', aspecto)}>
         {imagenes.map((img, i) => {
           const activa = i === actualIdx
           const saliente = i === previoIdx && !activa
@@ -142,22 +142,21 @@ export function GaleriaInmueble({
               key={img.src + String(i)}
               aria-hidden={!activa}
               className={cn(
-                'absolute inset-0 transition-all duration-700 ease-out',
-                activa && animacion === 'vertical' && 'z-20 opacity-100',
+                'absolute inset-0 transition-[opacity,transform] duration-700 ease-out',
+                activa && animacion === 'vertical' && 'z-20 translate-y-0 opacity-100',
                 activa && animacion === 'crossfade' && 'z-20 opacity-100 duration-1000',
-                saliente && animacion === 'vertical' && 'z-10 translate-y-8 opacity-0',
+                saliente && animacion === 'vertical' && 'z-10 translate-y-6 opacity-0',
                 saliente && animacion === 'crossfade' && 'z-10 opacity-0 duration-1000',
-                !activa && !saliente && 'pointer-events-none z-0 opacity-0',
+                !activa && !saliente && (animacion === 'vertical' ? 'pointer-events-none z-0 -translate-y-4 opacity-0' : 'pointer-events-none z-0 opacity-0'),
               )}
             >
-              <img
-                src={img.src}
-                alt={img.alt}
-                className={cn(
-                  'size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]',
-                  activa && (animacion === 'vertical' ? 'animar-foto-abajo' : 'animar-kenburns'),
-                )}
-              />
+              <div className={cn('size-full transition-transform duration-700 ease-out group-hover:scale-[1.03]', activa && animacion === 'crossfade' && 'animar-kenburns')}>
+                <img
+                  src={img.src}
+                  alt={img.alt}
+                  className="size-full object-cover"
+                />
+              </div>
             </div>
           )
         })}
@@ -177,7 +176,7 @@ export function GaleriaInmueble({
               type="button"
               onClick={() => irA(actualIdx - 1)}
               aria-label="Imagen anterior"
-              className="boton-animado absolute top-1/2 left-2.5 z-30 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-none border border-sobre-marca/25 bg-oscuro/75 text-base font-medium text-sobre-marca opacity-90 hover:border-acento hover:bg-acento hover:text-oscuro hover:opacity-100"
+              className="boton-animado absolute top-1/2 left-2.5 z-30 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-sobre-marca/25 bg-oscuro/75 text-base font-medium text-sobre-marca opacity-90 backdrop-blur-sm hover:border-acento hover:bg-acento hover:text-oscuro hover:opacity-100"
             >
               ‹
             </button>
@@ -185,7 +184,7 @@ export function GaleriaInmueble({
               type="button"
               onClick={() => irA(actualIdx + 1)}
               aria-label="Siguiente imagen"
-              className="boton-animado absolute top-1/2 right-2.5 z-30 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-none border border-sobre-marca/25 bg-oscuro/75 text-base font-medium text-sobre-marca opacity-90 hover:border-acento hover:bg-acento hover:text-oscuro hover:opacity-100"
+              className="boton-animado absolute top-1/2 right-2.5 z-30 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-sobre-marca/25 bg-oscuro/75 text-base font-medium text-sobre-marca opacity-90 backdrop-blur-sm hover:border-acento hover:bg-acento hover:text-oscuro hover:opacity-100"
             >
               ›
             </button>
@@ -196,13 +195,13 @@ export function GaleriaInmueble({
                 aria-pressed={pausaManual}
                 aria-label={pausaManual ? 'Reanudar presentación' : 'Pausar presentación'}
                 onClick={() => setPausaManual((p) => !p)}
-                className="boton-animado absolute top-3 left-3 z-30 inline-flex h-7 cursor-pointer items-center justify-center rounded-xs border border-sobre-marca/20 bg-oscuro/75 px-2 text-[11px] font-medium text-sobre-marca hover:border-acento hover:bg-acento hover:text-oscuro"
+                className="boton-animado absolute top-3 left-3 z-30 inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-sobre-marca/20 bg-oscuro/75 px-2.5 text-[11px] font-medium text-sobre-marca backdrop-blur-sm hover:border-acento hover:bg-acento hover:text-oscuro"
               >
                 {pausaManual ? 'Reanudar' : 'Pausar'}
               </button>
             ) : null}
 
-            <div className="absolute top-3 right-3 z-30 rounded-xs border border-sobre-marca/20 bg-oscuro/75 px-2.5 py-0.5 text-[11px] font-medium text-sobre-marca">
+            <div className="absolute top-3 right-3 z-30 rounded-lg border border-sobre-marca/20 bg-oscuro/75 px-2.5 py-0.5 text-[11px] font-medium text-sobre-marca backdrop-blur-sm">
               <span className="cifra">
                 {actualIdx + 1} / {total}
               </span>
@@ -242,7 +241,7 @@ export function GaleriaInmueble({
               aria-current={i === actualIdx ? 'true' : undefined}
               aria-label={`Miniatura ${i + 1}: ${img.alt}`}
               className={cn(
-                'boton-animado cursor-pointer overflow-hidden rounded-none border',
+                'boton-animado cursor-pointer overflow-hidden rounded-xl border',
                 i === actualIdx ? 'border-acento ring-2 ring-acento/40' : 'border-borde opacity-70 hover:opacity-100',
               )}
             >

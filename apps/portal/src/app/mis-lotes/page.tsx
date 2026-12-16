@@ -81,15 +81,15 @@ export default async function PaginaMisLotes({ searchParams }: { searchParams: P
       {aviso ? <Alerta tono={aviso.tono}>{aviso.mensaje}</Alerta> : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Operaciones a tu nombre</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-texto">{lotes.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Contratos emitidos</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-botanico">{contratos.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Con saldo por cubrir</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">
             {lotes.filter((l) => l.resumen.saldoTotalOperacionCentavos > 0 && l.estadoVenta !== 'cancelada').length}

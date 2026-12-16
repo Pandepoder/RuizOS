@@ -18,8 +18,12 @@ import {
   GraficaBarras,
   GraficaColumnasSvg,
   Insignia,
+  InsigniaLogoDesarrollo,
+  LOGOS_DESARROLLOS,
   LineaTiempoPasos,
+  LogoEnmarcadoRuiz,
   LogotipoRuiz,
+  logoDeDesarrollo,
   MapaLotes,
   MedidorPassword,
   ProgresoScroll,
@@ -91,6 +95,8 @@ describe('@ruiz/ui · CSP estricto (sin atributo style= inline)', () => {
     const html = renderToStaticMarkup(
       <div>
         <LogotipoRuiz subtitulo="Panel" />
+        <LogoEnmarcadoRuiz claro />
+        <InsigniaLogoDesarrollo logo={LOGOS_DESARROLLOS[0]!} tamano="sm" mostrarNombre />
         <EncabezadoSeccion etiqueta="Operación" titulo="Título" subtitulo="Detalle" />
         <ProgresoScroll />
         <Boton>Guardar cambios</Boton>
@@ -148,6 +154,13 @@ describe('@ruiz/ui · CSP estricto (sin atributo style= inline)', () => {
     )
 
     expect(html).not.toContain('style=')
+    expect(html).toContain('/marca/ri-monograma-oscuro.png')
+    expect(html).toContain('/marca/ri-enmarcado-claro.png')
+    expect(html).toContain('/marca/desarrollos/pueblos-de-la-barranca.png')
+    expect(logoDeDesarrollo({ clave: 'PBAR', nombre: 'Pueblos de la Barranca' })?.id).toBe('pueblos-de-la-barranca')
+    expect(logoDeDesarrollo({ clave: 'M5B', nombre: 'Mirador 5B · Colimilla' })?.id).toBe('el-mirador')
+    expect(logoDeDesarrollo({ nombre: 'Colinas del Río' })?.fondo).toBe('oscuro')
+    expect(logoDeDesarrollo({ nombre: 'Colinas de Puenteviejo' })?.fondo).toBe('claro')
     expect(html).toContain('$400.00')
     expect(html).not.toContain('>4</span></li>')
   })

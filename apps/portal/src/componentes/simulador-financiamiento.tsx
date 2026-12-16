@@ -89,11 +89,11 @@ export function SimuladorFinanciamiento({
   const pctInicial = precioCentavos > 0 ? (engancheTotal * 100) / precioCentavos : 0
 
   return (
-    <Tarjeta className="grid gap-0 overflow-hidden rounded-none border-borde bg-superficie p-0">
+    <Tarjeta className="grid gap-0 overflow-hidden rounded-2xl border-borde bg-superficie p-0">
       <div className="border-b border-oscuro-suave bg-oscuro px-5 py-4 text-sobre-marca sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-none border border-sobre-marca/25 bg-oscuro-suave text-acento">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-sobre-marca/25 bg-oscuro-suave text-acento">
               <IconoCalculadora className="size-5" />
             </span>
             <div>
@@ -101,7 +101,7 @@ export function SimuladorFinanciamiento({
               <h2 className="mt-0.5 text-lg font-bold text-sobre-marca sm:text-xl">Simula tu apartado, enganche y mensualidades sin interés</h2>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-none border border-sobre-marca/25 bg-oscuro-suave px-3 py-1 text-xs font-medium text-sobre-marca">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sobre-marca/25 bg-oscuro-suave px-3 py-1 text-xs font-medium text-sobre-marca">
             <span className="size-2 rounded-full bg-lote-disponible" aria-hidden="true" />
             <span>Plan directo 0% interés</span>
           </span>
@@ -175,7 +175,7 @@ export function SimuladorFinanciamiento({
                   type="button"
                   aria-pressed={pctEnganche === pct}
                   onClick={() => setPctEnganche(pct)}
-                  className={`boton-animado cifra h-10 cursor-pointer rounded-none border text-xs font-semibold ${pctEnganche === pct
+                  className={`boton-animado cifra h-10 cursor-pointer rounded-xl border text-xs font-semibold ${pctEnganche === pct
                       ? 'border-marca bg-marca text-sobre-marca shadow-xs'
                       : 'border-borde bg-superficie text-texto hover:border-texto'
                     }`}
@@ -195,7 +195,7 @@ export function SimuladorFinanciamiento({
                   type="button"
                   aria-pressed={plazoMeses === m}
                   onClick={() => setPlazoMeses(m)}
-                  className={`boton-animado cifra h-10 cursor-pointer rounded-none border text-xs font-semibold ${plazoMeses === m
+                  className={`boton-animado cifra h-10 cursor-pointer rounded-xl border text-xs font-semibold ${plazoMeses === m
                       ? 'border-marca bg-marca text-sobre-marca shadow-xs'
                       : 'border-borde bg-superficie text-texto hover:border-texto'
                     }`}

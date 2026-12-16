@@ -27,7 +27,7 @@ export default async function PaginaLogin({ searchParams }: { searchParams: Prom
 
   return (
     <main className="mx-auto grid min-h-[82dvh] max-w-5xl place-items-center px-4 py-10 sm:px-6">
-      <div className="animar-entrada sombra-elevada grid w-full overflow-hidden rounded-none border border-borde bg-superficie lg:grid-cols-[1.02fr_0.98fr]">
+      <div className="animar-entrada sombra-elevada grid w-full overflow-hidden rounded-3xl border border-borde bg-superficie lg:grid-cols-[1.02fr_0.98fr]">
         <aside className="relative hidden flex-col justify-between overflow-hidden bg-oscuro p-9 text-sobre-marca lg:flex">
           <FondoCrossfade imagenes={FONDOS_LOGIN} intervaloMs={5500} className="opacity-45" />
           <div className="absolute inset-0 z-10 bg-linear-to-b from-oscuro/90 via-oscuro/68 to-oscuro/94" />
@@ -40,7 +40,7 @@ export default async function PaginaLogin({ searchParams }: { searchParams: Prom
           </div>
 
           <div className="relative z-20 space-y-5">
-            <span className="inline-flex items-center gap-1.5 rounded-xs border border-sobre-marca/25 bg-oscuro-suave/80 px-3 py-1 text-[11px] font-semibold tracking-widest text-acento uppercase">
+            <span className="liquid-glass-oscuro inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold tracking-widest text-acento uppercase">
               <IconoEscudo className="size-3.5" />
               Acceso exclusivo para titulares
             </span>

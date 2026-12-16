@@ -6,7 +6,15 @@ import {
   listarNoticiasPublicas,
   obtenerConfiguracionPublica,
 } from '@ruiz/operaciones'
-import { ContadorAnimado, IconoFlecha, IconoUbicacion, MARCA, RevelarScroll } from '@ruiz/ui'
+import {
+  ContadorAnimado,
+  IconoFlecha,
+  IconoUbicacion,
+  InsigniaLogoDesarrollo,
+  MARCA,
+  RevelarScroll,
+  logoDeDesarrollo,
+} from '@ruiz/ui'
 import Link from 'next/link'
 import { editorialDeDesarrollo } from '@/lib/editorial-desarrollos'
 import { resolverImagenesSitio } from '@/lib/imagenes-webri'
@@ -69,14 +77,14 @@ export default async function Inicio() {
           </Link>
         </div>
 
-        {/* Corona dorada centrada con entrada suave + titular editable desde /configuracion */}
-        <div className="relative z-10 flex size-full flex-col items-center justify-center gap-4 px-6 pt-16 pb-16 text-center">
+        {/* Corona dorada oficial centrada con entrada suave + titular editable desde /configuracion */}
+        <div className="relative z-10 flex size-full flex-col items-center justify-center gap-6 px-6 pt-20 pb-16 text-center">
           <img
             src={MARCA.corona}
             alt="Corona de Ruiz Inmobiliaria"
-            width={408}
-            height={810}
-            className="animar-corona-ri h-auto max-h-[54vh] w-[210px] object-contain sm:w-[270px] md:w-[330px] lg:w-[380px]"
+            width={561}
+            height={378}
+            className="animar-corona-ri h-auto max-h-[34vh] w-[175px] object-contain drop-shadow-[0_14px_34px_rgba(0,0,0,0.55)] sm:w-[225px] md:w-[265px]"
           />
           <h1 className="animar-hero-ri ri-delay-250 sombra-texto-hero max-w-3xl text-lg font-medium tracking-[0.12em] text-sobre-marca uppercase sm:text-xl md:text-2xl">
             {cfg.portada.tituloHero}
@@ -225,6 +233,7 @@ export default async function Inicio() {
               {desarrollos.map((d) => {
                 const editorial = editorialDeDesarrollo(d)
                 const portada = editorial.galeria[0]
+                const logoDesarrollo = logoDeDesarrollo(d)
                 return (
                   <li key={d.id} className="flex">
                     <article className="tarjeta-interactiva flex w-full flex-col overflow-hidden rounded-2xl border border-borde bg-superficie sombra-tarjeta">
@@ -240,6 +249,13 @@ export default async function Inicio() {
                         <span className="absolute top-3.5 left-3.5 rounded-full bg-oscuro/90 px-3 py-1 text-xs font-semibold text-acento backdrop-blur-xs">
                           {d.lotesDisponibles > 0 ? 'Disponible' : 'Lista de espera'}
                         </span>
+                        {logoDesarrollo ? (
+                          <InsigniaLogoDesarrollo
+                            logo={logoDesarrollo}
+                            tamano="sm"
+                            className="absolute right-3 bottom-3"
+                          />
+                        ) : null}
                       </div>
 
                       <div className="flex flex-1 flex-col justify-between gap-5 p-6">

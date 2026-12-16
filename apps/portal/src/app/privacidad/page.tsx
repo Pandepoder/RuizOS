@@ -37,15 +37,15 @@ export default async function PaginaPrivacidadPortal() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-1">
           <p className="text-xs font-medium text-tenue uppercase">Versión de aviso vigente</p>
           <p className="mt-1.5 text-lg font-semibold text-texto">{versionVigente}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-2">
           <p className="text-xs font-medium text-tenue uppercase">Solicitudes enviadas</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-texto">{solicitudes.length}</p>
         </Tarjeta>
-        <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+        <Tarjeta interactiva className="animar-entrada escalon-3">
           <p className="text-xs font-medium text-tenue uppercase">Solicitudes atendidas</p>
           <p className="cifra mt-1.5 text-2xl font-bold text-exito">{atendidas}</p>
         </Tarjeta>

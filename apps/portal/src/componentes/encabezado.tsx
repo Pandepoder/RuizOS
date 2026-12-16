@@ -1,7 +1,13 @@
-import { IconoFlecha, IsotipoRuiz, LogotipoRuiz } from '@ruiz/ui'
+import { IconoFlecha, IsotipoRuiz, cn } from '@ruiz/ui'
 import Link from 'next/link'
 import { actorCliente } from '@/servidor/auth'
-import { CabeceraPortalCliente, type EnlaceNavPortal, EnlacePerfilPortal, NavPortal } from './nav-portal'
+import {
+  BotonMenuMovilPortal,
+  CabeceraPortalCliente,
+  type EnlaceNavPortal,
+  EnlacePerfilPortal,
+  NavPortalEscritorio,
+} from './nav-portal'
 import { BotonSalir } from './salir'
 
 function inicialesDe(nombre: string): string {
@@ -46,32 +52,31 @@ export async function EncabezadoPortal() {
 
   return (
     <CabeceraPortalCliente autenticado={autenticado}>
-      <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-3 px-5 sm:h-20 md:px-10 lg:px-16">
+      <div
+        className={cn(
+          'mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-4 px-5 sm:h-[86px] md:px-10 lg:grid lg:items-center lg:gap-6 lg:px-16',
+          autenticado ? 'lg:grid-cols-[auto_1fr_auto]' : 'lg:grid-cols-[1fr_auto_1fr]',
+        )}
+      >
         <Link
           href="/"
           aria-label="Ruiz Inmobiliaria, ir al inicio"
-          className="shrink-0 rounded-sm transition-opacity duration-200 hover:opacity-90"
+          className="inline-flex shrink-0 items-center justify-self-start rounded-lg transition-transform duration-200 hover:scale-[1.03] hover:opacity-95"
         >
-          {autenticado ? (
-            <>
-              <IsotipoRuiz claro className="h-10 w-auto sm:hidden" />
-              <LogotipoRuiz subtitulo="Portal de clientes" claro className="hidden sm:inline-flex" />
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-3">
-              <IsotipoRuiz claro className="h-12 w-auto sm:h-14" />
-              <span className="hidden text-xs font-medium tracking-[0.2em] text-sobre-marca/90 uppercase xl:inline">
-                Ruiz Inmobiliaria
-              </span>
-            </span>
-          )}
+          <IsotipoRuiz
+            claro
+            className={cn(
+              'w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]',
+              autenticado ? 'h-[46px] sm:h-[54px]' : 'h-[53px] sm:h-[62px]',
+            )}
+          />
         </Link>
 
-        <div className="flex items-center gap-3 lg:min-w-0 lg:flex-1 lg:justify-end">
-          <NavPortal enlaces={enlaces} enlacesMovil={enlacesMovil} autenticado={autenticado} />
+        <div className="hidden lg:flex lg:items-center lg:justify-center">
+          <NavPortalEscritorio enlaces={enlaces} />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 text-sm">
+        <div className="flex shrink-0 items-center justify-self-end gap-2.5 text-sm">
           {autenticado ? (
             <>
               <EnlacePerfilPortal nombre={sesion.nombre} iniciales={inicialesDe(sesion.nombre)} />
@@ -86,6 +91,7 @@ export async function EncabezadoPortal() {
               <IconoFlecha className="hidden size-3.5 sm:block" />
             </Link>
           )}
+          <BotonMenuMovilPortal enlacesMovil={enlacesMovil} autenticado={autenticado} />
         </div>
       </div>
     </CabeceraPortalCliente>

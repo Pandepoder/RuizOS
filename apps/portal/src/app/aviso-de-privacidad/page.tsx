@@ -23,7 +23,7 @@ export default async function PaginaAvisoPrivacidad() {
             <SelloSeguridad texto="Datos cifrados AES-256-GCM" className="border-sobre-marca/25 bg-oscuro-suave text-sobre-marca" />
             <a
               href="/aviso-de-privacidad/pdf"
-              className="boton-animado rounded-none border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
+              className="boton-animado rounded-xl border border-acento/60 bg-oscuro-suave px-3.5 py-2 text-xs font-semibold tracking-wider text-acento uppercase hover:bg-acento hover:text-oscuro"
             >
               Descargar PDF
             </a>
@@ -31,7 +31,7 @@ export default async function PaginaAvisoPrivacidad() {
         }
       />
 
-      <Tarjeta className="grid gap-3 rounded-none border-t-2 border-t-oscuro text-sm leading-relaxed">
+      <Tarjeta className="grid gap-3 rounded-xl border-t-2 border-t-oscuro text-sm leading-relaxed">
         <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">01 · Identidad y domicilio del responsable</p>
         <p>
           <strong>{a.responsable}</strong> (Ruiz Inmobiliaria), con domicilio en {a.domicilio}, es responsable del tratamiento, resguardo cifrado y protección de los datos personales que nos proporciones.
@@ -39,7 +39,7 @@ export default async function PaginaAvisoPrivacidad() {
       </Tarjeta>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Tarjeta className="grid content-start gap-3 rounded-none border-t-2 border-t-oscuro text-sm leading-relaxed">
+        <Tarjeta className="grid content-start gap-3 rounded-xl border-t-2 border-t-oscuro text-sm leading-relaxed">
           <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">02 · Finalidades primarias</p>
           <h2 className="font-semibold text-texto">Necesarias para la relación jurídica</h2>
           <ul className="list-disc space-y-1.5 pl-5 text-tenue">
@@ -49,7 +49,7 @@ export default async function PaginaAvisoPrivacidad() {
           </ul>
         </Tarjeta>
 
-        <Tarjeta className="grid content-start gap-3 rounded-none border-t-2 border-t-oscuro text-sm leading-relaxed">
+        <Tarjeta className="grid content-start gap-3 rounded-xl border-t-2 border-t-oscuro text-sm leading-relaxed">
           <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">03 · Finalidades secundarias</p>
           <h2 className="font-semibold text-texto">Comunicación comercial opcional</h2>
           <ul className="list-disc space-y-1.5 pl-5 text-tenue">
@@ -60,7 +60,7 @@ export default async function PaginaAvisoPrivacidad() {
         </Tarjeta>
       </div>
 
-      <Tarjeta className="grid gap-3 rounded-none border-t-2 border-t-oscuro text-sm leading-relaxed">
+      <Tarjeta className="grid gap-3 rounded-xl border-t-2 border-t-oscuro text-sm leading-relaxed">
         <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">04 · Transferencias y encargados</p>
         <h2 className="font-semibold text-texto">Terceros estrictamente vinculados a la operación</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-tenue">
@@ -70,7 +70,7 @@ export default async function PaginaAvisoPrivacidad() {
         </ul>
       </Tarjeta>
 
-      <Tarjeta className="grid gap-3 rounded-none border-t-2 border-t-oscuro text-sm leading-relaxed">
+      <Tarjeta className="grid gap-3 rounded-xl border-t-2 border-t-oscuro text-sm leading-relaxed">
         <p className="text-[11px] font-bold tracking-widest text-botanico uppercase">05 · Derechos ARCO y revocación</p>
         <h2 className="font-semibold text-texto">Acceso, Rectificación, Cancelación u Oposición</h2>
         <p className="text-tenue">

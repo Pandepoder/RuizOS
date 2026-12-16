@@ -58,11 +58,11 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
 
       {cuentas.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-3">
-          <Tarjeta interactiva className="animar-entrada escalon-1 rounded-none">
+          <Tarjeta interactiva className="animar-entrada escalon-1">
             <p className="text-xs font-medium text-tenue uppercase">Cuentas patrimoniales</p>
             <p className="cifra mt-1.5 text-2xl font-bold text-texto">{cuentas.length}</p>
           </Tarjeta>
-          <Tarjeta interactiva className="animar-entrada escalon-2 rounded-none">
+          <Tarjeta interactiva className="animar-entrada escalon-2">
             <p className="text-xs font-medium text-tenue uppercase">Cuotas cubiertas</p>
             {totalCuotasFormalizadas > 0 ? (
               <p className="cifra mt-1.5 text-2xl font-bold text-exito">
@@ -72,7 +72,7 @@ export default async function PaginaMisPagos({ searchParams }: { searchParams: P
               <p className="mt-1.5 text-sm font-semibold text-tenue">Plan por formalizar</p>
             )}
           </Tarjeta>
-          <Tarjeta interactiva className="animar-entrada escalon-3 rounded-none">
+          <Tarjeta interactiva className="animar-entrada escalon-3">
             <p className="text-xs font-medium text-tenue uppercase">Saldo global por liquidar</p>
             <p className="cifra mt-1.5 text-2xl font-bold text-marca-fuerte">{formatearMxn(saldoGlobalOperacion)}</p>
           </Tarjeta>

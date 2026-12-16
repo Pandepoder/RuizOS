@@ -1,6 +1,6 @@
 'use client'
 import type { DesarrolloPublico } from '@ruiz/operaciones'
-import { GaleriaInmueble, IconoFlecha, IconoUbicacion, cn } from '@ruiz/ui'
+import { GaleriaInmueble, IconoFlecha, IconoUbicacion, InsigniaLogoDesarrollo, cn, logoDeDesarrollo } from '@ruiz/ui'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { editorialDeDesarrollo } from '@/lib/editorial-desarrollos'
@@ -159,10 +159,11 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
         <div className="grid gap-8">
           {filtrados.map((d, idx) => {
             const ed = editorialDeDesarrollo(d)
+            const logoDesarrollo = logoDeDesarrollo(d)
             return (
               <article
                 key={d.id}
-                className="grid overflow-hidden rounded-2xl border border-borde bg-superficie sombra-tarjeta lg:grid-cols-[1.05fr_0.95fr]"
+                className="tarjeta-interactiva grid overflow-hidden rounded-2xl border border-borde bg-superficie sombra-tarjeta lg:grid-cols-[1.05fr_0.95fr]"
               >
                 <div className="border-b border-borde bg-oscuro lg:border-r lg:border-b-0">
                   <GaleriaInmueble
@@ -185,17 +186,22 @@ export function CatalogoPaginaDesarrollos({ desarrollos }: { desarrollos: Desarr
                       </span>
                     </div>
 
-                    <div>
-                      <h2 className="text-2xl font-bold tracking-tight text-texto uppercase">
-                        <Link href={`/desarrollos/${d.id}`} className="transition-colors hover:text-marca-fuerte">
-                          {d.nombre}
-                        </Link>
-                      </h2>
-                      {d.ubicacion ? (
-                        <p className="mt-1 flex items-center gap-1.5 text-sm font-light text-tenue">
-                          <IconoUbicacion className="size-4 text-botanico" />
-                          <span>{d.ubicacion}</span>
-                        </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-2xl font-bold tracking-tight text-texto uppercase">
+                          <Link href={`/desarrollos/${d.id}`} className="transition-colors hover:text-marca-fuerte">
+                            {d.nombre}
+                          </Link>
+                        </h2>
+                        {d.ubicacion ? (
+                          <p className="mt-1 flex items-center gap-1.5 text-sm font-light text-tenue">
+                            <IconoUbicacion className="size-4 text-botanico" />
+                            <span>{d.ubicacion}</span>
+                          </p>
+                        ) : null}
+                      </div>
+                      {logoDesarrollo ? (
+                        <InsigniaLogoDesarrollo logo={logoDesarrollo} tamano="sm" className="shrink-0" />
                       ) : null}
                     </div>
 

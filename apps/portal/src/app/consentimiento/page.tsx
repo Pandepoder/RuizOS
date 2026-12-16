@@ -35,7 +35,7 @@ export default async function PaginaConsentimiento() {
           </p>
         </div>
 
-        <Tarjeta className="rounded-none p-7">
+        <Tarjeta className="p-7">
           <FormularioAccion accion={registrarConsentimientoAccion} textoBoton="Guardar y continuar" textoEnviando="Guardando…">
             <input type="hidden" name="avisoVersion" value={versionVigente} />
             <input type="hidden" name="avisoHash" value={aviso.contenidoHash} />

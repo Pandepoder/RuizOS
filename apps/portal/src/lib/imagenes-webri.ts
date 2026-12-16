@@ -48,7 +48,7 @@ export const SLOTS_IMAGENES_SITIO = [
     clave: 'emblema-separador',
     titulo: 'Emblema separador dorado (Proyectos y Alianzas)',
     pagina: 'Proyectos',
-    rutaDefault: '/imagenes/webri/emblema-separador.webp',
+    rutaDefault: '/marca/corona-dorada.png',
     altDefault: '',
   },
   {

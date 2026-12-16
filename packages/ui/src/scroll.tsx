@@ -3,7 +3,7 @@
 /**
  * @module @ruiz/ui/scroll
  * Contenedores de animación y revelación progresiva al scroll mediante `IntersectionObserver`,
- * basados exclusivamente en clases CSS para respetar CSP estricta.
+ * basados exclusivamente en clases CSS para respetar CSP estricta y evitar bloqueos de `position: fixed`.
  */
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -12,10 +12,10 @@ import { cn } from './cn'
 export type DireccionScroll = 'abajo' | 'arriba' | 'izquierda' | 'derecha'
 
 const INICIAL_OCULTO: Record<DireccionScroll, string> = {
-  abajo: '-translate-y-11 scale-[0.96] opacity-[0.02]',
-  arriba: 'translate-y-11 scale-[0.96] opacity-[0.02]',
-  izquierda: 'translate-x-10 scale-[0.97] opacity-[0.02]',
-  derecha: '-translate-x-10 scale-[0.97] opacity-[0.02]',
+  abajo: '-translate-y-6 opacity-0',
+  arriba: 'translate-y-6 opacity-0',
+  izquierda: 'translate-x-6 opacity-0',
+  derecha: '-translate-x-6 opacity-0',
 }
 
 const RETARDO: Record<0 | 100 | 200 | 300, string> = {
@@ -26,13 +26,14 @@ const RETARDO: Record<0 | 100 | 200 | 300, string> = {
 }
 
 /**
- * Contenedor de revelación al hacer scroll (`IntersectionObserver`).
- * Prepara los elementos fuera del primer pliegue y ejecuta un descenso elástico (`animar-revelar-abajo`)
- * cada vez que entran desde abajo, sin usar estilos inline.
+ * Contenedor de revelación suave al hacer scroll (`IntersectionObserver`).
+ * Solo oculta elementos realmente fuera del primer pliegue, los revela una sola vez
+ * respetando `retardo` en las cuatro direcciones y no deja `transform` ni `will-change`
+ * residuales al terminar para no atrapar modales `position: fixed`.
  */
 export function RevelarScroll({
   children,
-  direccion = 'abajo',
+  direccion = 'arriba',
   retardo = 0,
   className,
 }: {
@@ -42,28 +43,26 @@ export function RevelarScroll({
   className?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [fase, setFase] = useState<'visible' | 'pendiente' | 'animando'>('visible')
+  const [oculto, setOculto] = useState(false)
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const el = ref.current
     if (!el) return
-    const rectInicial = el.getBoundingClientRect()
-    if (rectInicial.top > window.innerHeight * 0.68) {
-      setFase('pendiente')
-    }
+    if (el.getBoundingClientRect().top <= window.innerHeight * 0.96) return
 
+    setOculto(true)
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight * 0.92) {
-            setFase((prev) => (prev === 'pendiente' ? 'animando' : prev))
-          } else if (entry.boundingClientRect.top > window.innerHeight * 1.12) {
-            setFase('pendiente')
+          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight * 0.96) {
+            setOculto(false)
+            observer.disconnect()
+            break
           }
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -28px 0px' },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
     )
 
     observer.observe(el)
@@ -74,11 +73,9 @@ export function RevelarScroll({
     <div
       ref={ref}
       className={cn(
-        'transition-all duration-700 ease-out will-change-transform motion-reduce:translate-x-0 motion-reduce:translate-y-0 motion-reduce:scale-100 motion-reduce:opacity-100 motion-reduce:transition-none',
+        'transition-[opacity,transform] duration-700 ease-out motion-reduce:translate-x-0 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none',
         RETARDO[retardo],
-        fase === 'pendiente' && INICIAL_OCULTO[direccion],
-        fase === 'animando' && (direccion === 'abajo' ? 'animar-revelar-abajo' : 'translate-x-0 translate-y-0 scale-100 opacity-100'),
-        fase === 'visible' && 'translate-x-0 translate-y-0 scale-100 opacity-100',
+        oculto ? INICIAL_OCULTO[direccion] : 'opacity-100',
         className,
       )}
     >

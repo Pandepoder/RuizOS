@@ -33,7 +33,7 @@ export default async function PaginaAceptarInvitacion({ searchParams }: { search
           ) : null}
         </div>
 
-        <Tarjeta className="rounded-none p-7">
+        <Tarjeta className="p-7">
           {estado.valida ? (
             <FormularioInvitacion
               token={token!}

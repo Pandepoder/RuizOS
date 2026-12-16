@@ -22,7 +22,7 @@ export default async function PaginaRestablecerPassword({ searchParams }: { sear
           <p className="mt-1 text-sm text-sobre-marca/80">Elige una contraseña de al menos 12 caracteres para proteger tu expediente.</p>
         </div>
 
-        <Tarjeta className="rounded-none p-7">
+        <Tarjeta className="p-7">
           {token ? <FormularioRestablecer token={token} /> : <Alerta>Enlace inválido o incompleto. Solicita uno nuevo.</Alerta>}
           <p className="mt-5 border-t border-borde pt-4 text-center text-sm">
             <Link href="/login" className="font-medium text-editorial underline-offset-4 hover:underline">

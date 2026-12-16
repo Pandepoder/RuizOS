@@ -38,9 +38,9 @@ export function BarraProgreso({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuetext={detalle ?? `${pct}%`}
-        className="h-2 w-full overflow-hidden rounded-none bg-borde/70"
+        className="h-2 w-full overflow-hidden rounded-full bg-borde/70"
       >
-        <rect x="0" y="0" width={pct} height="6" rx="0" className="fill-botanico transition-all duration-500" />
+        <rect x="0" y="0" width={pct} height="6" rx="3" className="fill-botanico transition-all duration-500" />
       </svg>
     </div>
   )

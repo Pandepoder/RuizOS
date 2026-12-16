@@ -49,7 +49,7 @@ export default async function PaginaMiPerfil() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <Tarjeta className="grid gap-4 rounded-none">
+        <Tarjeta className="grid gap-4">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b border-borde pb-3">
             <div>
               <h2 className="text-lg font-semibold">Datos de contacto y domicilio</h2>
@@ -145,7 +145,7 @@ export default async function PaginaMiPerfil() {
           ) : null}
         </Tarjeta>
 
-        <Tarjeta className="grid content-start gap-4 rounded-none">
+        <Tarjeta className="grid content-start gap-4">
           <div className="border-b border-borde pb-3">
             <h2 className="text-lg font-semibold">Seguridad y contraseña</h2>
             <p className="text-xs text-tenue">Cambia tu clave de acceso sin cerrar tu sesión actual.</p>
@@ -154,7 +154,7 @@ export default async function PaginaMiPerfil() {
         </Tarjeta>
       </div>
 
-      <Tarjeta className="overflow-x-auto p-0 rounded-none">
+      <Tarjeta className="overflow-x-auto p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borde px-4 py-3.5">
           <div>
             <h2 className="font-semibold">Beneficiarios designados</h2>
@@ -193,7 +193,7 @@ export default async function PaginaMiPerfil() {
         </table>
       </Tarjeta>
 
-      <Tarjeta className="overflow-x-auto p-0 rounded-none">
+      <Tarjeta className="overflow-x-auto p-0">
         <div className="border-b border-borde px-4 py-3.5">
           <h2 className="font-semibold">Bóveda documental y contratos</h2>
           <p className="text-xs text-tenue">Descarga tus contratos PDF y documentos verificados con enlaces firmados temporales (vigencia de 5 minutos).</p>

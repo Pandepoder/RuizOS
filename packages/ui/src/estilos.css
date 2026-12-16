@@ -65,6 +65,7 @@
     font-family: var(--font-sans);
     background: var(--color-fondo);
     color: var(--color-texto);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -596,6 +597,8 @@ html.ri-scroll-lock {
 }
 
 .btn-ri-dorado {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -612,6 +615,22 @@ html.ri-scroll-lock {
     color 220ms ease;
 }
 
+.btn-ri-dorado::after,
+.btn-ri-oscuro::after,
+.btn-ri-contorno::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 44%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+  transform: skewX(-22deg) translateX(0);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
 .btn-ri-dorado:hover:not(:disabled) {
   background-color: #f4a724;
   color: #2b2a2c;
@@ -619,11 +638,22 @@ html.ri-scroll-lock {
   box-shadow: 0 16px 34px -14px rgba(252, 182, 64, 0.9);
 }
 
-.btn-ri-dorado:active:not(:disabled) {
-  transform: translateY(0);
+.btn-ri-dorado:hover:not(:disabled)::after,
+.btn-ri-oscuro:hover:not(:disabled)::after,
+.btn-ri-contorno:hover:not(:disabled)::after {
+  opacity: 1;
+  transform: skewX(-22deg) translateX(340%);
+}
+
+.btn-ri-dorado:active:not(:disabled),
+.btn-ri-oscuro:active:not(:disabled),
+.btn-ri-contorno:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
 }
 
 .btn-ri-oscuro {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -645,6 +675,8 @@ html.ri-scroll-lock {
 }
 
 .btn-ri-contorno {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -869,7 +901,20 @@ html.ri-scroll-lock {
   .barra-saldo-demo,
   .chip-vuelo-demo,
   .escudo-pulso-demo,
-  .foto-brillo-demo {
+  .foto-brillo-demo,
+  .demo-escena-entrada,
+  .demo-barra-progreso,
+  .demo-ripple-clic,
+  .demo-trazo-vivo,
+  .demo-cota-pop,
+  .demo-cursor-clic,
+  .demo-escaner-y,
+  .demo-vuelo-x,
+  .demo-deslizar-recibo,
+  .demo-cambio-estado,
+  .demo-llenado-campo,
+  .demo-pulso-sello,
+  .demo-subir-tarjeta {
     animation: none;
   }
 
@@ -882,17 +927,27 @@ html.ri-scroll-lock {
   }
 
   .boton-animado,
+  .boton-animado::after,
   .btn-tya,
   .btn-tya-outline,
   .tarjeta-interactiva,
   .tarjeta-funcion,
   .tarjeta-funcion-indicador,
+  .tarjeta-viva,
+  .icono-salto,
+  .nav-liquid-item,
+  .nav-liquid-activo,
+  .liquid-glass-oscuro,
+  .boton-oro-gradiente,
   .enlace-menu-sereno,
   .enlace-menu-sereno::after,
   .ri-nav-link::after,
   .btn-ri-dorado,
+  .btn-ri-dorado::after,
   .btn-ri-oscuro,
+  .btn-ri-oscuro::after,
   .btn-ri-contorno,
+  .btn-ri-contorno::after,
   .mapa-parcela {
     transition: none;
   }
@@ -902,6 +957,10 @@ html.ri-scroll-lock {
   .tarjeta-funcion:focus-within,
   .tarjeta-funcion:hover .tarjeta-funcion-indicador,
   .tarjeta-funcion:focus-within .tarjeta-funcion-indicador,
+  .tarjeta-viva:hover,
+  .nav-liquid-item:hover,
+  .nav-liquid-activo:hover,
+  .group:hover .icono-salto,
   .btn-whatsapp-tya:hover {
     transform: none;
   }

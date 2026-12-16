@@ -83,10 +83,11 @@ export function GaleriaProyectosRi({ imagenes }: { imagenes: readonly ImagenLigh
           onTouchEnd={alFinToque}
         >
           <img
+            key={imagenActual.src}
             src={imagenActual.src}
             alt={imagenActual.alt}
             loading="lazy"
-            className="h-[235px] w-full rounded-2xl object-cover shadow-md"
+            className="animar-entrada h-[235px] w-full rounded-2xl object-cover shadow-md"
           />
 
           <button
@@ -135,19 +136,19 @@ export function GaleriaProyectosRi({ imagenes }: { imagenes: readonly ImagenLigh
               const esContigua = Math.abs(desplazamiento) === 1
               return (
                 <div
-                  key={`${desplazamiento}-${imagen.src}`}
+                  key={imagen.src}
                   className={cn(
-                    'relative shrink-0 overflow-hidden transition-all duration-500 ease-out',
-                    esCentral && 'z-10 h-[290px] w-[390px] scale-100 opacity-100 shadow-lg',
-                    esContigua && 'h-[260px] w-[300px] scale-95 opacity-65 hover:opacity-90',
-                    !esCentral && !esContigua && 'hidden h-[225px] w-[235px] scale-90 opacity-35 hover:opacity-70 xl:block',
+                    'relative shrink-0 overflow-hidden rounded-2xl transition-[width,height,transform,opacity,box-shadow] duration-500 ease-out',
+                    esCentral && 'z-10 h-[290px] w-[390px] scale-100 opacity-100 shadow-xl ring-1 ring-acento/40',
+                    esContigua && 'h-[256px] w-[296px] scale-95 opacity-70 hover:scale-[0.98] hover:opacity-95',
+                    !esCentral && !esContigua && 'hidden h-[222px] w-[232px] scale-90 opacity-40 hover:opacity-75 xl:block',
                   )}
                 >
                   <img
                     src={imagen.src}
                     alt={imagen.alt}
                     loading="lazy"
-                    className="size-full object-cover"
+                    className="size-full object-cover transition-transform duration-700 ease-out hover:scale-[1.03]"
                   />
 
                   {esCentral ? (

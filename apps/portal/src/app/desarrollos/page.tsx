@@ -5,7 +5,7 @@ import {
   listarDesarrollosPublicos,
   obtenerConfiguracionPublica,
 } from '@ruiz/operaciones'
-import { IconoFlecha, RevelarScroll } from '@ruiz/ui'
+import { IconoFlecha, InsigniaLogoDesarrollo, LOGOS_DESARROLLOS, RevelarScroll } from '@ruiz/ui'
 import Link from 'next/link'
 import { CatalogoPaginaDesarrollos } from '@/componentes/catalogo-pagina-desarrollos'
 import { GaleriaProyectosRi } from '@/componentes/galeria-proyectos-ri'
@@ -145,6 +145,33 @@ export default async function PaginaCatalogoDesarrollos() {
           </div>
 
           <CatalogoPaginaDesarrollos desarrollos={desarrollos} />
+
+          {/* Emblemas oficiales de los 6 desarrollos Ruiz Inmobiliaria */}
+          <RevelarScroll direccion="arriba" className="mt-14 border-t border-borde pt-12">
+            <div className="mb-7 text-center">
+              <p className="text-xs font-bold tracking-[0.22em] text-marca-fuerte uppercase">
+                Portafolio de comunidades
+              </p>
+              <h3 className="mt-1.5 text-xl font-bold text-oscuro sm:text-2xl">
+                Desarrollos con sello Ruiz Inmobiliaria
+              </h3>
+            </div>
+            <ul
+              aria-label="Logotipos oficiales de desarrollos"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"
+            >
+              {LOGOS_DESARROLLOS.map((logo) => (
+                <li key={logo.id} className="flex">
+                  <InsigniaLogoDesarrollo
+                    logo={logo}
+                    tamano="md"
+                    mostrarNombre
+                    className="tarjeta-viva w-full"
+                  />
+                </li>
+              ))}
+            </ul>
+          </RevelarScroll>
         </div>
       </section>
 

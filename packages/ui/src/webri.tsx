@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from './cn'
 import { IconoCerrar } from './iconos'
 
@@ -106,7 +107,13 @@ export function VisorImagenLightbox({
     const previo = document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.documentElement.classList.add('ri-scroll-lock')
     refCerrar.current?.focus()
+    return () => {
+      document.documentElement.classList.remove('ri-scroll-lock')
+      previo?.focus()
+    }
+  }, [])
 
+  useEffect(() => {
     const alTecla = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         ev.preventDefault()
@@ -122,9 +129,7 @@ export function VisorImagenLightbox({
 
     window.addEventListener('keydown', alTecla)
     return () => {
-      document.documentElement.classList.remove('ri-scroll-lock')
       window.removeEventListener('keydown', alTecla)
-      previo?.focus()
     }
   }, [indice, imagenes.length, alCambiarIndice, alCerrar])
 
@@ -148,7 +153,7 @@ export function VisorImagenLightbox({
     else anterior()
   }
 
-  return (
+  const dialogo = (
     <div
       role="dialog"
       aria-modal="true"
@@ -193,6 +198,7 @@ export function VisorImagenLightbox({
       ) : null}
 
       <div
+        key={actual.src}
         onClick={(ev) => ev.stopPropagation()}
         className="animar-lightbox-ri relative flex max-h-[85vh] max-w-[92vw] flex-col items-center justify-center gap-3"
       >
@@ -223,4 +229,6 @@ export function VisorImagenLightbox({
       ) : null}
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(dialogo, document.body) : dialogo
 }

@@ -23,7 +23,7 @@ export default function PaginaRecuperarPassword() {
           </p>
         </div>
 
-        <Tarjeta className="rounded-none p-7">
+        <Tarjeta className="p-7">
           <FormularioRecuperar />
           <p className="mt-5 border-t border-borde pt-4 text-center text-sm">
             <Link href="/login" className="font-medium text-editorial underline-offset-4 hover:underline">

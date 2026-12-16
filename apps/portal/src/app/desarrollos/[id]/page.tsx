@@ -11,9 +11,11 @@ import {
   IconoPagos,
   IconoUbicacion,
   Insignia,
+  InsigniaLogoDesarrollo,
   RevelarScroll,
   SelloSeguridad,
   Tarjeta,
+  logoDeDesarrollo,
 } from '@ruiz/ui'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -71,6 +73,7 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
     .slice(0, 8)
 
   const editorial = editorialDeDesarrollo(desarrollo)
+  const logoDesarrollo = logoDeDesarrollo(desarrollo)
 
   return (
     <main>
@@ -100,6 +103,11 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
           </div>
 
           <div className="mx-auto max-w-4xl space-y-4 text-center">
+            {logoDesarrollo ? (
+              <div className="animar-corona-ri flex justify-center">
+                <InsigniaLogoDesarrollo logo={logoDesarrollo} tamano="lg" />
+              </div>
+            ) : null}
             <p className="text-xs font-medium tracking-[0.25em] text-lujo uppercase sm:text-sm">
               {editorial.eyebrow}
             </p>
@@ -116,19 +124,19 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <div className="border border-sobre-marca/20 bg-oscuro/80 px-4 py-3.5 backdrop-blur-sm">
+            <div className="liquid-glass-oscuro rounded-2xl px-4 py-3.5">
               <p className="text-[11px] tracking-wider text-lujo uppercase">Disponibles</p>
               <p className="cifra mt-1 text-xl font-bold text-acento">{disponibles.length} lotes</p>
             </div>
-            <div className="border border-sobre-marca/20 bg-oscuro/80 px-4 py-3.5 backdrop-blur-sm">
+            <div className="liquid-glass-oscuro rounded-2xl px-4 py-3.5">
               <p className="text-[11px] tracking-wider text-lujo uppercase">Superficie desde</p>
               <p className="cifra mt-1 text-xl font-bold text-sobre-marca">{supMin !== null ? `${supMin} m²` : 'Variable'}</p>
             </div>
-            <div className="border border-sobre-marca/20 bg-oscuro/80 px-4 py-3.5 backdrop-blur-sm">
+            <div className="liquid-glass-oscuro rounded-2xl px-4 py-3.5">
               <p className="text-[11px] tracking-wider text-lujo uppercase">Apartas con</p>
               <p className="cifra mt-1 text-xl font-bold text-sobre-marca">{formatearMxn(desarrollo.montoApartadoCentavos)}</p>
             </div>
-            <div className="flex flex-col justify-between border border-sobre-marca/20 bg-oscuro/80 px-4 py-3.5 backdrop-blur-sm">
+            <div className="liquid-glass-oscuro flex flex-col justify-between rounded-2xl px-4 py-3.5">
               {desarrollo.mapsUrl ? (
                 <a
                   href={desarrollo.mapsUrl}
@@ -206,7 +214,7 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
             </div>
           </RevelarScroll>
 
-          <div className="border border-borde bg-superficie p-2 sombra-elevada">
+          <div className="rounded-2xl border border-borde bg-superficie p-2 sombra-elevada">
             <GaleriaInmueble imagenes={editorial.galeria} animacion="vertical" aspecto="aspect-[16/10]" miniaturas autoPlayMs={5000} />
           </div>
         </div>
@@ -224,7 +232,7 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {editorial.amenidades.map((amenidad, idx) => (
-              <div key={amenidad} className="border border-lujo/25 bg-[#3f3e41] px-4 py-3.5 text-center">
+              <div key={amenidad} className="tarjeta-viva rounded-xl border border-lujo/25 bg-[#3f3e41] px-4 py-3.5 text-center">
                 <span className="cifra block text-[10px] font-bold tracking-widest text-lujo/75 uppercase">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
@@ -235,7 +243,7 @@ export default async function PaginaDesarrollo({ params }: { params: Promise<{ i
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {editorial.galeriaAmenidades.map((img) => (
-              <div key={img.src + img.alt} className="group relative aspect-[16/10] overflow-hidden border border-sobre-marca/15 bg-[#3f3e41]">
+              <div key={img.src + img.alt} className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-sobre-marca/15 bg-[#3f3e41]">
                 <img src={img.src} alt={img.alt} className="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-oscuro/90 via-oscuro/20 to-transparent" />
                 {img.titulo ? (

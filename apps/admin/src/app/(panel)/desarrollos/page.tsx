@@ -1,7 +1,16 @@
 import { puede } from '@ruiz/auth'
 import { formatearMxn } from '@ruiz/dominio'
 import { listarDesarrollos } from '@ruiz/operaciones'
-import { Campo, EncabezadoSeccion, Entrada, Insignia, Seleccion, Tarjeta } from '@ruiz/ui'
+import {
+  Campo,
+  EncabezadoSeccion,
+  Entrada,
+  Insignia,
+  InsigniaLogoDesarrollo,
+  Seleccion,
+  Tarjeta,
+  logoDeDesarrollo,
+} from '@ruiz/ui'
 import Link from 'next/link'
 import { clonarDesarrolloAccion, crearDesarrolloAccion } from '@/acciones/catalogo'
 import { CamposNuevoDesarrollo } from '@/componentes/campos-nuevo-desarrollo'
@@ -80,12 +89,15 @@ export default async function PaginaDesarrollos() {
                 </td>
               </tr>
             ) : null}
-            {desarrollos.map((d) => (
+            {desarrollos.map((d) => {
+              const logoDesarrollo = logoDeDesarrollo(d)
+              return (
               <tr key={d.id} className="border-b border-borde transition-colors hover:bg-fondo/60 last:border-0">
                 <td className="cifra px-4 py-3 text-xs text-tenue">#{d.ordenCatalogo}</td>
                 <td className="px-4 py-3 font-mono">{d.clave}</td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {logoDesarrollo ? <InsigniaLogoDesarrollo logo={logoDesarrollo} tamano="xs" /> : null}
                     <Link href={`/desarrollos/${d.id}`} className="font-medium text-marca underline-offset-4 hover:underline">
                       {d.nombre}
                     </Link>
@@ -109,7 +121,8 @@ export default async function PaginaDesarrollos() {
                   </Link>
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </Tarjeta>

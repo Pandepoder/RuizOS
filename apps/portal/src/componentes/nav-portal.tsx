@@ -4,6 +4,7 @@ import { IconoCerrar, IconoMenu, ProgresoScroll, cn } from '@ruiz/ui'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export interface EnlaceNavPortal {
   href: string
@@ -26,6 +27,12 @@ const DESCRIPCION_PORTAL: Record<string, string> = {
   '/mi-perfil': 'Datos personales, beneficiarios y contraseña',
 }
 
+const ALIAS_ACTIVOS: Record<string, readonly string[]> = {
+  '/desarrollos': ['/desarrollos', '/proyectos'],
+  '/nosotros': ['/nosotros', '/conoce-ri'],
+  '/soporte': ['/soporte', '/contacto'],
+}
+
 const RUTAS_HERO_TRANSPARENTE = new Set([
   '/',
   '/desarrollos',
@@ -39,6 +46,13 @@ const RUTAS_HERO_TRANSPARENTE = new Set([
   '/soporte',
   '/contacto',
 ])
+
+function esEnlaceActivo(ruta: string, href: string): boolean {
+  const sinHash = href.split('#')[0] ?? href
+  if (sinHash === '/') return ruta === '/'
+  const candidatos = ALIAS_ACTIVOS[sinHash] ?? [sinHash]
+  return candidatos.some((base) => ruta === base || ruta.startsWith(`${base}/`))
+}
 
 export function CabeceraPortalCliente({
   children,
@@ -65,9 +79,9 @@ export function CabeceraPortalCliente({
         'z-40 w-full text-sobre-marca transition-all duration-300 ease-out',
         esVistaHero
           ? scrollAlto
-            ? 'fixed inset-x-0 top-0 border-b border-sobre-marca/10 bg-oscuro/95 shadow-md backdrop-blur-md'
+            ? 'fixed inset-x-0 top-0 border-b border-white/12 bg-[#232127]/90 shadow-lg backdrop-blur-lg'
             : 'cabecera-hero-tya fixed inset-x-0 top-0'
-          : 'sticky top-0 border-b border-sobre-marca/10 bg-oscuro shadow-sm',
+          : 'sticky top-0 border-b border-white/12 bg-[#232127]/95 shadow-sm backdrop-blur-md',
       )}
     >
       {children}
@@ -75,6 +89,133 @@ export function CabeceraPortalCliente({
         <ProgresoScroll />
       </div>
     </header>
+  )
+}
+
+export function NavPortalEscritorio({ enlaces }: { enlaces: EnlaceNavPortal[] }) {
+  const ruta = usePathname()
+  return (
+    <nav aria-label="Navegación principal" className="flex items-center justify-center gap-6 xl:gap-8">
+      {enlaces.map((e) => {
+        const activo = esEnlaceActivo(ruta, e.href)
+        return (
+          <Link
+            key={e.href}
+            href={e.href}
+            aria-current={activo ? 'page' : undefined}
+            title={DESCRIPCION_PORTAL[e.href]}
+            className={cn(
+              'ri-nav-link py-1.5 text-sm whitespace-nowrap transition-colors duration-200',
+              activo ? 'font-semibold text-acento' : 'font-medium text-sobre-marca/95 hover:text-acento',
+            )}
+          >
+            {e.etiqueta}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function BotonMenuMovilPortal({
+  enlacesMovil,
+  autenticado = false,
+}: {
+  enlacesMovil: EnlaceNavPortal[]
+  autenticado?: boolean
+}) {
+  const ruta = usePathname()
+  const [abierto, setAbierto] = useState(false)
+  const [montado, setMontado] = useState(false)
+  const refBoton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    setMontado(true)
+  }, [])
+
+  useEffect(() => {
+    setAbierto(false)
+  }, [ruta])
+
+  useEffect(() => {
+    if (!abierto) return
+    document.documentElement.classList.add('ri-scroll-lock')
+    const alTecla = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setAbierto(false)
+        window.requestAnimationFrame(() => refBoton.current?.focus())
+      }
+    }
+    window.addEventListener('keydown', alTecla)
+    return () => {
+      document.documentElement.classList.remove('ri-scroll-lock')
+      window.removeEventListener('keydown', alTecla)
+    }
+  }, [abierto])
+
+  const cajon = abierto ? (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={() => setAbierto(false)}
+        className="animar-backdrop-ri fixed inset-0 top-20 z-40 bg-black/60 backdrop-blur-xs sm:top-[86px] lg:hidden"
+      />
+      <div
+        id="menu-movil-portal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menú de navegación"
+        className="animar-entrada sidebar-liquid-ruiz fixed inset-x-0 top-20 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto border-b border-white/15 px-6 py-6 text-sobre-marca shadow-2xl sm:top-[86px] sm:max-h-[calc(100dvh-86px)] lg:hidden"
+      >
+        <nav aria-label="Navegación móvil" className="flex flex-col items-end gap-2">
+          {enlacesMovil.map((e) => {
+            const activo = esEnlaceActivo(ruta, e.href)
+            const descripcion = DESCRIPCION_PORTAL[e.href]
+            return (
+              <Link
+                key={e.href}
+                href={e.href}
+                onClick={() => setAbierto(false)}
+                aria-current={activo ? 'page' : undefined}
+                className={cn(
+                  'nav-liquid-item w-full px-4 py-2.5 text-right',
+                  activo
+                    ? 'border-acento/45 bg-white/12 font-semibold text-acento'
+                    : 'text-sobre-marca hover:text-acento',
+                )}
+              >
+                <span className={cn('block', autenticado ? 'text-base' : 'text-lg font-medium')}>
+                  {e.etiqueta}
+                </span>
+                {descripcion ? (
+                  <span className="mt-0.5 block text-xs font-normal text-sobre-marca/65">{descripcion}</span>
+                ) : null}
+              </Link>
+            )
+          })}
+        </nav>
+        <p className="mt-4 border-t border-white/15 pt-3 text-right text-xs text-sobre-marca/70">
+          Ruiz Inmobiliaria · Patrimonio con certeza jurídica
+        </p>
+      </div>
+    </>
+  ) : null
+
+  return (
+    <>
+      <button
+        ref={refBoton}
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        aria-expanded={abierto}
+        aria-controls="menu-movil-portal"
+        aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'}
+        className="boton-animado liquid-glass-oscuro inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-sobre-marca hover:text-acento lg:hidden"
+      >
+        {abierto ? <IconoCerrar className="size-5" /> : <IconoMenu className="size-5" />}
+      </button>
+      {montado && cajon ? createPortal(cajon, document.body) : null}
+    </>
   )
 }
 
@@ -87,112 +228,12 @@ export function NavPortal({
   enlacesMovil?: EnlaceNavPortal[]
   autenticado?: boolean
 }) {
-  const ruta = usePathname()
-  const [abierto, setAbierto] = useState(false)
-  const refBoton = useRef<HTMLButtonElement>(null)
-  const itemsMovil = enlacesMovil ?? enlaces
-
-  useEffect(() => {
-    if (!abierto) return
-    document.documentElement.classList.add('ri-scroll-lock')
-    const alTecla = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setAbierto(false)
-        if (typeof window !== 'undefined') {
-          window.requestAnimationFrame(() => refBoton.current?.focus())
-        }
-      }
-    }
-    window.addEventListener('keydown', alTecla)
-    return () => {
-      document.documentElement.classList.remove('ri-scroll-lock')
-      window.removeEventListener('keydown', alTecla)
-    }
-  }, [abierto])
-
-  const esActivo = (href: string) => (href === '/' ? ruta === '/' : ruta === href || ruta.startsWith(`${href}/`))
-
   return (
     <>
-      <nav aria-label="Navegación principal" className="hidden items-center gap-5 lg:flex xl:gap-7">
-        {enlaces.map((e) => {
-          const activo = esActivo(e.href)
-          return (
-            <Link
-              key={e.href}
-              href={e.href}
-              aria-current={activo ? 'page' : undefined}
-              title={DESCRIPCION_PORTAL[e.href]}
-              className={cn(
-                'ri-nav-link py-1.5 text-sm whitespace-nowrap transition-opacity duration-200 hover:opacity-90',
-                activo ? 'font-semibold text-acento' : 'font-normal text-sobre-marca hover:text-acento',
-              )}
-            >
-              {e.etiqueta}
-            </Link>
-          )
-        })}
-      </nav>
-
-      <button
-        ref={refBoton}
-        type="button"
-        onClick={() => setAbierto((v) => !v)}
-        aria-expanded={abierto}
-        aria-controls="menu-movil-portal"
-        aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'}
-        className="boton-animado inline-flex size-10 cursor-pointer items-center justify-center rounded-xl border border-sobre-marca/30 bg-oscuro/70 text-sobre-marca hover:border-acento hover:text-acento lg:hidden"
-      >
-        {abierto ? <IconoCerrar className="size-5" /> : <IconoMenu className="size-5" />}
-      </button>
-
-      {abierto ? (
-        <>
-          <div
-            aria-hidden="true"
-            onClick={() => setAbierto(false)}
-            className="animar-backdrop-ri fixed inset-0 top-18 z-30 bg-black/60 backdrop-blur-xs sm:top-20 lg:hidden"
-          />
-          <div
-            id="menu-movil-portal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menú de navegación"
-            className="animar-entrada fixed inset-x-0 top-18 z-40 border-b border-sobre-marca/15 bg-oscuro/98 px-6 py-6 shadow-2xl backdrop-blur-md sm:top-20 lg:hidden"
-          >
-            <nav aria-label="Navegación móvil" className="flex flex-col items-end gap-2">
-              {itemsMovil.map((e) => {
-                const activo = esActivo(e.href)
-                const descripcion = DESCRIPCION_PORTAL[e.href]
-                return (
-                  <Link
-                    key={e.href}
-                    href={e.href}
-                    onClick={() => setAbierto(false)}
-                    aria-current={activo ? 'page' : undefined}
-                    className={cn(
-                      'w-full rounded-xl px-4 py-2.5 text-right transition-colors',
-                      activo
-                        ? 'bg-oscuro-suave font-semibold text-acento'
-                        : 'text-sobre-marca hover:bg-oscuro-suave/60 hover:text-acento',
-                    )}
-                  >
-                    <span className={cn('block', autenticado ? 'text-base' : 'text-xl font-medium')}>
-                      {e.etiqueta}
-                    </span>
-                    {descripcion ? (
-                      <span className="mt-0.5 block text-xs font-normal text-sobre-marca/65">{descripcion}</span>
-                    ) : null}
-                  </Link>
-                )
-              })}
-            </nav>
-            <p className="mt-4 border-t border-sobre-marca/15 pt-3 text-right text-xs text-sobre-marca/70">
-              Ruiz Inmobiliaria · Patrimonio con certeza jurídica
-            </p>
-          </div>
-        </>
-      ) : null}
+      <div className="hidden lg:block">
+        <NavPortalEscritorio enlaces={enlaces} />
+      </div>
+      <BotonMenuMovilPortal enlacesMovil={enlacesMovil ?? enlaces} autenticado={autenticado} />
     </>
   )
 }

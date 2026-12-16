@@ -23,6 +23,7 @@ import {
   IconoVendedores,
   IconoVentas,
   Insignia,
+  MARCA,
   Tarjeta,
 } from '@ruiz/ui'
 import Link from 'next/link'
@@ -48,10 +49,12 @@ export default async function Inicio() {
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <img
-              src="/marca/ri-corona-claro.svg"
+              src={MARCA.monogramaClaro}
               alt=""
               aria-hidden="true"
-              className="animar-flotar hidden size-14 shrink-0 object-contain sm:block"
+              width={344}
+              height={561}
+              className="animar-flotar hidden h-15 w-auto shrink-0 object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] sm:block"
             />
             <div className="space-y-1.5">
               <span className="liquid-glass-oscuro inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold text-sobre-marca">
@@ -548,22 +551,22 @@ export default async function Inicio() {
                 <Tarjeta key={pilar.codigo} className="grid content-start gap-3.5 p-5">
                   <div className="flex items-start justify-between gap-2 border-b border-borde pb-3">
                     <div>
-                      <span className="inline-block bg-oscuro px-2 py-0.5 text-[10px] font-bold tracking-wider text-acento uppercase">
+                      <span className="inline-block rounded-lg bg-oscuro px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-acento uppercase">
                         {pilar.codigo} · Área
                       </span>
                       <h3 className="mt-1.5 text-sm font-bold tracking-tight text-texto uppercase">{pilar.titulo}</h3>
                       <p className="mt-0.5 text-xs text-tenue">{pilar.subtitulo}</p>
                     </div>
-                    <span className="cifra border border-borde bg-fondo px-2 py-0.5 text-xs font-semibold text-texto">
+                    <span className="cifra rounded-lg border border-borde bg-fondo px-2.5 py-0.5 text-xs font-semibold text-texto">
                       {pilar.visibles.length}
                     </span>
                   </div>
 
                   <div className="grid gap-2.5">
                     {pilar.visibles.map(({ href, titulo, detalle, accion, Icono }) => (
-                      <div key={href} className="tarjeta-funcion flex items-start justify-between gap-3 border border-borde bg-fondo p-3.5">
+                      <div key={href} className="tarjeta-funcion tarjeta-viva group flex items-start justify-between gap-3 rounded-xl border border-borde bg-white/80 p-3.5">
                         <div className="flex min-w-0 items-start gap-3">
-                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center bg-marca-suave text-marca-fuerte">
+                          <span className="icono-salto mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-marca-suave text-marca-fuerte">
                             <Icono className="size-4" />
                           </span>
                           <div className="min-w-0">
@@ -573,7 +576,7 @@ export default async function Inicio() {
                         </div>
                         <Link
                           href={href}
-                          className="inline-flex shrink-0 items-center gap-1 border border-borde bg-superficie px-2.5 py-1.5 text-[11px] font-semibold text-editorial transition-colors hover:border-marca/50 hover:text-marca-fuerte"
+                          className="boton-animado inline-flex shrink-0 items-center gap-1 rounded-lg border border-borde bg-superficie px-2.5 py-1.5 text-[11px] font-semibold text-editorial transition-colors hover:border-marca/50 hover:text-marca-fuerte"
                         >
                           <span>{accion}</span>
                           <IconoFlecha className="tarjeta-funcion-indicador size-3" />
