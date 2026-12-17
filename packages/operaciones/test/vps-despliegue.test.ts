@@ -84,6 +84,7 @@ describe('Despliegue VPS y Ubuntu Server (deploy/ubuntu/*)', () => {
       expect(envMap.NODE_ENV).toBe('production')
       expect(envMap.RUIZ_ENV_FILE).toBe('.env.produccion')
       expect(envMap.PORTAL_DOMAIN).toBe('clientes.ruiz.example')
+      expect(envMap.PORTAL_WWW_DOMAIN).toBe('')
       expect(envMap.ADMIN_DOMAIN).toBe('admin.ruiz.example')
       expect(envMap.ADMIN_URL).toBe('https://admin.ruiz.example')
       expect(envMap.PORTAL_URL).toBe('https://clientes.ruiz.example')
@@ -125,6 +126,28 @@ describe('Despliegue VPS y Ubuntu Server (deploy/ubuntu/*)', () => {
       expect(resRedes.status, `instalar.sh --panel-redes falló: ${resRedes.stderr}`).toBe(0)
       const envRedes = parsearDotenv(await readFile(rutaRedes, 'utf8'))
       expect(envRedes.ADMIN_REDES_PERMITIDAS).toBe('100.64.0.0/10 127.0.0.1/8')
+
+      // Con dominio raíz (apex) genera automáticamente PORTAL_WWW_DOMAIN=www.<dominio>
+      const rutaApex = path.join(dirTmp, '.env.apex')
+      const resApex = spawnSync(
+        BASH_BIN,
+        [
+          scriptPosix,
+          '--solo-configuracion',
+          '--vps',
+          '--dominio-portal',
+          'ruiz.example',
+          '--dominio-admin',
+          'admin.ruiz.example',
+          '--salida-env',
+          rutaApex.replace(/\\/g, '/'),
+        ],
+        { encoding: 'utf8' },
+      )
+      expect(resApex.status, `instalar.sh apex falló: ${resApex.stderr}`).toBe(0)
+      const envApex = parsearDotenv(await readFile(rutaApex, 'utf8'))
+      expect(envApex.PORTAL_DOMAIN).toBe('ruiz.example')
+      expect(envApex.PORTAL_WWW_DOMAIN).toBe('www.ruiz.example')
     } finally {
       await rm(dirTmp, { recursive: true, force: true })
     }

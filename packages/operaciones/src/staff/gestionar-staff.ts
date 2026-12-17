@@ -282,7 +282,11 @@ export async function rotar2faPropioStaff(ctx: Contexto, authAdmin: Auth, entrad
   })
 }
 
-/** Limpia la bandera de cambio obligatorio tras verificar que la contraseña realmente fue actualizada. */
+/**
+ * @deprecated Helper heredado sin uso en las aplicaciones (H-08b).
+ * Toda app debe usar `cambiarPasswordStaff`, que ejecuta el cambio real en Better Auth
+ * antes de limpiar `requiere_cambio_password`.
+ */
 export async function confirmarCambioPasswordStaff(ctx: Contexto): Promise<void> {
   if (ctx.actor.tipo !== 'staff') throw new ErrorDePermiso('administrar_usuarios')
   const usuarioId = ctx.actor.usuarioId

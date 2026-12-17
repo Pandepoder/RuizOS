@@ -93,3 +93,10 @@
 		header_up X-Forwarded-Proto {scheme}
 	}
 }
+
+# Redirección permanente de www. al dominio canónico cuando PORTAL_WWW_DOMAIN está definido
+# (ej. PORTAL_WWW_DOMAIN=www.ruizinmobiliaria.com). Sin definir, solo escucha en HTTP local
+# para no intentar emitir certificados ACME innecesarios en subdominios o desarrollo.
+{$PORTAL_WWW_DOMAIN:http://www.portal.localhost} {
+	redir https://{$PORTAL_DOMAIN:portal.localhost}{uri} permanent
+}

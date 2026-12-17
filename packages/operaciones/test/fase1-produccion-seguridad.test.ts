@@ -61,6 +61,8 @@ describe('Fase 1 — Endurecimiento de producción, Caddyfile, Docker Compose y 
     expect(caddy).toContain('request>headers>Cookie delete')
     expect(caddy).toContain('resp_headers>Set-Cookie delete')
     expect(caddy).toContain('replace token REDACTED')
+    expect(caddy).toContain('{$PORTAL_WWW_DOMAIN:http://www.portal.localhost}')
+    expect(caddy).toContain('redir https://{$PORTAL_DOMAIN:portal.localhost}{uri} permanent')
   })
 
   it('2. docker-compose.prod.yml aplica mínimo privilegio, rotación de logs, hardening DB y respaldo diario en cron', async () => {

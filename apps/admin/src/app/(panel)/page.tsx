@@ -38,8 +38,74 @@ export default async function Inicio() {
     puede(actor, 'ver_pagos') ? obtenerAnaliticaCobranza(ctx) : Promise.resolve(null),
   ])
   const capacidades = CAPACIDADES.filter((c) => alcanceDe(actor, c) !== 'ninguno')
+  const puedeVerInternos = puede(actor, 'ver_datos_internos_lote')
+  const puedeConfigurarSitio = puede(actor, 'gestionar_contenido_portal') || puede(actor, 'gestionar_configuracion_sistema')
   const totalLotes =
     resumen.lotes.disponibles + resumen.lotes.apartados + resumen.lotes.vendidos + resumen.lotes.bloqueados + resumen.lotes.noDisponibles
+  const accesosRapidos = [
+    {
+      visible: puede(actor, 'ver_desarrollos'),
+      href: '/desarrollos',
+      titulo: 'Planos y desarrollos',
+      detalle: 'Subir plano o editar lotes',
+      Icono: IconoDesarrollos,
+    },
+    {
+      visible: puede(actor, 'apartar_lote'),
+      href: '/ventas-externas',
+      titulo: 'Apartar lote',
+      detalle: 'Cliente nuevo o existente',
+      Icono: IconoVentas,
+    },
+    {
+      visible: puede(actor, 'ver_pagos'),
+      href: '/pagos',
+      titulo: 'Cobrar en caja',
+      detalle: 'Registrar pago y recibo PDF',
+      Icono: IconoPagos,
+    },
+    {
+      visible: puedeConfigurarSitio,
+      href: '/configuracion?tab=imagenes',
+      titulo: 'Personalizar web',
+      detalle: 'Fotos en 1 clic y correos',
+      Icono: IconoContrato,
+    },
+  ].filter((a) => a.visible)
+  const pasosIniciales = [
+    {
+      visible: puede(actor, 'ver_desarrollos'),
+      href: '/desarrollos',
+      titulo: '1. Crea tu desarrollo',
+      detalle: 'Nombre, ubicación, apartado y enganche.',
+      cta: 'Ir a Desarrollos →',
+      Icono: IconoDesarrollos,
+    },
+    {
+      visible: puede(actor, 'editar_desarrollos'),
+      href: '/desarrollos',
+      titulo: '2. Sube el plano y traza lotes',
+      detalle: 'Imagen o PDF de AutoCAD + cuadrícula clicable.',
+      cta: 'Abrir Editor de planos →',
+      Icono: IconoLotes,
+    },
+    {
+      visible: puedeConfigurarSitio,
+      href: '/configuracion?tab=imagenes',
+      titulo: '3. Fotos y cuentas bancarias',
+      detalle: 'Cambia fotos en 1 clic y registra tu CLABE.',
+      cta: 'Personalizar sitio →',
+      Icono: IconoBancos,
+    },
+    {
+      visible: true,
+      href: '/guias',
+      titulo: '4. Vende, cobra y emite PDFs',
+      detalle: 'Guías visuales para apartados, caja y portal.',
+      cta: 'Ver tutoriales animados →',
+      Icono: IconoVentas,
+    },
+  ].filter((p) => p.visible)
 
   return (
     <div className="grid gap-6">
@@ -117,66 +183,26 @@ export default async function Inicio() {
           <div className="grid items-center gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
             <DiagramaAnimadoGuia guiaId="desarrollos" />
             <ol className="grid gap-3 sm:grid-cols-2">
-              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
-                    <IconoDesarrollos className="size-4" />
-                  </span>
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-bold text-texto">1. Crea tu desarrollo</p>
-                    <p className="text-xs text-tenue">Nombre, ubicación, apartado y enganche.</p>
+              {pasosIniciales.map(({ href, titulo, detalle, cta, Icono }) => (
+                <li key={titulo} className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
+                      <Icono className="size-4" />
+                    </span>
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-texto">{titulo}</p>
+                      <p className="text-xs text-tenue">{detalle}</p>
+                    </div>
                   </div>
-                </div>
-                <Link href="/desarrollos" className="text-xs font-semibold text-marca hover:underline">
-                  Ir a Desarrollos →
-                </Link>
-              </li>
-              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
-                    <IconoLotes className="size-4" />
-                  </span>
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-bold text-texto">2. Sube el plano y traza lotes</p>
-                    <p className="text-xs text-tenue">Imagen o PDF de AutoCAD + cuadrícula clicable.</p>
-                  </div>
-                </div>
-                <Link href="/desarrollos" className="text-xs font-semibold text-marca hover:underline">
-                  Abrir Editor de planos →
-                </Link>
-              </li>
-              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
-                    <IconoBancos className="size-4" />
-                  </span>
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-bold text-texto">3. Fotos y cuentas bancarias</p>
-                    <p className="text-xs text-tenue">Cambia fotos en 1 clic y registra tu CLABE.</p>
-                  </div>
-                </div>
-                <Link href="/configuracion?tab=imagenes" className="text-xs font-semibold text-marca hover:underline">
-                  Personalizar sitio →
-                </Link>
-              </li>
-              <li className="tarjeta-viva grid content-between gap-2 rounded-xl border border-borde bg-fondo/70 p-3.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-oscuro text-acento">
-                    <IconoVentas className="size-4" />
-                  </span>
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-bold text-texto">4. Vende, cobra y emite PDFs</p>
-                    <p className="text-xs text-tenue">Guías visuales para apartados, caja y portal.</p>
-                  </div>
-                </div>
-                <Link href="/guias" className="text-xs font-semibold text-marca hover:underline">
-                  Ver tutoriales animados →
-                </Link>
-              </li>
+                  <Link href={href} className="text-xs font-semibold text-marca hover:underline">
+                    {cta}
+                  </Link>
+                </li>
+              ))}
             </ol>
           </div>
         </Tarjeta>
-      ) : (
+      ) : accesosRapidos.length > 0 ? (
         <Tarjeta className="liquid-glass-claro grid gap-4 border-acento/45 p-4.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -188,45 +214,24 @@ export default async function Inicio() {
             </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Link href="/desarrollos" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
-              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
-                <IconoDesarrollos className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Planos y desarrollos</p>
-                <p className="truncate text-[11px] text-tenue">Subir plano o editar lotes</p>
-              </div>
-            </Link>
-            <Link href="/ventas-externas" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
-              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
-                <IconoVentas className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Apartar lote</p>
-                <p className="truncate text-[11px] text-tenue">Cliente nuevo o existente</p>
-              </div>
-            </Link>
-            <Link href="/pagos" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
-              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
-                <IconoPagos className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Cobrar en caja</p>
-                <p className="truncate text-[11px] text-tenue">Registrar pago y recibo PDF</p>
-              </div>
-            </Link>
-            <Link href="/configuracion?tab=imagenes" className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs">
-              <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
-                <IconoContrato className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">Personalizar web</p>
-                <p className="truncate text-[11px] text-tenue">Fotos en 1 clic y correos</p>
-              </div>
-            </Link>
+            {accesosRapidos.map(({ href, titulo, detalle, Icono }) => (
+              <Link
+                key={href}
+                href={href}
+                className="tarjeta-viva group flex items-center gap-3 rounded-2xl border border-borde/80 bg-white/85 px-3.5 py-3 shadow-2xs"
+              >
+                <span className="icono-salto flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b292f] to-[#4b4337] text-acento shadow-xs">
+                  <Icono className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-texto group-hover:text-marca-fuerte">{titulo}</p>
+                  <p className="truncate text-[11px] text-tenue">{detalle}</p>
+                </div>
+              </Link>
+            ))}
           </div>
         </Tarjeta>
-      )}
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tarjeta interactiva className="animar-entrada escalon-1 group">
@@ -238,7 +243,12 @@ export default async function Inicio() {
           </div>
           <p className="cifra mt-2 text-2xl font-bold text-texto">{resumen.lotes.disponibles} disponibles</p>
           <p className="mt-1 text-xs text-tenue">
-            {resumen.lotes.apartados} apartados · {resumen.lotes.vendidos} vendidos · {resumen.lotes.bloqueados} bloqueados
+            {resumen.lotes.apartados} apartados · {resumen.lotes.vendidos} vendidos
+            {puedeVerInternos
+              ? ` · ${resumen.lotes.bloqueados} bloqueados`
+              : resumen.lotes.noDisponibles > 0
+                ? ` · ${resumen.lotes.noDisponibles} no disponibles`
+                : ''}
           </p>
         </Tarjeta>
 
@@ -299,7 +309,7 @@ export default async function Inicio() {
               { etiqueta: 'Apartados', valor: resumen.lotes.apartados, claseRelleno: 'stroke-lote-apartado', clasePunto: 'bg-lote-apartado' },
               { etiqueta: 'Vendidos', valor: resumen.lotes.vendidos, claseRelleno: 'stroke-lote-vendido', clasePunto: 'bg-lote-vendido' },
               {
-                etiqueta: 'Bloqueados / otros',
+                etiqueta: puedeVerInternos ? 'Bloqueados / otros' : 'No disponibles',
                 valor: resumen.lotes.bloqueados + resumen.lotes.noDisponibles,
                 claseRelleno: 'stroke-lote-inactivo',
                 clasePunto: 'bg-lote-inactivo',
@@ -486,6 +496,14 @@ export default async function Inicio() {
             titulo: 'Gobierno e Integridad',
             subtitulo: 'Auditoría criptográfica, ARCO, accesos y 2FA',
             modulos: [
+              {
+                visible: puedeConfigurarSitio,
+                href: '/configuracion',
+                titulo: 'Configuración y CMS',
+                detalle: 'Identidad, imágenes del portal, noticias, aviso de privacidad y reglas',
+                accion: 'Personalizar sitio',
+                Icono: IconoContrato,
+              },
               {
                 visible: puede(actor, 'gestionar_arco') || puede(actor, 'administrar_usuarios'),
                 href: '/privacidad',

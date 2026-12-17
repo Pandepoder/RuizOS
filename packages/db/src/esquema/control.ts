@@ -24,7 +24,11 @@ export const auditLog = pgTable(
     despues: jsonb('despues'),
     ip: inet('ip'),
   },
-  (t) => [index('audit_log_registro_idx').on(t.tabla, t.registroId), index('audit_log_usuario_idx').on(t.usuarioId, t.ocurridoAt)],
+  (t) => [
+    index('audit_log_registro_idx').on(t.tabla, t.registroId),
+    index('audit_log_usuario_idx').on(t.usuarioId, t.ocurridoAt),
+    index('audit_log_accion_fecha_idx').on(t.accion, t.ocurridoAt),
+  ],
 )
 
 /** Cada corrida de una tarea programada (cron). */

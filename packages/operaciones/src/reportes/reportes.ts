@@ -204,9 +204,20 @@ export async function obtenerResumenDashboard(ctx: Contexto): Promise<ResumenDas
     solicitudesArcoPendientes = arco?.total ?? 0
   }
 
+  const puedeVerInternos = puede(ctx.actor, 'ver_datos_internos_lote')
+  const lotesBase = conteoLotes ?? { disponibles: 0, apartados: 0, vendidos: 0, bloqueados: 0, noDisponibles: 0 }
+  // Invariante A-07: no revelar conteo de lotes bloqueados internamente a roles sin `ver_datos_internos_lote`.
+  const lotesVisibles = puedeVerInternos
+    ? lotesBase
+    : {
+        ...lotesBase,
+        bloqueados: 0,
+        noDisponibles: lotesBase.noDisponibles + lotesBase.bloqueados,
+      }
+
   return {
     fechaMexico: hoy,
-    lotes: conteoLotes ?? { disponibles: 0, apartados: 0, vendidos: 0, bloqueados: 0, noDisponibles: 0 },
+    lotes: lotesVisibles,
     ventas: ventasBase,
     recaudadoMesCentavos,
     carteraVencidaCentavos,

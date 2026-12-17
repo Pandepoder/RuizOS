@@ -108,6 +108,7 @@ services:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: "3000"
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-15}
       POSTGRES_PASSWORD: ""
       DATABASE_URL_MIGRACIONES: ""
       APP_DB_PASSWORD: ""
@@ -155,6 +156,7 @@ services:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: "3001"
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-15}
       POSTGRES_PASSWORD: ""
       DATABASE_URL_MIGRACIONES: ""
       APP_DB_PASSWORD: ""
@@ -259,6 +261,7 @@ services:
     environment:
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
       PORTAL_DOMAIN: ${PORTAL_DOMAIN:-portal.localhost}
+      PORTAL_WWW_DOMAIN: ${PORTAL_WWW_DOMAIN:-http://www.portal.localhost}
       # Redes desde las que se puede abrir el panel interno (ver deploy/Caddyfile). Por omisión, todas.
       ADMIN_REDES_PERMITIDAS: "${ADMIN_REDES_PERMITIDAS:-0.0.0.0/0 ::/0}"
     depends_on:

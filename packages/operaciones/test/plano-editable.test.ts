@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { esquema } from '@ruiz/db'
+import { eq } from 'drizzle-orm'
 import {
   crearAlmacenamientoLocal,
   crearLotesEnBloquePlano,
@@ -171,5 +173,42 @@ describe('editor visual de planos (imagen base + polígonos editables + alta en 
     const todosLotes = await listarLotes(ctx, { desarrolloId: dev.id })
     const verificado = todosLotes.find((l) => l.clave === 'ESQ-A3')
     expect(verificado?.linderos?.oriente?.colinda).toBe('Parque Central')
+
+    // 8. (H-07) Reemplazar imagen base con conservarFiguras=true y distinta resolución: archiva fondo previo y conserva viewBox
+    const fondo2 = await guardarFondoPlanoDesarrollo(
+      ctx,
+      almacenamiento,
+      {
+        desarrolloId: dev.id,
+        ancho: 2400,
+        alto: 1500,
+        nombreOriginal: 'plano-actualizado.png',
+        conservarFiguras: true,
+      },
+      PNG_MINIMO,
+    )
+    expect(fondo2.medioId).not.toBe(fondo.medioId)
+    expect(fondo2.mapa.viewBox).toEqual([0, 0, 1600, 1000])
+    expect(fondo2.mapa.figuras).toHaveLength(3)
+    expect(fondo2.mapa.fondo).toEqual({ medioId: fondo2.medioId, ancho: 1600, alto: 1000, opacidad: 0.7 })
+
+    const [medioPrevio] = await db.select({ estado: esquema.mediosPublicos.estado }).from(esquema.mediosPublicos).where(eq(esquema.mediosPublicos.id, fondo.medioId))
+    expect(medioPrevio?.estado).toBe('archivado')
+
+    // 9. (H-07) Al eliminar A-3 con desvincularLotesSinFigura=true se limpia mapaPathId del lote ESQ-A3
+    const sinA3 = await guardarMapaEditableDesarrollo(ctx, {
+      desarrolloId: dev.id,
+      viewBox: [0, 0, 1600, 1000],
+      figuras: [
+        { id: 'A-1', d: 'M 100,100 L 250,100 L 250,240 L 100,240 Z' },
+        { id: 'A-2', d: 'M 260,100 L 410,100 L 410,240 L 260,240 Z' },
+      ],
+      textos: [],
+      fondo: { medioId: fondo2.medioId, ancho: 1600, alto: 1000, opacidad: 0.7 },
+      desvincularLotesSinFigura: true,
+    })
+    expect(sinA3.lotesSinFigura).toEqual([])
+    const lotesFinal = await listarLotes(ctx, { desarrolloId: dev.id })
+    expect(lotesFinal.find((l) => l.clave === 'ESQ-A3')?.mapaPathId).toBeNull()
   })
 })

@@ -137,6 +137,44 @@ describe('P6-B — Sin PII en URLs (M-20), cache /integridad (M-36), Zod/red (M-
       ticketId: ticket!.id,
     })
 
+    // H-01: vendedor_externo NO puede leer prospectos sin asignar, prospectos ajenos ni tickets de soporte
+    const vExt = await crearStaffDePrueba(db, 'vendedor_externo')
+    const ctxExt = contexto(db, vExt, AHORA)
+    const [prosSinAsignar] = await db
+      .insert(esquema.prospectos)
+      .values({
+        nombre: 'Lead Publico Sin Asignar',
+        email: 'lead.publico@ruiz.test',
+        telefono: '33 1111 2222',
+        etapa: 'nuevo',
+        loteInteresId: lote.id,
+        asignadoA: null,
+      })
+      .returning()
+    const [prosPropioExt] = await db
+      .insert(esquema.prospectos)
+      .values({
+        nombre: 'Lead Propio Externo',
+        email: 'lead.propio@ruiz.test',
+        telefono: '33 3333 4444',
+        etapa: 'nuevo',
+        loteInteresId: lote.id,
+        asignadoA: vExt.usuarioId,
+      })
+      .returning()
+
+    expect(await mod.obtenerDatosPrecargaCliente!(ctxExt, { prospectoId: prosSinAsignar!.id })).toBeNull()
+    expect(await mod.obtenerDatosPrecargaCliente!(ctxExt, { prospectoId: pros!.id })).toBeNull()
+    expect(await mod.obtenerDatosPrecargaCliente!(ctxExt, { ticketId: ticket!.id })).toBeNull()
+    expect(await mod.obtenerDatosPrecargaCliente!(ctxExt, { prospectoId: prosPropioExt!.id })).toEqual({
+      nombre: 'Lead Propio Externo',
+      email: 'lead.propio@ruiz.test',
+      telefono: '33 3333 4444',
+      loteId: lote.id,
+      prospectoId: prosPropioExt!.id,
+      ticketId: null,
+    })
+
     // Verificacion estatica: los enlaces en /prospectos y /soporte no meten nombre/email/telefono en query string
     const prosPage = await readFile(path.join(RAIZ, 'apps/admin/src/app/(panel)/prospectos/page.tsx'), 'utf8')
     const sopPage = await readFile(path.join(RAIZ, 'apps/admin/src/app/(panel)/soporte/page.tsx'), 'utf8')
@@ -371,5 +409,22 @@ describe('P6-B — Sin PII en URLs (M-20), cache /integridad (M-36), Zod/red (M-
     expect(simSrc).not.toContain('TASAS_ANUALES')
     expect(simSrc).not.toContain('sim_tasa_custom')
     expect(simSrc).not.toContain('Math.pow')
+  })
+
+  it('7. (H-05 / A-07) obtenerResumenDashboard oculta conteo de lotes bloqueados a vendedor_externo y los agrupa en noDisponibles', async () => {
+    const admin = await crearStaffDePrueba(db, 'admin')
+    const vExt = await crearStaffDePrueba(db, 'vendedor_externo')
+    const ctxAdmin = contexto(db, admin, AHORA)
+    const ctxExt = contexto(db, vExt, AHORA)
+    const des = await crearDesarrolloDePrueba(db, admin, { clave: 'DSH' })
+    const loteBloq = await crearLoteDePrueba(db, admin, des.id, { manzana: 'D', numero: '1', clave: 'D-1' })
+    await operaciones.bloquearLote(ctxAdmin, { loteId: loteBloq.id, motivo: 'Reserva directiva interna' })
+
+    const resAdmin = await operaciones.obtenerResumenDashboard(ctxAdmin)
+    const resExt = await operaciones.obtenerResumenDashboard(ctxExt)
+
+    expect(resAdmin.lotes.bloqueados).toBeGreaterThanOrEqual(1)
+    expect(resExt.lotes.bloqueados).toBe(0)
+    expect(resExt.lotes.noDisponibles).toBe(resAdmin.lotes.noDisponibles + resAdmin.lotes.bloqueados)
   })
 })

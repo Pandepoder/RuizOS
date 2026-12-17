@@ -67,7 +67,7 @@ export async function obtenerDatosPrecargaCliente(ctx: Contexto, entrada: unknow
   if (f.prospectoId) {
     const [p] = await ctx.db.select().from(prospectos).where(eq(prospectos.id, f.prospectoId)).limit(1)
     if (!p) return null
-    if (alcance === 'propios' && p.asignadoA !== null && p.asignadoA !== actorId) return null
+    if (alcance === 'propios' && (!p.asignadoA || p.asignadoA !== actorId)) return null
     return {
       nombre: p.nombre,
       email: p.email.endsWith('.local') ? '' : p.email,
@@ -79,9 +79,11 @@ export async function obtenerDatosPrecargaCliente(ctx: Contexto, entrada: unknow
   }
 
   if (f.ticketId) {
+    const alcanceSoporte = alcanceDe(ctx.actor, 'atender_soporte')
+    if (alcanceSoporte === 'ninguno') return null
     const [tk] = await ctx.db.select().from(ticketsSoporte).where(eq(ticketsSoporte.id, f.ticketId)).limit(1)
     if (!tk) return null
-    if (alcance === 'propios' && tk.asignadoA !== null && tk.asignadoA !== actorId) return null
+    if (alcanceSoporte === 'propios' && (!tk.asignadoA || tk.asignadoA !== actorId)) return null
     const mensajes = await ctx.db
       .select({ cuerpo: mensajesSoporte.cuerpo })
       .from(mensajesSoporte)

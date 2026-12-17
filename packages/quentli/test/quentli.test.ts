@@ -121,4 +121,85 @@ describe('cliente Quentli contra mock HTTP', () => {
     ).rejects.toThrow(ErrorDePasarela)
     await expect(q.obtenerLinkFactura('inv_mock_1')).rejects.toThrow(ErrorDePasarela)
   })
+
+  it('exige HTTPS en enlaces de pago cuando apiUrl usa https:// (H-08a)', async () => {
+    const fetchHttpInseguro: typeof fetch = async (input) => {
+      const u = typeof input === 'string' ? input : input.toString()
+      if (u.endsWith('/v1/payment-sessions')) {
+        return new Response(JSON.stringify({ id: 'ps_http_1', url: 'http://inseguro.test/checkout/ps_http_1' }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ url: 'http://inseguro.test/invoice/inv_1' }), { status: 200 })
+    }
+    const qHttps = crearClienteQuentli({ apiUrl: 'https://api.quentli.com', apiKey: 'k', fetchFn: fetchHttpInseguro })
+    await expect(
+      qHttps.crearSesionPago({ items: [{ nombre: 'Apartado', montoCentavos: 100_000 }], metadata: { cobro_id: '1' } }),
+    ).rejects.toThrow(/HTTPS/)
+    await expect(qHttps.obtenerLinkFactura('inv_mock_1')).rejects.toThrow(/HTTPS/)
+  })
+
+  it('recorre todas las páginas con nextCursor en listarFacturas y listarSesiones (H-04)', async () => {
+    const llamadas: string[] = []
+    const fetchPaginado: typeof fetch = async (input) => {
+      const u = typeof input === 'string' ? input : input.toString()
+      llamadas.push(u)
+      const parsed = new URL(u)
+      const cursor = parsed.searchParams.get('cursor')
+
+      if (parsed.pathname === '/v1/invoices') {
+        if (!cursor) {
+          return new Response(
+            JSON.stringify({
+              invoices: [{ id: 'inv_p1', isPaid: true, amountPaid: 100_000, totalAmount: 100_000, paymentType: 'CARD' }],
+              nextCursor: 'c2',
+              hasMore: true,
+            }),
+            { status: 200 },
+          )
+        }
+        if (cursor === 'c2') {
+          return new Response(
+            JSON.stringify({
+              data: [{ id: 'inv_p2', isPaid: true, amountPaid: 200_000, totalAmount: 200_000, paymentType: 'TRANSFER' }],
+              meta: { nextCursor: 'c3', hasMore: true },
+            }),
+            { status: 200 },
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            invoices: [{ id: 'inv_p3', isPaid: false, amountPaid: 0, totalAmount: 300_000, paymentType: 'CARD' }],
+            nextCursor: null,
+            hasMore: false,
+          }),
+          { status: 200 },
+        )
+      }
+
+      if (parsed.pathname === '/v1/payment-sessions') {
+        if (!cursor) {
+          return new Response(
+            JSON.stringify({
+              sessions: [{ id: 'ps_p1', status: 'FINALIZED', totalAmount: 50_000, paymentType: 'CARD' }],
+              pagination: { nextCursor: 's2', hasNextPage: true },
+            }),
+            { status: 200 },
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            sessions: [{ id: 'ps_p2', status: 'PENDING', totalAmount: 80_000, paymentType: 'CARD' }],
+            pagination: { nextCursor: null, hasNextPage: false },
+          }),
+          { status: 200 },
+        )
+      }
+      return new Response('not found', { status: 404 })
+    }
+
+    const q = crearClienteQuentli({ apiUrl: 'https://api.quentli.com', apiKey: 'k', fetchFn: fetchPaginado })
+    const [facturas, sesiones] = await Promise.all([q.listarFacturas(), q.listarSesiones()])
+    expect(facturas.map((f) => f.id)).toEqual(['inv_p1', 'inv_p2', 'inv_p3'])
+    expect(sesiones.map((s) => s.id)).toEqual(['ps_p1', 'ps_p2'])
+    expect(llamadas).toHaveLength(5)
+  })
 })

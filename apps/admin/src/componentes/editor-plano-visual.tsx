@@ -325,6 +325,7 @@ export function EditorPlanoVisual({
   const [conservarFigurasAlSubir, setConservarFigurasAlSubir] = useState(false)
   const [cargandoArchivo, setCargandoArchivo] = useState(false)
   const [guardandoPlano, setGuardandoPlano] = useState(false)
+  const [lotesSinFiguraAviso, setLotesSinFiguraAviso] = useState<string[]>([])
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
 
   // Formularios del panel derecho (crear / editar / ligar lote con medidas y precio)
@@ -719,18 +720,30 @@ export function EditorPlanoVisual({
     })
   }
 
-  async function guardarPlanoEnServidor(mapaObjetivo?: MapaParaDibujar): Promise<boolean> {
+  async function guardarPlanoEnServidor(
+    mapaObjetivo?: MapaParaDibujar,
+    opciones?: { desvincularLotesSinFigura?: boolean },
+  ): Promise<boolean> {
     const actual = mapaObjetivo ?? mapa
     if (!actual) return false
     setGuardandoPlano(true)
     setAviso(null)
     try {
-      const res = await guardarMapaEditableAccion({ desarrolloId, mapa: actual })
+      const res = await guardarMapaEditableAccion({
+        desarrolloId,
+        mapa: actual,
+        desvincularLotesSinFigura: opciones?.desvincularLotesSinFigura,
+      })
       if (!res.ok) {
         setAviso({ tipo: 'error', texto: res.mensaje ?? 'No se pudo guardar el plano.' })
         return false
       }
       setCambiosSinGuardar(false)
+      setLotesSinFiguraAviso(res.lotesSinFigura ?? [])
+      if (opciones?.desvincularLotesSinFigura) {
+        const idsActuales = new Set(actual.figuras.map((f) => f.id))
+        setLotes((prev) => prev.map((l) => (l.mapaPathId && !idsActuales.has(l.mapaPathId) ? { ...l, mapaPathId: null } : l)))
+      }
       setAviso({ tipo: 'ok', texto: res.mensaje ?? 'Plano guardado correctamente.' })
       router.refresh()
       return true
@@ -1576,6 +1589,22 @@ export function EditorPlanoVisual({
       />
 
       {aviso ? <Alerta tono={aviso.tipo === 'ok' ? 'exito' : 'error'}>{aviso.texto}</Alerta> : null}
+
+      {lotesSinFiguraAviso.length > 0 && puedeEditarMapa ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-aviso/50 bg-aviso-fondo px-4 py-2.5 text-xs text-aviso">
+          <span>
+            Hay {lotesSinFiguraAviso.length} lote(s) ligados a figuras eliminadas ({lotesSinFiguraAviso.slice(0, 8).join(', ')}). Desvincúlalos para editar esos lotes sin bloqueos.
+          </span>
+          <button
+            type="button"
+            disabled={guardandoPlano}
+            onClick={() => void guardarPlanoEnServidor(undefined, { desvincularLotesSinFigura: true })}
+            className="cursor-pointer rounded-lg border border-aviso/60 bg-superficie px-3 py-1 font-semibold text-texto hover:bg-fondo disabled:opacity-50"
+          >
+            Desvincular lotes sin figura
+          </button>
+        </div>
+      ) : null}
 
       {/* Alerta inteligente anti-encime */}
       {mapa && figurasEncimadas.size > 0 ? (

@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { autorizar } from '@ruiz/auth'
 import { esquema } from '@ruiz/db'
 import { ErrorDeNegocio } from '@ruiz/dominio'
-import { and, asc, count, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { type Contexto, idDelActor } from '../contexto'
 import { type ServicioAlmacenamiento, validarArchivoSubido } from '../infra/almacenamiento'
@@ -618,17 +618,40 @@ export async function guardarFondoPlanoDesarrollo(
         })
         .returning()
 
-      const figurasPrevias = datos.conservarFiguras && des.mapa ? des.mapa.figuras : []
-      const textosPrevios = datos.conservarFiguras && des.mapa ? des.mapa.textos : []
+      // Archivar fondos de plano anteriores del desarrollo para evitar medios huérfanos activos (H-07).
+      await tx
+        .update(mediosPublicos)
+        .set({ estado: 'archivado' })
+        .where(
+          and(
+            eq(mediosPublicos.entidad, 'etapa'),
+            eq(mediosPublicos.entidadId, datos.desarrolloId),
+            eq(mediosPublicos.estado, 'activo'),
+            ne(mediosPublicos.id, medio!.id),
+          ),
+        )
+
+      const conservar = datos.conservarFiguras && Boolean(des.mapa && des.mapa.figuras.length > 0)
+      const figurasPrevias = conservar && des.mapa ? des.mapa.figuras : []
+      const textosPrevios = conservar && des.mapa ? des.mapa.textos : []
+      const viewBoxObjetivo: [number, number, number, number] =
+        conservar && des.mapa ? des.mapa.viewBox : [0, 0, datos.ancho, datos.alto]
+      const fondoAncho = conservar
+        ? Math.max(50, Math.min(20_000, Math.round(viewBoxObjetivo[2])))
+        : datos.ancho
+      const fondoAlto = conservar
+        ? Math.max(50, Math.min(20_000, Math.round(viewBoxObjetivo[3])))
+        : datos.alto
+
       const mapa: esquema.MapaDesarrollo = validarMapaEditable({
-        viewBox: [0, 0, datos.ancho, datos.alto],
+        viewBox: viewBoxObjetivo,
         figuras: figurasPrevias,
         textos: textosPrevios,
         fondo: {
           medioId: medio!.id,
-          ancho: datos.ancho,
-          alto: datos.alto,
-          opacidad: 1,
+          ancho: fondoAncho,
+          alto: fondoAlto,
+          opacidad: conservar ? (des.mapa?.fondo?.opacidad ?? 1) : 1,
         },
       })
 
@@ -690,6 +713,7 @@ const EntradaMapaEditableSchema = z.strictObject({
     })
     .nullable()
     .optional(),
+  desvincularLotesSinFigura: z.boolean().default(false),
 })
 
 /**
@@ -740,10 +764,21 @@ export async function guardarMapaEditableDesarrollo(
 
     const ids = new Set(mapa.figuras.map((f) => f.id))
     const ligados = await tx
-      .select({ clave: lotes.clave, figura: lotes.mapaPathId })
+      .select({ id: lotes.id, clave: lotes.clave, figura: lotes.mapaPathId })
       .from(lotes)
       .where(eq(lotes.desarrolloId, datos.desarrolloId))
-    const lotesSinFigura = ligados.filter((l) => l.figura !== null && !ids.has(l.figura)).map((l) => l.clave)
+    const huerfanos = ligados.filter((l) => l.figura !== null && !ids.has(l.figura))
+    let lotesSinFigura = huerfanos.map((l) => l.clave)
+    let lotesDesvinculados: string[] = []
+
+    if (datos.desvincularLotesSinFigura && huerfanos.length > 0) {
+      await tx
+        .update(lotes)
+        .set({ mapaPathId: null, updatedAt: ctx.ahora })
+        .where(inArray(lotes.id, huerfanos.map((l) => l.id)))
+      lotesDesvinculados = lotesSinFigura
+      lotesSinFigura = []
+    }
 
     await registrarBitacora(tx, ctx, {
       accion: 'mapa_desarrollo_editado',
@@ -757,6 +792,7 @@ export async function guardarMapaEditableDesarrollo(
         medioFondoId: mapa.fondo?.medioId ?? null,
         sha256Mapa,
         lotesSinFigura,
+        ...(lotesDesvinculados.length > 0 ? { lotesDesvinculados } : {}),
       },
     })
 

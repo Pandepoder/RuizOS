@@ -224,7 +224,13 @@ generar_configuracion() {
     redes_admin="$RED_LOCAL 127.0.0.1/8"
   fi
 
-  local pg app nota_llaves
+  local pg app nota_llaves dominio_portal_www=""
+  if [[ $DOMINIO_PORTAL != www.* ]]; then
+    local sin_puntos=${DOMINIO_PORTAL//./}
+    if ((${#DOMINIO_PORTAL} - ${#sin_puntos} == 1)); then
+      dominio_portal_www="www.$DOMINIO_PORTAL"
+    fi
+  fi
   pg=$(aleatorio_b64url 24)
   app=$(aleatorio_b64url 24)
   nota_llaves='sudo ruizos copiar-llaves'
@@ -254,6 +260,8 @@ ADMIN_URL=https://$DOMINIO_ADMIN
 PORTAL_URL=https://$DOMINIO_PORTAL
 ADMIN_DOMAIN=$DOMINIO_ADMIN
 PORTAL_DOMAIN=$DOMINIO_PORTAL
+# Redirección permanente de www. al portal cuando usas dominio raíz (vacío si usas subdominio).
+PORTAL_WWW_DOMAIN=$dominio_portal_www
 # Vacío: Caddy escucha en todas las interfaces de este servidor.
 CADDY_ESCUCHA=
 TRUST_CLOUDFLARE=false

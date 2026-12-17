@@ -265,13 +265,17 @@ cmd_estado() {
 cmd_dns() {
   requerir_root dns
   entrar_a_raiz
-  local pub d_portal d_admin dom ipv4 ipv6 faltantes=0
+  local pub d_portal d_admin d_www dom ipv4 ipv6 faltantes=0
+  local -a dominios=()
   pub=$(ip_publica)
   d_portal=$(valor_env PORTAL_DOMAIN)
   d_admin=$(valor_env ADMIN_DOMAIN)
+  d_www=$(valor_env PORTAL_WWW_DOMAIN)
+  [[ -n $d_portal ]] && dominios+=("$d_portal")
+  [[ -n $d_admin ]] && dominios+=("$d_admin")
+  [[ -n $d_www && $d_www != http://* ]] && dominios+=("$d_www")
   paso "Verificación DNS (IP pública del servidor: ${pub:-no detectada})"
-  for dom in "$d_portal" "$d_admin"; do
-    [[ -n $dom ]] || continue
+  for dom in "${dominios[@]}"; do
     ipv4=$(getent ahostsv4 "$dom" 2>/dev/null | awk '{print $1}' | sort -u | paste -sd ',' - || true)
     ipv6=$(getent ahostsv6 "$dom" 2>/dev/null | awk '{print $1}' | sort -u | paste -sd ',' - || true)
     if [[ -n $pub && ,$ipv4, == *",$pub,"* ]]; then

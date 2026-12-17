@@ -452,6 +452,7 @@ export async function subirFondoPlanoAccion(form: FormData): Promise<EstadoFondo
 export async function guardarMapaEditableAccion(entrada: {
   desarrolloId: number
   mapa: MapaParaDibujar
+  desvincularLotesSinFigura?: boolean
 }): Promise<EstadoForm & { figuras?: number; textos?: number; lotesSinFigura?: string[] }> {
   const c = await ctx()
   const r = await ejecutar(() =>
@@ -461,6 +462,7 @@ export async function guardarMapaEditableAccion(entrada: {
       figuras: entrada.mapa.figuras,
       textos: entrada.mapa.textos,
       ...(entrada.mapa.fondo ? { fondo: entrada.mapa.fondo } : {}),
+      ...(entrada.desvincularLotesSinFigura ? { desvincularLotesSinFigura: true } : {}),
     }),
   )
   if (!r.ok) return r

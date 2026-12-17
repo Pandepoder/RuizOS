@@ -70,7 +70,19 @@ export async function iniciarMockQuentli(puerto = 0): Promise<ServidorMockQuentl
         res.end(JSON.stringify(obj))
       }
       const urlCompleta = req.url ?? '/'
-      const ruta = new URL(urlCompleta, 'http://127.0.0.1').pathname
+      const urlObj = new URL(urlCompleta, 'http://127.0.0.1')
+      const ruta = urlObj.pathname
+      const paginar = <T>(items: T[]) => {
+        const limitRaw = urlObj.searchParams.get('limit')
+        const cursorRaw = urlObj.searchParams.get('cursor')
+        if (!limitRaw && !cursorRaw) return items
+        const limit = Math.max(1, Math.min(200, Number.parseInt(limitRaw ?? '50', 10) || 50))
+        const inicio = Math.max(0, Number.parseInt(cursorRaw ?? '0', 10) || 0)
+        const slice = items.slice(inicio, inicio + limit)
+        const siguiente = inicio + slice.length
+        const hasMore = siguiente < items.length
+        return { data: slice, nextCursor: hasMore ? String(siguiente) : null, hasMore }
+      }
       log.push(`${req.method} ${urlCompleta}`)
 
       if (errorSimulado && !ruta.startsWith('/__')) {
@@ -107,7 +119,7 @@ export async function iniciarMockQuentli(puerto = 0): Promise<ServidorMockQuentl
       }
 
       if (req.method === 'GET' && ruta === '/v1/payment-sessions') {
-        return send(200, [...sesiones.values()])
+        return send(200, paginar([...sesiones.values()]))
       }
 
       let m: RegExpMatchArray | null
@@ -120,7 +132,7 @@ export async function iniciarMockQuentli(puerto = 0): Promise<ServidorMockQuentl
       if (req.method === 'POST' && ruta === '/v1/customers') return send(200, { customer: { id: `cus_mock_${++consecutivo}` } })
 
       if (req.method === 'GET' && ruta === '/v1/invoices') {
-        return send(200, [...facturas.values()])
+        return send(200, paginar([...facturas.values()]))
       }
 
       if (req.method === 'POST' && ruta === '/v1/invoices') {
