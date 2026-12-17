@@ -8,6 +8,10 @@ node_modules
 .github
 .githooks
 .claude
+.agents
+AGENTS.md
+.produccion
+presentaciones
 .storage
 .backups
 .env

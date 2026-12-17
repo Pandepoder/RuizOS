@@ -169,5 +169,22 @@ describe('Despliegue VPS y Ubuntu Server (deploy/ubuntu/*)', () => {
     expect(guiaVps).toContain('instalar.sh --vps')
     expect(guiaVps).toContain('sudo ruizos dns')
     expect(guiaVps).toContain('sudo ruizos actualizar')
+
+    const higiene = (await import(pathToFileURL(path.join(RAIZ, 'scripts/verificar-higiene-git.mjs')).href)) as {
+      auditarContenidoArchivoGit: (p: { ruta: string; contenidoBytes: Buffer }) => { tipo: string; ruta: string }[]
+    }
+    for (const rutaLinux of ['deploy/ubuntu/ruizos', 'deploy/ubuntu/ruizos.service']) {
+      const conCrlf = higiene.auditarContenidoArchivoGit({
+        ruta: rutaLinux,
+        contenidoBytes: Buffer.from('#!/usr/bin/env bash\r\necho ok\r\n', 'utf8'),
+      })
+      expect(conCrlf.some((h) => h.tipo === 'crlf_prohibido')).toBe(true)
+
+      const conLf = higiene.auditarContenidoArchivoGit({
+        ruta: rutaLinux,
+        contenidoBytes: Buffer.from('#!/usr/bin/env bash\necho ok\n', 'utf8'),
+      })
+      expect(conLf).toEqual([])
+    }
   })
 })

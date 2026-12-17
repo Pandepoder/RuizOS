@@ -46,7 +46,8 @@ const REGLAS_SECRETO_CONTENIDO = [
 const PATRON_LLAVE_CIFRADO_LINEA = /^\s*LLAVES_CIFRADO\s*=\s*(.+)$/m
 const PATRON_LLAVE_HMAC_LINEA = /^\s*LLAVE_HMAC\s*=\s*([A-Za-z0-9+/]{43}=)\s*$/m
 
-const EXTENSIONES_SOLO_LF = /(?:^|\/)(?:Dockerfile|Caddyfile|\.githooks\/[^/]+)$|\.(?:sh|yml|yaml)$/i
+const EXTENSIONES_SOLO_LF =
+  /(?:^|\/)(?:Dockerfile|Caddyfile|deploy\/ubuntu\/ruizos|\.githooks\/[^/]+)$|\.(?:sh|yml|yaml|service|rules)$/i
 const EXTENSIONES_BINARIAS = /\.(?:png|jpe?g|webp|gif|ico|pdf|woff2?|ttf|eot|zip|gz|tar|mp4|mov)$/i
 
 export function validarRutaArchivoGit(rutaRelativa) {
